@@ -4,6 +4,16 @@ Un morpion sans colonnes : les pions tombent dans une cuve, roulent et s'empilen
 
 **Jouer :** https://shadoow111.github.io/morpion-gravite/
 
+## Parties et salon
+
+En ouvrant le jeu, on choisit de **créer une partie** ou d'en **rejoindre** une avec son code. Le créateur reçoit un lien à partager : l'ouvrir fait entrer directement dans sa partie.
+
+- L'hôte est le seul à régler la partie (plateau, victoire, pouvoirs, nombre de joueurs) et à connaître le tiroir secret.
+- Le nombre de joueurs ajoute ou retire des places. Les places se remplissent dans l'ordre d'arrivée ; ceux qui arrivent quand tout est pris deviennent spectateurs et regardent sans pouvoir jouer.
+- L'hôte fait passer quelqu'un de joueur à spectateur et inversement (glisser-déposer ou boutons), et peut exclure ou bannir.
+- Une place peut aussi être jouée par un bot ou par quelqu'un sur l'écran de l'hôte.
+- Mot de passe facultatif (aucun par défaut), demandé avant d'entrer.
+
 ## Ce qu'il y a dedans
 
 - De 1 joueur (contre un bot) à 8 joueurs, humains ou bots, sur le même écran ou **en ligne** (lien d'invitation, connexion pair-à-pair).
@@ -30,7 +40,7 @@ Un morpion sans colonnes : les pions tombent dans une cuve, roulent et s'empilen
 | 🤢 Nausée | Le plateau ondule chez les autres pendant un tour |
 | 🌑 Ténèbres | Les autres ne voient que la lueur des pions pendant un tour |
 
-Il y a aussi un secret. Les flèches du clavier connaissent peut-être le chemin.
+Il y a aussi un secret, réservé à l'hôte. Les flèches du clavier connaissent peut-être le chemin.
 
 ## Lancer en local
 

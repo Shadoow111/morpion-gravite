@@ -23,92 +23,127 @@
     </div>
   </section>
 
-  <section class="setup" aria-label="Préparer la partie">
-    <div class="modes" role="tablist">
-      <button class="mode on" data-mode="local" role="tab">Sur cet écran</button>
-      <button class="mode" data-mode="host" role="tab">Créer en ligne</button>
-      <button class="mode" data-mode="join" role="tab">Rejoindre</button>
-    </div>
-
-    <div id="setupMain">
-      <fieldset>
-        <legend>Joueurs</legend>
-        <div class="row">
-          <label for="count">Nombre</label>
-          <select id="count"></select>
-        </div>
-        <div id="slots"></div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Plateau</legend>
-        <div class="row">
-          <label for="cols">Largeur</label>
-          <input type="number" id="cols" min="4" max="60">
-          <label for="rows">Hauteur</label>
-          <input type="number" id="rows" min="3" max="40">
-        </div>
-        <div class="row">
-          <label for="winCount">Pions pour gagner</label>
-          <input type="number" id="winCount" min="2" max="20">
-          <select id="winMode" aria-label="Règle de victoire">
-            <option value="group">qui se touchent</option>
-            <option value="line">alignés</option>
-          </select>
-        </div>
-        <p class="hint" id="reco"></p>
-      </fieldset>
-
-      <fieldset>
-        <legend>Pouvoirs</legend>
-        <label class="check"><input type="checkbox" id="powersOn" checked> Faire apparaître des boîtes à pouvoir</label>
-        <div class="row" id="boxRow">
-          <label for="boxEvery">Une boîte tous les</label>
-          <input type="number" id="boxEvery" min="1" max="20"><span>tours</span>
-          <label for="maxBoxes">max.</label>
-          <input type="number" id="maxBoxes" min="1" max="8">
-        </div>
-        <div class="row">
-          <label for="maxInv">Pouvoirs gardés en réserve</label>
-          <input type="number" id="maxInv" min="1" max="9">
-        </div>
-        <div id="powerToggles" class="toggles"></div>
-      </fieldset>
-
-      <div class="actions">
-        <button id="startBtn" class="big">Lancer la partie</button>
+  <section class="setup entry" aria-label="Entrer dans une partie">
+    <div class="profile">
+      <label for="meName">Ton pseudo</label>
+      <div class="row tight">
+        <input type="color" id="meColor" aria-label="Ta couleur">
+        <input id="meName" maxlength="16" autocomplete="nickname">
       </div>
     </div>
 
-    <div id="joinMain" hidden>
-      <fieldset>
-        <legend>Rejoindre une partie</legend>
-        <div class="row"><label for="joinCode">Code</label><input id="joinCode" maxlength="8" autocomplete="off" spellcheck="false"></div>
-        <div class="row"><label for="joinName">Pseudo</label><input id="joinName" maxlength="16"></div>
-        <div class="row"><label for="joinColor">Couleur</label><input type="color" id="joinColor" value="#2EC4FF"></div>
-        <p class="hint">Le code est dans le lien que l'hôte t'a envoyé.</p>
-      </fieldset>
-      <div class="actions"><button id="joinBtn" class="big">Rejoindre</button></div>
-    </div>
+    <button id="createBtn" class="big wide">Créer une partie</button>
+
+    <div class="or"><span>ou</span></div>
+
+    <form id="joinForm" class="join" autocomplete="off">
+      <label for="joinCode">Code de la partie</label>
+      <div class="row tight">
+        <input id="joinCode" maxlength="8" spellcheck="false" placeholder="ABCDE">
+        <button type="submit" class="dark">Rejoindre</button>
+      </div>
+      <div id="passBox" hidden>
+        <label for="joinPass">Mot de passe</label>
+        <div class="row tight">
+          <input id="joinPass" type="password" maxlength="32">
+          <button type="button" id="passBtn" class="dark">Entrer</button>
+        </div>
+      </div>
+    </form>
     <p id="setupMsg" class="msg" role="status"></p>
+    <p class="hint">Tu as reçu un lien ? Ouvre-le, tu arriveras directement dans la partie.</p>
   </section>
 </div>
 
-<!-- SALON EN LIGNE -->
+<!-- SALON -->
 <div id="lobby" class="screen" hidden>
-  <div class="lobby-card">
-    <h2 id="lobbyTitle">Salon</h2>
-    <div id="lobbyLink" class="linkbox" hidden>
-      <input id="linkInput" readonly>
-      <button id="copyLink">Copier le lien</button>
+  <header class="lobby-head">
+    <div>
+      <h2 id="lobbyTitle">Salon</h2>
+      <p id="lobbySub" class="sub"></p>
     </div>
-    <ul id="lobbySlots" class="lobby-slots"></ul>
+    <div id="lobbyLink" class="linkbox" hidden>
+      <input id="linkInput" readonly aria-label="Lien d'invitation">
+      <button id="copyLink" type="button">Copier le lien</button>
+    </div>
+  </header>
+
+  <div class="lobby-grid">
+    <section class="panel" aria-labelledby="hPlayers">
+      <div class="panel-head">
+        <h3 id="hPlayers">Joueurs</h3>
+        <select id="count" aria-label="Nombre de joueurs" hidden></select>
+      </div>
+      <ol id="seatList" class="seats"></ol>
+      <div class="me-row">
+        <span>Toi :</span>
+        <input type="color" id="lobbyColor" aria-label="Ta couleur">
+        <input id="lobbyName" maxlength="16" aria-label="Ton pseudo">
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="hSpec">
+      <div class="panel-head"><h3 id="hSpec">Spectateurs</h3></div>
+      <ul id="specList" class="specs"></ul>
+      <p class="hint" id="specHint"></p>
+    </section>
+
+    <section class="panel settings" aria-labelledby="hSettings">
+      <div class="panel-head"><h3 id="hSettings">Réglages</h3></div>
+      <div id="settingsForm">
+        <fieldset>
+          <legend>Plateau</legend>
+          <div class="row">
+            <label for="cols">Largeur</label>
+            <input type="number" id="cols" min="4" max="60">
+            <label for="rows">Hauteur</label>
+            <input type="number" id="rows" min="3" max="40">
+          </div>
+          <div class="row">
+            <label for="winCount">Pions pour gagner</label>
+            <input type="number" id="winCount" min="2" max="20">
+            <select id="winMode" aria-label="Règle de victoire">
+              <option value="group">qui se touchent</option>
+              <option value="line">alignés</option>
+            </select>
+          </div>
+          <p class="hint" id="reco"></p>
+        </fieldset>
+        <fieldset>
+          <legend>Pouvoirs</legend>
+          <label class="check"><input type="checkbox" id="powersOn" checked> Faire apparaître des boîtes à pouvoir</label>
+          <div class="row">
+            <label for="boxEvery">Une boîte tous les</label>
+            <input type="number" id="boxEvery" min="1" max="20"><span>tours</span>
+            <label for="maxBoxes">max.</label>
+            <input type="number" id="maxBoxes" min="1" max="8">
+          </div>
+          <div class="row">
+            <label for="maxInv">Pouvoirs gardés en réserve</label>
+            <input type="number" id="maxInv" min="1" max="9">
+          </div>
+          <div id="powerToggles" class="toggles"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Accès</legend>
+          <div class="row">
+            <label for="roomPass">Mot de passe</label>
+            <input id="roomPass" maxlength="32" placeholder="Aucun" autocomplete="off">
+          </div>
+          <p class="hint">Laisse vide pour que n'importe qui ayant le lien puisse entrer.</p>
+        </fieldset>
+      </div>
+      <div id="settingsView" class="settings-view" hidden></div>
+    </section>
+  </div>
+
+  <footer class="lobby-foot">
     <p id="lobbyMsg" class="msg" role="status"></p>
     <div class="actions">
-      <button id="lobbyBack" class="ghost">Quitter</button>
-      <button id="lobbyStart" class="big">Lancer la partie</button>
+      <button id="lobbyBack" class="ghost" type="button">Quitter le salon</button>
+      <button id="lobbyStart" class="big" type="button">Lancer la partie</button>
     </div>
-  </div>
+  </footer>
 </div>
 
 <!-- PARTIE -->
@@ -123,8 +158,10 @@
         <h2 id="overTitle"></h2>
         <div class="actions">
           <button id="againBtn" class="big">Rejouer</button>
-          <button id="menuBtn2" class="ghost">Menu</button>
+          <button id="toLobbyBtn" class="ghost">Retour au salon</button>
+          <button id="menuBtn2" class="ghost">Quitter</button>
         </div>
+        <p id="overWait" class="sub" hidden>En attente de l’hôte…</p>
       </div>
     </div>
   </main>
@@ -138,7 +175,8 @@
       <button id="zoomReset" title="Recentrer">⤢</button>
       <button id="zoomIn" title="Zoomer">+</button>
       <button id="muteBtn" title="Son">🔊</button>
-      <button id="quitBtn" title="Retour au menu">Menu</button>
+      <button id="roomBtn" title="Participants">Salon</button>
+      <button id="quitBtn" title="Quitter la partie">Quitter</button>
     </div>
   </footer>
 </div>
