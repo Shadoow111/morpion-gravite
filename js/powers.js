@@ -21,7 +21,7 @@
     { id: 'bounce', icon: '🏀', name: 'Rebond', target: null,
       desc: 'Le prochain pion de chaque adversaire rebondit.' },
     { id: 'sticky', icon: '🍯', name: 'Collant', target: null,
-      desc: "Ton prochain pion se fige dès qu'il touche un autre pion ou le fond." },
+      desc: "Ton prochain pion se fige dès qu'il touche un autre pion ou le fond, et reste collant toute la partie : tout pion qui le touche y reste collé." },
     { id: 'preview', icon: '👻', name: 'Pion fantôme', target: null,
       desc: 'Ce tour-ci, clic droit (ou touche S) pour simuler ton lâcher et voir où le pion atterrira, bonus et malus compris.' },
     { id: 'grow', icon: '🍔', name: 'Gros pion', target: null,

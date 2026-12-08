@@ -35,7 +35,7 @@ En ouvrant le jeu, on choisit de **créer une partie** ou d'en **rejoindre** une
 | ⏭️ Passe ton tour | Un joueur saute son prochain tour |
 | 🎈 Hélium | Un pion s'envole et sort par le haut, si le poids au-dessus le permet |
 | 🏀 Rebond | Le prochain pion des adversaires rebondit |
-| 🍯 Collant | Ton prochain pion se fige au premier contact |
+| 🍯 Collant | Ton prochain pion se fige au premier contact et reste collant : tout pion qui le touche y reste collé |
 | 👻 Pion fantôme | Simule ton lâcher (clic droit ou touche S) et montre où il atterrira |
 | 🍔 Gros pion | Prochain pion × 1,5 |
 | 🤏 Rétrécir | Prochain pion d'un joueur × 0,5 |

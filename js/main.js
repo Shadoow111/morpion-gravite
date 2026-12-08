@@ -130,6 +130,17 @@
   const member = (id) => sess.members.find((m) => m.id === id);
   const seatOfMember = (id) => sess.seats.findIndex((s) => s.kind === 'member' && s.id === id);
   const spectators = () => sess.members.filter((m) => seatOfMember(m.id) < 0);
+  // Deux participants ne portent jamais le même pseudo ni la même couleur (sinon on ne sait plus qui est qui)
+  function uniqueName(name, selfId) {
+    const taken = (n) => sess.members.some((x) => x.id !== selfId && x.name.toLowerCase() === n.toLowerCase());
+    if (!taken(name)) return name;
+    for (let k = 2; ; k++) { const n = name.slice(0, 13) + ' ' + k; if (!taken(n)) return n; }
+  }
+  function uniqueColor(color, selfId) {
+    const taken = (c) => sess.members.some((x) => x.id !== selfId && x.color.toLowerCase() === c.toLowerCase());
+    if (!taken(color)) return color;
+    return GM.COLORS.find((c) => !taken(c)) || color;
+  }
   // Muet dans le chat : retenu par identifiant d'appareil, pour que quitter et revenir ne suffise pas
   const muteKey = (m) => m.cid || m.id;
   const isMuted = (m) => !!m && !m.isHost && sess.mutedKeys.has(muteKey(m));
@@ -199,7 +210,8 @@
       }
       sess.pending.delete(conn);
       const id = 'm' + sess.nextId++;
-      sess.members.push({ id, cid: String(m.cid || ''), conn, name: cleanName(m.name, 'Invité'), color: cleanColor(m.color, GM.COLORS[sess.members.length % 8]), manualSpec: false });
+      const nm = uniqueName(cleanName(m.name, 'Invité'), null);
+      sess.members.push({ id, cid: String(m.cid || ''), conn, name: nm, color: uniqueColor(cleanColor(m.color, GM.COLORS[sess.members.length % 8]), null), manualSpec: false });
       sess.conns.set(conn, id);
       if (sess.phase === 'lobby') autofill();
       broadcastRoom();
@@ -213,8 +225,8 @@
     if (!id) return;
     if (m.t === 'profile' && sess.phase === 'lobby') {
       const mm = member(id);
-      mm.name = cleanName(m.name, mm.name);
-      mm.color = cleanColor(m.color, mm.color);
+      mm.name = uniqueName(cleanName(m.name, mm.name), id);
+      mm.color = uniqueColor(cleanColor(m.color, mm.color), id);
       broadcastRoom();
     } else if (m.t === 'act' && sess.game && m.a) {
       const idx = sess.seatMap[id];
@@ -1175,7 +1187,9 @@
     if (isSpectator()) txt += '<small>Tu regardes la partie en spectateur</small>';
     const eff = renderer.activeEffects(v, viewer);
     if (eff.length) {
-      const names = renderer.activeEffectList(v, viewer).map((e) => `${GM.POWER[e.kind].icon} ${GM.POWER[e.kind].name} de ${esc(v.players[e.caster].name)}`);
+      const names = renderer.activeEffectList(v, viewer).map((e) => e.kind === 'colorblind'
+        ? `🎨 ${esc(v.players[e.caster].name)} t’a rendu daltonien pour ce tour`
+        : `${GM.POWER[e.kind].icon} ${GM.POWER[e.kind].name} de ${esc(v.players[e.caster].name)}`);
       txt += `<small class="eff">${names.join(', ')}</small>`;
     }
     $('turnText').innerHTML = txt;

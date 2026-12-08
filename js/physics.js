@@ -158,8 +158,10 @@
         }
       }
       // Collant & mèche des bombes
+      // Le pion collant se fige au premier contact et reste collant toute la partie :
+      // tout pion qui le touche ensuite y reste collé (sans devenir collant à son tour).
       const glue = (s) => {
-        s.static = true; s.sticky = true; s.bounce = 0; s.vx = 0; s.vy = 0;
+        s.static = true; s.bounce = 0; s.vx = 0; s.vy = 0;
         this.events.push({ type: 'stick', x: s.x, y: s.y });
       };
       for (const c of cs) {
@@ -168,10 +170,9 @@
           if (s.sticky && !s.static && c.wall !== 'L' && c.wall !== 'R') glue(s);
           if (s.kind === 'bomb' && s.fuse < 0) s.fuse = 0.18;
         }
-        // Un pion qui rebondit sur du collant y reste collé
         if (c.a) {
-          if (c.a.sticky && c.b.bounce > 0 && !c.b.static && c.b.kind === 'token') glue(c.b);
-          else if (c.b.sticky && c.a.bounce > 0 && !c.a.static && c.a.kind === 'token') glue(c.a);
+          if (c.a.sticky && !c.b.sticky && !c.b.static && c.b.kind === 'token') glue(c.b);
+          else if (c.b.sticky && !c.a.sticky && !c.a.static && c.a.kind === 'token') glue(c.a);
         }
       }
       for (const b of this.bodies.slice()) {

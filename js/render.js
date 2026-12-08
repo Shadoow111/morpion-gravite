@@ -389,8 +389,16 @@
       }
       const hl = ui.hoverId === b.id || (ui.selected && ui.selected.includes(b.id));
       GM.drawToken(ctx, b.x, b.y, b.r, color, sym);
-      if (b.static || b.sticky) {
-        ctx.strokeStyle = '#E8A93B'; ctx.lineWidth = 0.07;
+      if (b.sticky) {
+        // Pion collant : anneau de miel bien visible, il colle toute la partie
+        ctx.strokeStyle = 'rgba(232,169,59,' + (0.75 + 0.2 * Math.sin(this.t * 3 + b.id)) + ')';
+        ctx.lineWidth = 0.11;
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 0.04, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#E8A93B';
+        ctx.beginPath(); ctx.ellipse(b.x + b.r * 0.35, b.y + b.r + 0.07, 0.07, 0.11, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (b.static) {
+        // Pion resté collé au miel
+        ctx.strokeStyle = '#E8A93B'; ctx.lineWidth = 0.05;
         ctx.setLineDash([0.12, 0.08]);
         ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 0.03, 0, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]);
