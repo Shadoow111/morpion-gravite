@@ -241,6 +241,7 @@
         if (Array.isArray(s.powers)) c.powers = s.powers.filter((id) => GM.POWER[id]);
       }
       if (a.box) this.spawnBox();
+      if (a.force) this.forceEnd();
       if (a.puppet !== undefined) {
         const i = a.puppet;
         this.puppet = i != null && this.players[i] && !this.players[i].out ? i : null;
@@ -248,6 +249,34 @@
       }
       this.dirty = true;
       return true;
+    }
+
+    /**
+     * Fin de tour forcée par l'hôte : si les pions bougent encore, on les fige là où ils sont ;
+     * si un joueur tarde à jouer, on passe au suivant.
+     */
+    forceEnd() {
+      if (this.phase === 'resolve') {
+        for (const b of this.world.bodies.slice()) {
+          if (b.kind === 'bomb') this.world.remove(b);
+          b.helium = 0;
+          b.fresh = false;
+        }
+        this.world.freeze();
+        this.checkBoxes();
+        this.say('L’hôte a forcé la fin du tour');
+        this.onSettled();
+        return true;
+      }
+      if (this.phase === 'aim') {
+        this.say(`L’hôte a passé le tour de ${this.cur.name}`);
+        this.aims[this.turn] = undefined;
+        this.turnCount++;
+        this.advance();
+        this.startTurn();
+        return true;
+      }
+      return false;
     }
 
     /** Retire un joueur de la partie : ses pions restent, son tour est sauté. */

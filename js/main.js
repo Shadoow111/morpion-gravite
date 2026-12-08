@@ -101,6 +101,7 @@
       nextId: 1,
       seatMap: {},
       game: null, view: null, chat: [],
+      mutedKeys: new Set(),
     };
     resizeSeats(settings.count);
     autofill();
@@ -129,6 +130,19 @@
   const member = (id) => sess.members.find((m) => m.id === id);
   const seatOfMember = (id) => sess.seats.findIndex((s) => s.kind === 'member' && s.id === id);
   const spectators = () => sess.members.filter((m) => seatOfMember(m.id) < 0);
+  // Muet dans le chat : retenu par identifiant d'appareil, pour que quitter et revenir ne suffise pas
+  const muteKey = (m) => m.cid || m.id;
+  const isMuted = (m) => !!m && !m.isHost && sess.mutedKeys.has(muteKey(m));
+  function toggleMute(id) {
+    const m = member(id);
+    if (!m || m.isHost) return;
+    const on = !isMuted(m);
+    if (on) sess.mutedKeys.add(muteKey(m)); else sess.mutedKeys.delete(muteKey(m));
+    if (m.conn) sess.net.send(m.conn, { t: 'muted', on });
+    toast(on ? `${m.name} ne peut plus écrire dans le chat` : `${m.name} peut de nouveau écrire dans le chat`);
+    broadcastRoom();
+  }
+  const muteBtn = (m, cls) => `<button type="button" class="mini ${cls || ''}" data-act="mute" data-mid="${m.id}" title="${isMuted(m) ? 'Lui rendre la parole dans le chat' : 'L’empêcher d’écrire dans le chat'}">${isMuted(m) ? '🔊 Rétablir' : '🔇 Muet'}</button>`;
 
   function resizeSeats(count) {
     const n = count === 1 ? 2 : count;
@@ -158,7 +172,7 @@
   function roomPublic() {
     return {
       code: sess.code, hasPassword: !!sess.password, phase: sess.phase, settings: sess.settings, offline: sess.offline,
-      members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, isHost: !!m.isHost })),
+      members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, isHost: !!m.isHost, muted: isMuted(m) })),
       seats: sess.seats.map((s, i) => Object.assign({ kind: s.kind, id: s.id }, seatPlayer(s, i))),
       seatMap: sess.seatMap,
     };
@@ -190,6 +204,7 @@
       if (sess.phase === 'lobby') autofill();
       broadcastRoom();
       if (sess.chat.length) sess.net.send(conn, { t: 'chatlog', list: sess.chat });
+      if (isMuted(member(id))) sess.net.send(conn, { t: 'muted', on: true });
       if (sess.phase === 'game' && sess.view) sess.net.send(conn, { t: 'snap', s: sess.view });
       if (sess.phase === 'game') sess.game.say(`${member(id).name} regarde la partie`);
       return;
@@ -206,6 +221,7 @@
       if (idx != null && m.a.type !== 'cheat') sess.game.handle(m.a, idx);
     } else if (m.t === 'chat') {
       const mm = member(id);
+      if (isMuted(mm)) { sess.net.send(conn, { t: 'muted', on: true }); return; }
       postChat(mm.name, mm.color, m.text, false);
     }
   }
@@ -453,7 +469,7 @@
       let body = '';
       if (s.kind === 'member') {
         const m = room.members.find((x) => x.id === s.id) || {};
-        body = `<span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${s.id === me ? '<span class="badge you">toi</span>' : ''}`;
+        body = `<span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${m.muted ? '<span class="badge" title="Muet dans le chat">🔇</span>' : ''}${s.id === me ? '<span class="badge you">toi</span>' : ''}`;
         if (isHost) body += memberTools(s.id, m.isHost, true);
       } else if (isHost && s.kind === 'local') {
         body = `<input class="seat-name" maxlength="16" value="${esc(s.name)}" aria-label="Nom de la place ${i + 1}">` +
@@ -476,7 +492,7 @@
       const li = document.createElement('li');
       li.className = 'spec';
       li.style.setProperty('--c', m.color);
-      li.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${m.id === me ? '<span class="badge you">toi</span>' : ''}` +
+      li.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${m.muted ? '<span class="badge" title="Muet dans le chat">🔇</span>' : ''}${m.id === me ? '<span class="badge you">toi</span>' : ''}` +
         (isHost ? memberTools(m.id, m.isHost, false) : '');
       if (isHost) { li.draggable = true; li.dataset.member = m.id; }
       ul.append(li);
@@ -509,7 +525,7 @@
     const move = seated
       ? `<button type="button" class="mini" data-act="spec" data-id="${id}" title="Passer en spectateur">→ Spectateur</button>`
       : `<button type="button" class="mini" data-act="play" data-id="${id}" title="Donner une place">→ Joueur</button>`;
-    const mod = isHost ? '' : `<button type="button" class="mini warn" data-act="kick" data-id="${id}">Exclure</button><button type="button" class="mini danger" data-act="ban" data-id="${id}">Bannir</button>`;
+    const mod = isHost ? '' : muteBtn(member(id)) + `<button type="button" class="mini warn" data-act="kick" data-id="${id}">Exclure</button><button type="button" class="mini danger" data-act="ban" data-id="${id}">Bannir</button>`;
     return `<span class="tools-inline">${move}${mod}</span>`;
   }
 
@@ -557,7 +573,8 @@
         const i = firstFreeSeat();
         if (i < 0) toast('Aucune place libre : ajoute un joueur ou passe quelqu’un en spectateur.');
         else moveMember(id, i);
-      } else if (b.dataset.act === 'kick') kick(id, false);
+      } else if (b.dataset.act === 'mute') toggleMute(b.dataset.mid);
+      else if (b.dataset.act === 'kick') kick(id, false);
       else if (b.dataset.act === 'ban') kick(id, true);
     }));
     // Glisser-déposer entre places et spectateurs
@@ -635,6 +652,7 @@
       if (sess.room && sess.room.phase === 'game' && (wasNone || $('game').hidden)) enterGame();
     } else if (m.t === 'prank') doPrank(m.kind, m.from);
     else if (m.t === 'chat' && m.m) addChat(m.m);
+    else if (m.t === 'muted') { sess.muted = !!m.on; chatInputState(); if (m.on) toast('L’hôte t’a rendu muet dans le chat'); }
     else if (m.t === 'chatlog' && Array.isArray(m.list)) { sess.chat = []; $('chatLog').innerHTML = ''; for (const x of m.list) addChat(x, true); }
   }
 
@@ -715,12 +733,12 @@
       if (p.out) return;
       const m = byIdx[i];
       const kind = m ? (m.isHost ? 'hôte' : 'en ligne') : p.type === 'bot' ? 'bot' : 'écran de l’hôte';
-      const tools = m && m.isHost ? '' : btns(`data-i="${i}"`, !!m);
+      const tools = m && m.isHost ? '' : (m ? muteBtn(m) : '') + btns(`data-i="${i}"`, !!m);
       rows.push(`<li style="--c:${p.color}"><span class="sym" style="--c:${p.color}">${SYM[p.sym]}</span><span class="nm${m && m.isHost ? ' host' : ''}">${esc(p.name)}</span><span class="tag">${kind}</span>${tools}</li>`);
     });
     for (const m of sess.members) {
       if (sess.seatMap[m.id] != null) continue;
-      const tools = m.isHost ? '' : btns(`data-id="${m.id}"`, true);
+      const tools = m.isHost ? '' : muteBtn(m) + btns(`data-id="${m.id}"`, true);
       rows.push(`<li style="--c:${m.color}"><span class="dot"></span><span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span><span class="tag">spectateur</span>${tools}</li>`);
     }
     openModal(`<h3>Participants</h3><ul class="specs room-list">${rows.join('')}</ul>
@@ -730,7 +748,8 @@
     $('mLobby').onclick = () => { closeModal(); hostBackToLobby(); };
     $('modalCard').querySelectorAll('.mini').forEach((b) => (b.onclick = () => {
       const ban = b.dataset.act === 'ban';
-      if (b.dataset.i != null) kickPlayer(+b.dataset.i, ban); else kick(b.dataset.id, ban);
+      if (b.dataset.act === 'mute') toggleMute(b.dataset.mid);
+      else if (b.dataset.i != null) kickPlayer(+b.dataset.i, ban); else kick(b.dataset.id, ban);
       openRoomPanel();
     }));
   }
@@ -743,6 +762,9 @@
     $('chatBadge').hidden = true;
     $('chatPanel').hidden = true;
     $('chat').hidden = true;
+    $('chatInput').disabled = false;
+    $('chatForm').querySelector('button').disabled = false;
+    $('chatInput').placeholder = 'Écris un message…';
   }
   function addChat(m, quiet) {
     if (!sess || !m) return;
@@ -772,6 +794,12 @@
     addChat(m);
     if (sess.net) sess.net.broadcast({ t: 'chat', m });
   }
+  function chatInputState() {
+    const muted = !!(sess && sess.muted);
+    $('chatInput').disabled = muted;
+    $('chatForm').querySelector('button').disabled = muted;
+    $('chatInput').placeholder = muted ? 'L’hôte t’a rendu muet' : 'Écris un message…';
+  }
   function initChat() {
     $('chatToggle').onclick = () => {
       const open = $('chatPanel').hidden;
@@ -799,12 +827,15 @@
       <p>L’exclure de la partie ? Ses pions restent sur le plateau et son tour sera sauté.</p>
       <div class="actions">
         <button type="button" class="ghost" id="mCancel">Annuler</button>
+        ${mid ? muteBtn(member(mid), 'big-mini') : ''}
         ${mid ? '<button type="button" class="mini danger big-mini" id="mBan">Bannir</button>' : ''}
         <button type="button" class="mini warn big-mini" id="mKick">Exclure</button>
       </div>`);
     $('mCancel').onclick = closeModal;
     $('mKick').onclick = () => { closeModal(); kickPlayer(i, false); };
     if (mid) $('mBan').onclick = () => { closeModal(); kickPlayer(i, true); };
+    const mb = $('modalCard').querySelector('[data-act=mute]');
+    if (mb) mb.onclick = () => { toggleMute(mid); openPlayerMenu(i); };
   }
 
   /* ================= Partie : entrées ================= */
@@ -894,6 +925,7 @@
     $('againBtn').onclick = startGame;
     $('toLobbyBtn').onclick = hostBackToLobby;
     $('roomBtn').onclick = openRoomPanel;
+    $('forceBtn').onclick = () => { if (sess && sess.kind === 'host' && sess.game) sess.game.forceEnd(); };
     $('lobbyBack').onclick = leave;
     $('lobbyStart').onclick = startGame;
     $('copyLink').onclick = () => {
@@ -1023,6 +1055,7 @@
         ${v.players.map((p, i) => (p.out || (sess.seatMap.host === i) ? '' : `<button type="button" class="pick ${v.puppet === i ? 'given' : ''}" data-i="${i}" style="--c:${p.color}"><span class="sym">${SYM[p.sym]}</span>${esc(p.name)}</button>`)).join('')}
       </div>
       <p class="hint">Pendant son tour, c’est toi qui lâches son pion et utilises ses pouvoirs.</p>
+      ${sess.members.some((m) => !m.isHost) ? `<h4>Muets dans le chat</h4><div class="picks" id="cMute">${sess.members.filter((m) => !m.isHost).map((m) => `<button type="button" class="pick ${isMuted(m) ? 'given' : ''}" data-mid="${m.id}" style="--c:${m.color}">${isMuted(m) ? '🔇' : '💬'} ${esc(m.name)}</button>`).join('')}</div>` : ''}
       <h4>Réglages en direct</h4>
       <div class="cheat-set">
         <label>Pions pour gagner <input type="number" id="cWin" min="2" max="20" value="${c.winCount}"></label>
@@ -1036,6 +1069,7 @@
       </div>
       <div class="toggles small" id="cPowers">${GM.POWERS.map((p) => `<label class="toggle" title="${esc(p.desc)}"><input type="checkbox" value="${p.id}" ${c.powers.includes(p.id) ? 'checked' : ''}><span>${p.icon} ${p.name}</span></label>`).join('')}</div>
       <div class="actions cheat-actions">
+        <button type="button" id="cForce">Forcer la fin du tour</button>
         <button type="button" id="cBox">Faire apparaître une boîte</button>
         <button type="button" id="cRick" class="prank">Rickrolled</button>
         <button type="button" id="cScream" class="prank">Screamer</button>
@@ -1067,6 +1101,13 @@
     $('cBox').onclick = () => act({ type: 'cheat', box: true });
     $('cRick').onclick = () => prank('rickroll');
     $('cScream').onclick = () => prank('screamer');
+    $('cForce').onclick = () => act({ type: 'cheat', force: true });
+    card.querySelectorAll('#cMute .pick').forEach((b) => (b.onclick = () => {
+      toggleMute(b.dataset.mid);
+      const m = member(b.dataset.mid);
+      b.classList.toggle('given', isMuted(m));
+      b.innerHTML = `${isMuted(m) ? '🔇' : '💬'} ${esc(m.name)}`;
+    }));
     $('cClose').onclick = closeModal;
   }
 
@@ -1119,12 +1160,14 @@
     const nSpec = room && room.phase === 'game' ? room.members.filter((m) => room.seatMap[m.id] == null).length : 0;
     $('goal').textContent = `${v.config.winCount} pions ${v.config.winMode === 'line' ? 'alignés' : 'qui se touchent'} pour gagner` + (nSpec ? ` · ${nSpec} spectateur${nSpec > 1 ? 's' : ''}` : '');
     $('roomBtn').hidden = sess.kind !== 'host';
+    $('forceBtn').hidden = sess.kind !== 'host' || v.phase === 'over';
+    $('forceBtn').title = v.phase === 'resolve' ? 'Figer les pions et passer au joueur suivant' : 'Passer le tour de ce joueur';
 
     // Texte du tour
     const cur = v.players[v.turn];
     let txt = '';
     if (v.phase === 'over') txt = v.draw ? 'Match nul' : `${esc(v.players[v.winner].name)} a gagné`;
-    else if (v.phase === 'resolve') txt = 'Les pions bougent…';
+    else if (v.phase === 'resolve') txt = '<span class="spin" aria-hidden="true"></span>Les pions bougent…';
     else if (mine && v.puppet === v.turn) txt = `<b style="--c:${cur.color}">Tu joues à la place de ${esc(cur.name)}</b>` + (v.dropsLeft > 1 ? ` · encore ${v.dropsLeft} pions` : '') + '<small>Clique dans la cuve pour lâcher son pion</small>';
     else if (mine) txt = `<b style="--c:${cur.color}">À toi, ${esc(cur.name)}</b>` + (v.dropsLeft > 1 ? ` · encore ${v.dropsLeft} pions` : '') + '<small>Clique dans la cuve pour lâcher ton pion</small>';
     else if (cur.type === 'bot') txt = `${esc(cur.name)} réfléchit…`;

@@ -241,7 +241,6 @@
       return Math.sqrt(m);
     }
     busy() {
-      if (this.perched) return true;
       for (const b of this.bodies) if (b.helium > 0 || b.kind === 'bomb') return true;
       return false;
     }
@@ -266,14 +265,32 @@
   };
 
   /** Un pas de "résolution" ; renvoie true quand le monde est au repos. */
+  /*
+   * Le tour se termine quand plus rien ne bouge à l'œil : soit tout est quasi immobile pendant 0,3 s,
+   * soit aucun pion ne s'est déplacé de plus de 0,05 case sur les 0,6 dernière seconde (une glissade
+   * d'un pixel ne bloque plus le tour). Au pire, on s'arrête au bout de 7 s.
+   */
+  const WINDOW = 0.6, CREEP = 0.05;
   GM.settleStep = function (world, st) {
     world.step(GM.DT);
     st.t += GM.DT;
-    if (world.maxSpeed() < 0.06 && !world.busy()) {
+    const busy = world.busy();
+    if (world.maxSpeed() < 0.08 && !busy) {
       st.calm += GM.DT;
       if (st.calm > 0.3) return true;
     } else st.calm = 0;
-    return st.t > 12;
+    if (!st.ref || busy) { st.ref = new Map(world.bodies.map((b) => [b.id, [b.x, b.y]])); st.refT = st.t; }
+    else if (st.t - st.refT >= WINDOW) {
+      let moved = 0;
+      for (const b of world.bodies) {
+        const r = st.ref.get(b.id);
+        moved = r ? Math.max(moved, Math.hypot(b.x - r[0], b.y - r[1])) : Infinity;
+      }
+      if (moved < CREEP && st.t > 0.5) return true;
+      st.ref = new Map(world.bodies.map((b) => [b.id, [b.x, b.y]]));
+      st.refT = st.t;
+    }
+    return st.t > 7;
   };
 
   GM.simulate = function (world, onStep) {
