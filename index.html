@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Morpion Gravité</title>
+  <meta name="description" content="Morpion à gravité, de 1 à 8 joueurs, en local ou en ligne, avec des pouvoirs.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23FF4D6D'/><path d='M30 30L70 70M70 30L30 70' stroke='white' stroke-width='12' stroke-linecap='round'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- MENU -->
+<div id="menu" class="screen">
+  <section class="hero">
+    <canvas id="demo" aria-hidden="true"></canvas>
+    <div class="hero-text">
+      <h1>Morpion<br>Gravité</h1>
+      <p>Lâche tes pions dans la cuve. Pas de colonnes, juste la gravité. Le premier qui fait se toucher <span id="heroN">5</span> de ses pions gagne.</p>
+    </div>
+  </section>
+
+  <section class="setup" aria-label="Préparer la partie">
+    <div class="modes" role="tablist">
+      <button class="mode on" data-mode="local" role="tab">Sur cet écran</button>
+      <button class="mode" data-mode="host" role="tab">Créer en ligne</button>
+      <button class="mode" data-mode="join" role="tab">Rejoindre</button>
+    </div>
+
+    <div id="setupMain">
+      <fieldset>
+        <legend>Joueurs</legend>
+        <div class="row">
+          <label for="count">Nombre</label>
+          <select id="count"></select>
+        </div>
+        <div id="slots"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Plateau</legend>
+        <div class="row">
+          <label for="cols">Largeur</label>
+          <input type="number" id="cols" min="4" max="60">
+          <label for="rows">Hauteur</label>
+          <input type="number" id="rows" min="3" max="40">
+        </div>
+        <div class="row">
+          <label for="winCount">Pions pour gagner</label>
+          <input type="number" id="winCount" min="2" max="20">
+          <select id="winMode" aria-label="Règle de victoire">
+            <option value="group">qui se touchent</option>
+            <option value="line">alignés</option>
+          </select>
+        </div>
+        <p class="hint" id="reco"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Pouvoirs</legend>
+        <label class="check"><input type="checkbox" id="powersOn" checked> Faire apparaître des boîtes à pouvoir</label>
+        <div class="row" id="boxRow">
+          <label for="boxEvery">Une boîte tous les</label>
+          <input type="number" id="boxEvery" min="1" max="20"><span>tours</span>
+          <label for="maxBoxes">max.</label>
+          <input type="number" id="maxBoxes" min="1" max="8">
+        </div>
+        <div class="row">
+          <label for="maxInv">Pouvoirs gardés en réserve</label>
+          <input type="number" id="maxInv" min="1" max="9">
+        </div>
+        <div id="powerToggles" class="toggles"></div>
+      </fieldset>
+
+      <div class="actions">
+        <button id="startBtn" class="big">Lancer la partie</button>
+      </div>
+    </div>
+
+    <div id="joinMain" hidden>
+      <fieldset>
+        <legend>Rejoindre une partie</legend>
+        <div class="row"><label for="joinCode">Code</label><input id="joinCode" maxlength="8" autocomplete="off" spellcheck="false"></div>
+        <div class="row"><label for="joinName">Pseudo</label><input id="joinName" maxlength="16"></div>
+        <div class="row"><label for="joinColor">Couleur</label><input type="color" id="joinColor" value="#2EC4FF"></div>
+        <p class="hint">Le code est dans le lien que l'hôte t'a envoyé.</p>
+      </fieldset>
+      <div class="actions"><button id="joinBtn" class="big">Rejoindre</button></div>
+    </div>
+    <p id="setupMsg" class="msg" role="status"></p>
+  </section>
+</div>
+
+<!-- SALON EN LIGNE -->
+<div id="lobby" class="screen" hidden>
+  <div class="lobby-card">
+    <h2 id="lobbyTitle">Salon</h2>
+    <div id="lobbyLink" class="linkbox" hidden>
+      <input id="linkInput" readonly>
+      <button id="copyLink">Copier le lien</button>
+    </div>
+    <ul id="lobbySlots" class="lobby-slots"></ul>
+    <p id="lobbyMsg" class="msg" role="status"></p>
+    <div class="actions">
+      <button id="lobbyBack" class="ghost">Quitter</button>
+      <button id="lobbyStart" class="big">Lancer la partie</button>
+    </div>
+  </div>
+</div>
+
+<!-- PARTIE -->
+<div id="game" class="screen" hidden>
+  <header id="topbar"><div id="chips"></div><div id="goal"></div></header>
+  <main id="stage">
+    <canvas id="board"></canvas>
+    <div id="banner" hidden></div>
+    <div id="toasts" aria-live="polite"></div>
+    <div id="over" hidden>
+      <div class="over-card">
+        <h2 id="overTitle"></h2>
+        <div class="actions">
+          <button id="againBtn" class="big">Rejouer</button>
+          <button id="menuBtn2" class="ghost">Menu</button>
+        </div>
+      </div>
+    </div>
+  </main>
+  <aside id="powerbar" aria-label="Liste des pouvoirs"></aside>
+  <footer id="bottombar">
+    <div id="turnText"></div>
+    <div id="inventory"></div>
+    <div class="tools">
+      <button id="simBtn" hidden title="Simuler mon lâcher (clic droit / S)">👻 Simuler</button>
+      <button id="zoomOut" title="Dézoomer">−</button>
+      <button id="zoomReset" title="Recentrer">⤢</button>
+      <button id="zoomIn" title="Zoomer">+</button>
+      <button id="muteBtn" title="Son">🔊</button>
+      <button id="quitBtn" title="Retour au menu">Menu</button>
+    </div>
+  </footer>
+</div>
+
+<!-- Fenêtre générique -->
+<div id="modal" class="modal" hidden><div class="modal-card" id="modalCard"></div></div>
+
+<!-- Farces -->
+<div id="prank" hidden></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+<script src="js/physics.js"></script>
+<script src="js/powers.js"></script>
+<script src="js/game.js"></script>
+<script src="js/render.js"></script>
+<script src="js/net.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

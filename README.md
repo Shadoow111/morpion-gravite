@@ -1,0 +1,41 @@
+# Morpion Gravité
+
+Un morpion sans colonnes : les pions tombent dans une cuve, roulent et s'empilent librement, seuls les bords du plateau les retiennent. Le premier joueur qui fait se toucher **5 de ses pions** (réglable) gagne.
+
+**Jouer :** https://shadoow111.github.io/morpion-gravite/
+
+## Ce qu'il y a dedans
+
+- De 1 joueur (contre un bot) à 8 joueurs, humains ou bots, sur le même écran ou **en ligne** (lien d'invitation, connexion pair-à-pair).
+- Plateau réglable (8 × 6 par défaut, bien plus grand si on veut : les pions rétrécissent à l'écran), avec des tailles et un nombre de pions conseillés selon le nombre de joueurs.
+- Pseudo et couleur de chaque joueur, nombre de pions pour gagner, victoire « qui se touchent » ou « alignés ».
+- Zoom à la molette ou avec les boutons, déplacement par clic droit glissé.
+- **Boîtes à pouvoir** : fais tomber un pion dessus pour gagner un pouvoir au hasard. Chaque pouvoir s'active ou se désactive avant la partie. Les pouvoirs s'utilisent pendant son tour, avant de lâcher son pion.
+
+| Pouvoir | Effet |
+|---|---|
+| 🔄 Échange | Deux pions de joueurs différents échangent leur couleur |
+| 💣 Bombe | Le prochain lâcher est une bombe qui écarte les pions |
+| 🧹 Suppression | Retire un pion du plateau |
+| 🛡️ Invulnérable | Protégé des pouvoirs des autres pendant 2 tours |
+| ✌️ Double coup | Deux pions d'affilée |
+| ⏭️ Passe ton tour | Un joueur saute son prochain tour |
+| 🎈 Hélium | Un pion s'envole et sort par le haut, si le poids au-dessus le permet |
+| 🏀 Rebond | Le prochain pion des adversaires rebondit |
+| 🍯 Collant | Ton prochain pion se fige au premier contact |
+| 👻 Pion fantôme | Simule ton lâcher (clic droit ou touche S) et montre où il atterrira |
+| 🍔 Gros pion | Prochain pion × 1,5 |
+| 🤏 Rétrécir | Prochain pion d'un joueur × 0,5 |
+| 🔭 Dézoom / 🔍 Zoom | Vue dézoomée ou zoomée au maximum chez les autres pendant un tour |
+| 🤢 Nausée | Le plateau ondule chez les autres pendant un tour |
+| 🌑 Ténèbres | Les autres ne voient que la lueur des pions pendant un tour |
+
+Il y a aussi un secret. Les flèches du clavier connaissent peut-être le chemin.
+
+## Lancer en local
+
+Aucune installation : ouvre `index.html` dans un navigateur, ou sers le dossier (`python -m http.server`). Le jeu en ligne a besoin d'une connexion internet (PeerJS).
+
+## Technique
+
+HTML, CSS et JavaScript sans dépendance de build. Moteur physique maison (cercles, impulsions, frottement), déterministe pour que le pion fantôme tombe exactement où le vrai tombera. En ligne, l'hôte fait tourner la partie et envoie l'état aux invités.
