@@ -11,8 +11,10 @@
       this.world = new GM.World(c.cols, c.rows, { gravity: c.gravity || 28, friction: c.friction != null ? c.friction : 0.3 });
       this.world.shieldFactor = (owner) => (owner >= 0 && this.players[owner] && this.players[owner].shield > 0 ? 0.3 : 1);
       this.players = c.players.map((p, i) => ({
-        idx: i, name: p.name, color: p.color, type: p.type, inv: [], shield: 0, skip: false, pending: {},
+        idx: i, name: p.name, color: p.color, type: p.type, sym: p.sym != null ? p.sym : i, inv: [], shield: 0, skip: false, out: false, pending: {},
       }));
+      this.puppet = null; // joueur contrôlé par l'hôte (tiroir secret)
+      this.effSeq = 0;
       this.turn = 0;
       this.turnCount = 0;
       this.phase = 'aim';
@@ -43,9 +45,20 @@
     emit(kind, data) { this.fx.push(Object.assign({ seq: ++this.fxSeq, kind }, data)); if (this.fx.length > 40) this.fx.shift(); }
     enabledPowers() { return this.config.powers.filter((id) => GM.POWER[id]); }
     shielded(i) { return i >= 0 && this.players[i] && this.players[i].shield > 0; }
+    active() { return this.players.filter((p) => !p.out); }
+
+    /** Passe au joueur suivant encore en jeu (l'ordre reste le même toute la partie). */
+    advance() {
+      const n = this.players.length;
+      for (let k = 0; k < n; k++) {
+        this.turn = (this.turn + 1) % n;
+        if (!this.players[this.turn].out) return;
+      }
+    }
 
     startTurn() {
       let guard = 0;
+      if (this.cur.out) this.advance();
       for (;;) {
         const p = this.cur;
         this.effects = this.effects.filter((e) => e.caster !== this.turn);
@@ -54,7 +67,7 @@
           p.skip = false;
           this.say(`${p.name} passe son tour`);
           this.turnCount++;
-          this.turn = (this.turn + 1) % this.players.length;
+          this.advance();
           continue;
         }
         break;
@@ -66,7 +79,7 @@
       this.botAt = now() + 900;
       const c = this.config;
       if (c.powersOn && this.enabledPowers().length && this.boxes.length < c.maxBoxes &&
-          (this.turnCount === 0 || this.turnCount % c.boxEvery === 0)) this.spawnBox();
+          Math.random() < (c.boxChance || 0)) this.spawnBox();
       this.dirty = true;
     }
 
@@ -100,7 +113,7 @@
       x = Math.max(r, Math.min(this.config.cols - r, x));
       const bomb = !!pend.bomb;
       return { x, y: -r - 0.3, r, owner: bomb ? -1 : pi, caster: pi, kind: bomb ? 'bomb' : 'token',
-        bounce: pend.bounce ? 0.82 : 0, sticky: !!pend.sticky && !bomb, fresh: true };
+        bounce: pend.bounce && !pend.sticky ? 0.82 : 0, sticky: !!pend.sticky && !bomb, fresh: true };
     }
 
     /** Actions venant de l'interface, du réseau ou d'un bot. */
@@ -170,10 +183,16 @@
           break;
         }
         case 'skip':
-        case 'shrink': {
+        case 'shrink':
+        case 'colorblind': {
           const t = this.players[target];
-          if (!t || t.idx === pi || t.shield > 0) { ok = false; break; }
-          if (id === 'skip') t.skip = true; else t.pending.shrink = true;
+          if (!t || t.idx === pi || t.shield > 0 || t.out) { ok = false; break; }
+          if (id === 'skip') t.skip = true;
+          else if (id === 'shrink') t.pending.shrink = true;
+          else {
+            this.effects = this.effects.filter((e) => !(e.kind === id && e.target === t.idx));
+            this.effects.push({ kind: id, caster: pi, target: t.idx, seed: ++this.effSeq + Math.floor(Math.random() * 1e6) });
+          }
           break;
         }
         case 'bounce':
@@ -185,7 +204,7 @@
         case 'double': this.dropsLeft++; break;
         case 'shield': p.shield = 2; break; // décompté au début de ses tours : protège jusqu'à son 2e tour suivant
         case 'preview': this.preview = true; break;
-        case 'zoomin': case 'zoomout': case 'nausea': case 'dark':
+        case 'zoomout': case 'nausea': case 'dark':
           this.effects = this.effects.filter((e) => !(e.kind === id && e.caster === pi));
           this.effects.push({ kind: id, caster: pi, exempt: this.players.filter((o) => o.shield > 0).map((o) => o.idx) });
           break;
@@ -215,15 +234,49 @@
         if (s.winMode) c.winMode = s.winMode === 'line' ? 'line' : 'group';
         if (s.gravity) { c.gravity = +s.gravity; this.world.g = c.gravity; }
         if (s.friction != null) { c.friction = +s.friction; this.world.friction = c.friction; }
-        if (s.boxEvery) c.boxEvery = Math.max(1, s.boxEvery | 0);
+        if (s.boxChance != null) c.boxChance = Math.max(0, Math.min(1, +s.boxChance || 0));
         if (s.maxBoxes) c.maxBoxes = Math.max(1, s.maxBoxes | 0);
         if (s.maxInv) c.maxInv = Math.max(1, s.maxInv | 0);
         if (s.powersOn != null) c.powersOn = !!s.powersOn;
         if (Array.isArray(s.powers)) c.powers = s.powers.filter((id) => GM.POWER[id]);
       }
       if (a.box) this.spawnBox();
+      if (a.puppet !== undefined) {
+        const i = a.puppet;
+        this.puppet = i != null && this.players[i] && !this.players[i].out ? i : null;
+        if (this.puppet === this.turn) this.botAt = now() + 600;
+      }
       this.dirty = true;
       return true;
+    }
+
+    /** Retire un joueur de la partie : ses pions restent, son tour est sauté. */
+    removePlayer(i, why) {
+      const p = this.players[i];
+      if (!p || p.out) return;
+      p.out = true;
+      p.inv = [];
+      p.pending = {};
+      p.skip = false;
+      this.aims[i] = undefined;
+      if (this.puppet === i) this.puppet = null;
+      this.effects = this.effects.filter((e) => e.caster !== i && e.target !== i);
+      this.say(`${p.name} ${why || 'est exclu de la partie'}`);
+      const left = this.active();
+      if (this.phase !== 'over' && left.length <= 1) {
+        this.phase = 'over';
+        if (left.length === 1) {
+          this.winner = left[0].idx;
+          this.winTokens = [];
+          this.say(`${left[0].name} gagne : il ne reste plus que lui`);
+          this.emit('win', { owner: this.winner });
+        } else this.draw = true;
+      } else if (this.phase === 'aim' && this.turn === i) {
+        this.turnCount++;
+        this.advance();
+        this.startTurn();
+      }
+      this.dirty = true;
     }
 
     collect(box, owner) {
@@ -272,7 +325,7 @@
           if (done) { this.world.freeze(); this.onSettled(); break; }
         }
         this.dirty = true;
-      } else if (this.phase === 'aim' && this.cur.type === 'bot' && now() >= this.botAt) {
+      } else if (this.phase === 'aim' && this.cur.type === 'bot' && this.puppet !== this.turn && now() >= this.botAt) {
         this.botAct();
       }
     }
@@ -281,7 +334,7 @@
       const best = GM.bestChains(this.world.bodies, this.config.winMode);
       const N = this.config.winCount;
       const order = [this.turn].concat(this.players.map((p) => p.idx).filter((i) => i !== this.turn));
-      for (const i of order) if (best[i] && best[i].length >= N) return { owner: i, ids: best[i] };
+      for (const i of order) if (!this.players[i].out && best[i] && best[i].length >= N) return { owner: i, ids: best[i] };
       return null;
     }
 
@@ -308,7 +361,7 @@
         this.dropsLeft--;
         if (this.dropsLeft > 0) { this.phase = 'aim'; this.botAt = now() + 700; this.dirty = true; return; }
         this.turnCount++;
-        this.turn = (this.turn + 1) % this.players.length;
+        this.advance();
         this.startTurn();
       } else {
         this.phase = 'aim';
@@ -334,7 +387,8 @@
       return {
         cols: this.config.cols, rows: this.config.rows, config: this.config,
         bodies: this.world.toSnap(),
-        players: this.players.map((p) => ({ name: p.name, color: p.color, type: p.type, inv: p.inv.slice(), shield: p.shield, skip: p.skip, pending: Object.assign({}, p.pending) })),
+        players: this.players.map((p) => ({ name: p.name, color: p.color, type: p.type, sym: p.sym, out: p.out, inv: p.inv.slice(), shield: p.shield, skip: p.skip, pending: Object.assign({}, p.pending) })),
+        puppet: this.puppet,
         turn: this.turn, turnCount: this.turnCount, phase: this.phase, dropsLeft: this.dropsLeft,
         effects: this.effects, boxes: this.boxes, winner: this.winner, winTokens: this.winTokens, draw: this.draw,
         preview: this.preview, fx: this.fx, msgs: this.msgs, aims: this.aims,
@@ -391,10 +445,10 @@
       const id = p.inv[Math.floor(Math.random() * p.inv.length)];
       const pw = GM.POWER[id];
       if (!pw.target) return { id };
-      const others = game.players.filter((o) => o.idx !== pi && o.shield <= 0);
+      const others = game.players.filter((o) => o.idx !== pi && o.shield <= 0 && !o.out);
       if (pw.target === 'player') {
         if (!others.length) return null;
-        const nxt = others.find((o) => o.idx === (pi + 1) % game.players.length) || others[0];
+        const nxt = others[Math.floor(Math.random() * others.length)];
         return { id, target: nxt.idx };
       }
       const best = GM.bestChains(game.world.bodies, game.config.winMode);

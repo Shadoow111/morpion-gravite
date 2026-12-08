@@ -4,6 +4,8 @@
   const GM = (window.GM = window.GM || {});
   const SLOP = 0.004;
   const MARGIN = 0.02;
+  // Des sphères roulent : entre deux pions le frottement est faible, sinon elles tiendraient en équilibre l'une sur l'autre.
+  const ROLL = 0.15;
   GM.DT = 1 / 120;
 
   class World {
@@ -19,6 +21,7 @@
       this.nextId = 1;
       this.events = [];
       this.shieldFactor = null; // (owner) => multiplicateur de recul de bombe
+      this.perched = false;
     }
 
     add(p) {
@@ -68,15 +71,15 @@
           if (ia + ib === 0) continue;
           let d = Math.sqrt(d2), nx, ny;
           if (d < 1e-7) { nx = 0; ny = -1; d = 0; } else { nx = dx / d; ny = dy / d; }
-          cs.push({ a, b, nx, ny, ia, ib, jn: 0, jt: 0, bias: 0, mn: 1 / (ia + ib), wall: null });
+          cs.push({ a, b, nx, ny, ia, ib, jn: 0, jt: 0, bias: 0, mn: 1 / (ia + ib), wall: null, mu: this.friction * ROLL });
         }
       }
       for (const b of this.bodies) {
         if (b.static) continue;
         const ib = this.inv(b);
-        if (b.x - b.r < MARGIN) cs.push({ a: null, b, nx: 1, ny: 0, ia: 0, ib, jn: 0, jt: 0, bias: 0, mn: 1 / ib, wall: 'L' });
-        if (b.x + b.r > this.w - MARGIN) cs.push({ a: null, b, nx: -1, ny: 0, ia: 0, ib, jn: 0, jt: 0, bias: 0, mn: 1 / ib, wall: 'R' });
-        if (b.y + b.r > this.h - MARGIN) cs.push({ a: null, b, nx: 0, ny: -1, ia: 0, ib, jn: 0, jt: 0, bias: 0, mn: 1 / ib, wall: 'B' });
+        if (b.x - b.r < MARGIN) cs.push({ a: null, b, nx: 1, ny: 0, ia: 0, ib, jn: 0, jt: 0, bias: 0, mn: 1 / ib, wall: 'L' , mu: this.friction });
+        if (b.x + b.r > this.w - MARGIN) cs.push({ a: null, b, nx: -1, ny: 0, ia: 0, ib, jn: 0, jt: 0, bias: 0, mn: 1 / ib, wall: 'R' , mu: this.friction });
+        if (b.y + b.r > this.h - MARGIN) cs.push({ a: null, b, nx: 0, ny: -1, ia: 0, ib, jn: 0, jt: 0, bias: 0, mn: 1 / ib, wall: 'B' , mu: this.friction });
       }
       return cs;
     }
@@ -96,10 +99,12 @@
         b.vy *= 0.9995;
       }
       const cs = this.contacts();
+      this.unbalance(cs, dt);
       for (const c of cs) {
         const a = c.a, b = c.b;
         const vn = (b.vx - (a ? a.vx : 0)) * c.nx + (b.vy - (a ? a.vy : 0)) * c.ny;
-        const e = Math.max(a ? a.bounce : 0, b.bounce);
+        // Le collant absorbe tout rebond
+        const e = (a && a.sticky) || b.sticky ? 0 : Math.max(a ? a.bounce : 0, b.bounce);
         c.bias = vn < -1.5 ? -e * vn : 0;
       }
       for (let it = 0; it < 10; it++) {
@@ -117,7 +122,7 @@
           const tx = -c.ny, ty = c.nx;
           const vt = rvx * tx + rvy * ty;
           let djt = -vt * c.mn;
-          const mx = this.friction * c.jn;
+          const mx = c.mu * c.jn;
           const nt = Math.max(-mx, Math.min(mx, c.jt + djt));
           djt = nt - c.jt;
           c.jt = nt;
@@ -153,14 +158,20 @@
         }
       }
       // Collant & mèche des bombes
+      const glue = (s) => {
+        s.static = true; s.sticky = true; s.bounce = 0; s.vx = 0; s.vy = 0;
+        this.events.push({ type: 'stick', x: s.x, y: s.y });
+      };
       for (const c of cs) {
         for (const s of [c.a, c.b]) {
           if (!s) continue;
-          if (s.sticky && !s.static && c.wall !== 'L' && c.wall !== 'R') {
-            s.static = true; s.vx = 0; s.vy = 0;
-            this.events.push({ type: 'stick', x: s.x, y: s.y });
-          }
+          if (s.sticky && !s.static && c.wall !== 'L' && c.wall !== 'R') glue(s);
           if (s.kind === 'bomb' && s.fuse < 0) s.fuse = 0.18;
+        }
+        // Un pion qui rebondit sur du collant y reste collé
+        if (c.a) {
+          if (c.a.sticky && c.b.bounce > 0 && !c.b.static && c.b.kind === 'token') glue(c.b);
+          else if (c.b.sticky && c.a.bounce > 0 && !c.a.static && c.a.kind === 'token') glue(c.a);
         }
       }
       for (const b of this.bodies.slice()) {
@@ -171,6 +182,35 @@
           this.remove(b);
           this.events.push({ type: 'escape', x: b.x, y: -1, owner: b.owner });
         }
+      }
+    }
+
+    /**
+     * Une sphère posée sur une seule autre sphère, sans appui sur le côté, est en équilibre instable :
+     * on la pousse du côté où elle penche (ou d'un côté fixe si elle est pile au centre) pour qu'elle roule.
+     */
+    unbalance(cs, dt) {
+      const info = new Map();
+      const note = (body, other, up) => {
+        if (body.static) return;
+        let o = info.get(body);
+        if (!o) info.set(body, (o = { n: 0, sup: null }));
+        o.n++;
+        if (up && other) o.sup = other;
+      };
+      for (const c of cs) {
+        if (!c.a) { note(c.b, null, false); continue; }
+        note(c.b, c.a, c.ny < -0.5);
+        note(c.a, c.b, c.ny > 0.5);
+      }
+      this.perched = false;
+      for (const [b, o] of info) {
+        if (o.n !== 1 || !o.sup || b.helium > 0) continue;
+        const dx = b.x - o.sup.x;
+        if (Math.abs(dx) > (b.r + o.sup.r) * 0.35) continue;
+        const dir = Math.abs(dx) > 1e-4 ? Math.sign(dx) : b.id % 2 ? 1 : -1;
+        b.vx += dir * this.g * 0.12 * dt;
+        this.perched = true;
       }
     }
 
@@ -201,6 +241,7 @@
       return Math.sqrt(m);
     }
     busy() {
+      if (this.perched) return true;
       for (const b of this.bodies) if (b.helium > 0 || b.kind === 'bomb') return true;
       return false;
     }

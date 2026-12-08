@@ -30,12 +30,12 @@
       desc: 'Le prochain pion du joueur choisi est deux fois plus petit.' },
     { id: 'zoomout', icon: '🔭', name: 'Dézoom', target: null,
       desc: 'Pendant un tour, les autres voient le plateau dézoomé au maximum.' },
-    { id: 'zoomin', icon: '🔍', name: 'Zoom', target: null,
-      desc: 'Pendant un tour, les autres voient le plateau zoomé au maximum.' },
     { id: 'nausea', icon: '🤢', name: 'Nausée', target: null,
       desc: 'Pendant un tour, le plateau ondule et se déforme chez les autres.' },
     { id: 'dark', icon: '🌑', name: 'Ténèbres', target: null,
       desc: "Pendant un tour, les autres ne voient plus que la lueur autour des pions." },
+    { id: 'colorblind', icon: '🎨', name: 'Daltonien', target: 'player',
+      desc: 'Pendant un tour, le joueur choisi voit tous les pions avec une couleur et un logo au hasard. Les positions ne changent pas.' },
   ];
   GM.POWER = {};
   for (const p of GM.POWERS) GM.POWER[p.id] = p;

@@ -24,7 +24,7 @@
   /* ================= Réglages (hôte) ================= */
   const DEFAULTS = {
     count: 2, cols: 8, rows: 6, winCount: 5, winMode: 'group', powersOn: true, powers: GM.POWERS.map((p) => p.id),
-    boxEvery: 3, maxBoxes: 2, maxInv: 3, gravity: 28, friction: 0.3,
+    boxChance: 0.3, maxBoxes: 2, maxInv: 3, gravity: 28, friction: 0.3,
   };
   function loadSettings() {
     const s = JSON.parse(JSON.stringify(DEFAULTS));
@@ -33,6 +33,7 @@
       if (saved) for (const k of Object.keys(s)) if (saved[k] != null) s[k] = saved[k];
     } catch (e) { /* ignore */ }
     s.powers = s.powers.filter((id) => GM.POWER[id]);
+    s.boxChance = Math.max(0, Math.min(1, +s.boxChance || 0));
     return s;
   }
 
@@ -46,6 +47,8 @@
 
   function show(id) {
     for (const s of ['menu', 'lobby', 'game']) $(s).hidden = s !== id;
+    document.body.classList.toggle('ingame', id === 'game');
+    $('chat').hidden = id === 'menu' || !sess;
     if (id === 'game') { renderer.resize(); renderer.resetView(); }
   }
   function setMsg(t) { $('setupMsg').textContent = t || ''; }
@@ -55,6 +58,7 @@
     sess = null;
     $('over').hidden = true;
     closeModal();
+    resetChat();
   }
   function backToMenu(msg) {
     endSession();
@@ -96,7 +100,7 @@
       bans: new Set(),
       nextId: 1,
       seatMap: {},
-      game: null, view: null,
+      game: null, view: null, chat: [],
     };
     resizeSeats(settings.count);
     autofill();
@@ -185,6 +189,7 @@
       sess.conns.set(conn, id);
       if (sess.phase === 'lobby') autofill();
       broadcastRoom();
+      if (sess.chat.length) sess.net.send(conn, { t: 'chatlog', list: sess.chat });
       if (sess.phase === 'game' && sess.view) sess.net.send(conn, { t: 'snap', s: sess.view });
       if (sess.phase === 'game') sess.game.say(`${member(id).name} regarde la partie`);
       return;
@@ -198,7 +203,10 @@
       broadcastRoom();
     } else if (m.t === 'act' && sess.game && m.a) {
       const idx = sess.seatMap[id];
-      if (idx != null) sess.game.handle(m.a, idx);
+      if (idx != null && m.a.type !== 'cheat') sess.game.handle(m.a, idx);
+    } else if (m.t === 'chat') {
+      const mm = member(id);
+      postChat(mm.name, mm.color, m.text, false);
     }
   }
 
@@ -210,7 +218,8 @@
     removeMember(id, 'est parti');
   }
 
-  function removeMember(id, why) {
+  /** drop : le joueur quitte aussi la partie en cours (exclusion). Sinon (déconnexion) un bot reprend sa place. */
+  function removeMember(id, why, drop) {
     const m = member(id);
     if (!m) return;
     sess.members = sess.members.filter((x) => x.id !== id);
@@ -218,11 +227,15 @@
     if (si >= 0) sess.seats[si] = { kind: 'open' };
     if (sess.phase === 'lobby') autofill();
     if (sess.game && sess.seatMap[id] != null) {
-      const p = sess.game.players[sess.seatMap[id]];
-      p.type = 'bot';
-      sess.game.say(`${m.name} ${why}, un bot prend sa place`);
-      sess.game.botAt = performance.now() + 800;
+      const idx = sess.seatMap[id];
       delete sess.seatMap[id];
+      if (drop) sess.game.removePlayer(idx, why);
+      else {
+        const p = sess.game.players[idx];
+        p.type = 'bot';
+        sess.game.say(`${m.name} ${why}, un bot prend sa place`);
+        sess.game.botAt = performance.now() + 800;
+      }
     } else if (sess.game) sess.game.say(`${m.name} ${why}`);
     broadcastRoom();
   }
@@ -237,8 +250,20 @@
       sess.conns.delete(c);
       setTimeout(() => c.close(), 300);
     }
-    removeMember(id, ban ? 'a été banni' : 'a été exclu');
+    removeMember(id, ban ? 'a été banni' : 'a été exclu', true);
     toast(`${m.name} ${ban ? 'est banni' : 'est exclu'}`);
+  }
+
+  /** Exclusion en pleine partie d'un joueur, qu'il soit en ligne, sur l'écran de l'hôte ou un bot. */
+  function kickPlayer(i, ban) {
+    const g = sess && sess.game;
+    if (!g || !g.players[i] || g.players[i].out) return;
+    const mid = Object.keys(sess.seatMap).find((k) => sess.seatMap[k] === i);
+    if (mid === 'host') return;
+    if (mid) return kick(mid, ban);
+    const name = g.players[i].name;
+    g.removePlayer(i, 'a été exclu de la partie');
+    toast(`${name} est exclu`);
   }
 
   /** Déplace un membre vers une place (index) ou vers les spectateurs ('spec'). */
@@ -272,18 +297,21 @@
     const st = sess.settings;
     const num = (v, lo, hi, d) => { v = parseInt(v, 10); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
     sess.seatMap = {};
-    const players = sess.seats.map((s, i) => {
-      const p = seatPlayer(s, i);
+    // Ordre de passage tiré au sort à chaque partie (et non l'ordre d'arrivée), puis fixe pendant la partie.
+    const order = sess.seats.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    const players = order.map((si, k) => {
+      const s = sess.seats[si], p = seatPlayer(s, si);
       if (s.kind === 'member') {
-        sess.seatMap[s.id] = i;
-        return { name: p.name, color: p.color, type: s.id === 'host' ? 'human' : 'online' };
+        sess.seatMap[s.id] = k;
+        return { name: p.name, color: p.color, sym: si, type: s.id === 'host' ? 'human' : 'online' };
       }
-      if (s.kind === 'local') return { name: p.name, color: p.color, type: 'human' };
-      return { name: s.kind === 'open' ? `Bot ${i + 1}` : p.name, color: p.color, type: 'bot' };
+      if (s.kind === 'local') return { name: p.name, color: p.color, sym: si, type: 'human' };
+      return { name: s.kind === 'open' ? `Bot ${si + 1}` : p.name, color: p.color, sym: si, type: 'bot' };
     });
     const cfg = {
       cols: num(st.cols, 4, 60, 8), rows: num(st.rows, 3, 40, 6), winCount: num(st.winCount, 2, 20, 5), winMode: st.winMode,
-      powersOn: st.powersOn, powers: st.powers.slice(), boxEvery: num(st.boxEvery, 1, 20, 3), maxBoxes: num(st.maxBoxes, 1, 8, 2),
+      powersOn: st.powersOn, powers: st.powers.slice(), boxChance: Math.max(0, Math.min(1, +st.boxChance || 0)), maxBoxes: num(st.maxBoxes, 1, 8, 2),
       maxInv: num(st.maxInv, 1, 9, 3), gravity: st.gravity, friction: st.friction, players,
     };
     sess.phase = 'game';
@@ -330,7 +358,9 @@
       saveSettings();
       broadcastRoom();
     };
-    for (const k of ['cols', 'rows', 'winCount', 'boxEvery', 'maxBoxes', 'maxInv']) {
+    $('boxChance').oninput = (e) => { st.boxChance = +e.target.value / 10; boxChanceLabel(); };
+    $('boxChance').onchange = () => { saveSettings(); broadcastRoom(); };
+    for (const k of ['cols', 'rows', 'winCount', 'maxBoxes', 'maxInv']) {
       $(k).onchange = (e) => { st[k] = parseInt(e.target.value, 10) || st[k]; fillSettings(); saveSettings(); broadcastRoom(); };
     }
     $('winMode').onchange = (e) => { st.winMode = e.target.value; saveSettings(); broadcastRoom(); };
@@ -342,7 +372,9 @@
 
   function fillSettings() {
     const st = sess.settings;
-    for (const k of ['cols', 'rows', 'winCount', 'boxEvery', 'maxBoxes', 'maxInv']) $(k).value = st[k];
+    for (const k of ['cols', 'rows', 'winCount', 'maxBoxes', 'maxInv']) $(k).value = st[k];
+    $('boxChance').value = Math.round(st.boxChance * 10);
+    boxChanceLabel();
     $('winMode').value = st.winMode;
     $('powersOn').checked = st.powersOn;
     $('count').value = st.count;
@@ -355,6 +387,13 @@
     if (b) b.onclick = () => { st.cols = r.cols; st.rows = r.rows; st.winCount = r.win; fillSettings(); saveSettings(); broadcastRoom(); };
     renderToggles();
   }
+
+  function chanceText(c) {
+    if (c <= 0) return 'jamais';
+    if (c >= 1) return 'à chaque tour';
+    return `${Math.round(c * 100)} % de chances par tour`;
+  }
+  function boxChanceLabel() { $('boxChanceOut').textContent = chanceText(sess.settings.boxChance); }
 
   function renderToggles() {
     const st = sess.settings, box = $('powerToggles');
@@ -414,7 +453,7 @@
       let body = '';
       if (s.kind === 'member') {
         const m = room.members.find((x) => x.id === s.id) || {};
-        body = `<span class="nm">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${s.id === me ? '<span class="badge you">toi</span>' : ''}`;
+        body = `<span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${s.id === me ? '<span class="badge you">toi</span>' : ''}`;
         if (isHost) body += memberTools(s.id, m.isHost, true);
       } else if (isHost && s.kind === 'local') {
         body = `<input class="seat-name" maxlength="16" value="${esc(s.name)}" aria-label="Nom de la place ${i + 1}">` +
@@ -437,7 +476,7 @@
       const li = document.createElement('li');
       li.className = 'spec';
       li.style.setProperty('--c', m.color);
-      li.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="nm">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${m.id === me ? '<span class="badge you">toi</span>' : ''}` +
+      li.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${m.id === me ? '<span class="badge you">toi</span>' : ''}` +
         (isHost ? memberTools(m.id, m.isHost, false) : '');
       if (isHost) { li.draggable = true; li.dataset.member = m.id; }
       ul.append(li);
@@ -480,7 +519,7 @@
     $('settingsView').innerHTML = `
       <p><b>Plateau</b> ${st.cols} × ${st.rows}</p>
       <p><b>Pour gagner</b> ${st.winCount} pions ${st.winMode === 'line' ? 'alignés' : 'qui se touchent'}</p>
-      <p><b>Boîtes</b> ${st.powersOn ? `une tous les ${st.boxEvery} tours, ${st.maxBoxes} max., réserve de ${st.maxInv}` : 'aucune'}</p>
+      <p><b>Boîtes</b> ${st.powersOn ? `apparition au hasard (${chanceText(st.boxChance)}), ${st.maxBoxes} max., réserve de ${st.maxInv}` : 'aucune'}</p>
       <div class="pw-list"><b>Pouvoirs</b> ${pw}</div>
       <p class="hint">Seul l’hôte peut modifier les réglages.</p>`;
   }
@@ -545,7 +584,7 @@
     endSession();
     setMsg('Connexion à la partie ' + code + '…');
     $('passBox').hidden = true;
-    sess = { kind: 'client', code, room: null, myId: null, myIdx: -1, view: null, net: null, phase: 'connecting' };
+    sess = { kind: 'client', code, room: null, myId: null, myIdx: -1, view: null, net: null, phase: 'connecting', chat: [] };
     const mySess = sess;
     let opened = false;
     sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, cid: ME.cid }, {
@@ -595,6 +634,8 @@
       sess.view = m.s;
       if (sess.room && sess.room.phase === 'game' && (wasNone || $('game').hidden)) enterGame();
     } else if (m.t === 'prank') doPrank(m.kind, m.from);
+    else if (m.t === 'chat' && m.m) addChat(m.m);
+    else if (m.t === 'chatlog' && Array.isArray(m.list)) { sess.chat = []; $('chatLog').innerHTML = ''; for (const x of m.list) addChat(x, true); }
   }
 
   function enterGame() {
@@ -620,7 +661,7 @@
   function myTurn(v) {
     if (!v || !sess) return false;
     if (sess.kind === 'client') return sess.myIdx >= 0 && v.turn === sess.myIdx;
-    return v.players[v.turn].type === 'human';
+    return v.players[v.turn].type === 'human' || v.puppet === v.turn;
   }
   function controlIdx(v) {
     if (sess.kind === 'client') return sess.myIdx;
@@ -629,7 +670,7 @@
   }
   function viewerIdx(v) {
     if (sess.kind === 'client') return sess.myIdx;
-    if (myTurn(v)) lastViewer = v.turn;
+    if (myTurn(v) && v.puppet !== v.turn) lastViewer = v.turn;
     return lastViewer;
   }
   function isSpectator() { return sess && sess.kind === 'client' && sess.myIdx < 0; }
@@ -646,7 +687,7 @@
       g.handle(a, from);
       return;
     }
-    if (g.players[g.turn].type !== 'human') return;
+    if (g.players[g.turn].type !== 'human' && g.puppet !== g.turn) return;
     g.handle(a, g.turn);
   }
 
@@ -664,17 +705,106 @@
 
   function openRoomPanel() {
     if (!sess || sess.kind !== 'host') return;
-    const rows = sess.members.map((m) => {
-      const si = sess.seatMap[m.id];
-      const role = si != null ? `joue ${SYM[si]}` : 'spectateur';
-      const tools = m.isHost ? '' : `<button type="button" class="mini warn" data-act="kick" data-id="${m.id}">Exclure</button><button type="button" class="mini danger" data-act="ban" data-id="${m.id}">Bannir</button>`;
-      return `<li style="--c:${m.color}"><span class="dot"></span><span class="nm">${esc(m.name)}</span><span class="tag">${m.isHost ? 'hôte · ' : ''}${role}</span>${tools}</li>`;
-    }).join('');
-    openModal(`<h3>Participants</h3><ul class="specs room-list">${rows}</ul>
+    const g = sess.game;
+    const byIdx = {};
+    for (const id in sess.seatMap) byIdx[sess.seatMap[id]] = member(id);
+    const btns = (attrs, online) => `<button type="button" class="mini warn" data-act="kick" ${attrs}>Exclure</button>` +
+      (online ? `<button type="button" class="mini danger" data-act="ban" ${attrs}>Bannir</button>` : '');
+    const rows = [];
+    if (g) g.players.forEach((p, i) => {
+      if (p.out) return;
+      const m = byIdx[i];
+      const kind = m ? (m.isHost ? 'hôte' : 'en ligne') : p.type === 'bot' ? 'bot' : 'écran de l’hôte';
+      const tools = m && m.isHost ? '' : btns(`data-i="${i}"`, !!m);
+      rows.push(`<li style="--c:${p.color}"><span class="sym" style="--c:${p.color}">${SYM[p.sym]}</span><span class="nm${m && m.isHost ? ' host' : ''}">${esc(p.name)}</span><span class="tag">${kind}</span>${tools}</li>`);
+    });
+    for (const m of sess.members) {
+      if (sess.seatMap[m.id] != null) continue;
+      const tools = m.isHost ? '' : btns(`data-id="${m.id}"`, true);
+      rows.push(`<li style="--c:${m.color}"><span class="dot"></span><span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span><span class="tag">spectateur</span>${tools}</li>`);
+    }
+    openModal(`<h3>Participants</h3><ul class="specs room-list">${rows.join('')}</ul>
+      <p class="hint">Un joueur exclu quitte la partie : ses pions restent sur le plateau et son tour est sauté.</p>
       <div class="actions"><button type="button" class="ghost" id="mLobby">Arrêter et revenir au salon</button><button type="button" class="ghost" id="mClose">Fermer</button></div>`);
     $('mClose').onclick = closeModal;
     $('mLobby').onclick = () => { closeModal(); hostBackToLobby(); };
-    $('modalCard').querySelectorAll('.mini').forEach((b) => (b.onclick = () => { kick(b.dataset.id, b.dataset.act === 'ban'); openRoomPanel(); }));
+    $('modalCard').querySelectorAll('.mini').forEach((b) => (b.onclick = () => {
+      const ban = b.dataset.act === 'ban';
+      if (b.dataset.i != null) kickPlayer(+b.dataset.i, ban); else kick(b.dataset.id, ban);
+      openRoomPanel();
+    }));
+  }
+
+  /* ================= Chat ================= */
+  let chatUnread = 0;
+  function resetChat() {
+    chatUnread = 0;
+    $('chatLog').innerHTML = '';
+    $('chatBadge').hidden = true;
+    $('chatPanel').hidden = true;
+    $('chat').hidden = true;
+  }
+  function addChat(m, quiet) {
+    if (!sess || !m) return;
+    const text = String(m.text || '').slice(0, 200);
+    if (!text) return;
+    sess.chat.push({ name: m.name, color: m.color, text });
+    if (sess.chat.length > 60) sess.chat.shift();
+    const log = $('chatLog');
+    const p = document.createElement('p');
+    p.innerHTML = `<b style="--c:${cleanColor(m.color, '#ffffff')}">${esc(m.name)}</b> ${esc(text)}`;
+    log.append(p);
+    while (log.children.length > 60) log.firstChild.remove();
+    log.scrollTop = log.scrollHeight;
+    if (quiet) return;
+    if ($('chatPanel').hidden) {
+      chatUnread++;
+      $('chatBadge').textContent = chatUnread > 9 ? '9+' : chatUnread;
+      $('chatBadge').hidden = false;
+      if (!$('game').hidden) toast(`💬 ${m.name} : ${text.slice(0, 60)}`);
+    }
+  }
+  /** Côté hôte : ajoute et diffuse un message. */
+  function postChat(name, color, text) {
+    text = String(text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200);
+    if (!text) return;
+    const m = { name, color, text };
+    addChat(m);
+    if (sess.net) sess.net.broadcast({ t: 'chat', m });
+  }
+  function initChat() {
+    $('chatToggle').onclick = () => {
+      const open = $('chatPanel').hidden;
+      $('chatPanel').hidden = !open;
+      if (open) { chatUnread = 0; $('chatBadge').hidden = true; $('chatInput').focus(); $('chatLog').scrollTop = $('chatLog').scrollHeight; }
+    };
+    $('chatForm').onsubmit = (e) => {
+      e.preventDefault();
+      const text = $('chatInput').value.trim();
+      if (!text || !sess) return;
+      $('chatInput').value = '';
+      if (sess.kind === 'host') postChat(ME.name, ME.color, text);
+      else sess.net.send({ t: 'chat', text });
+    };
+  }
+
+  /** Menu d'un joueur (hôte, en cliquant sur sa pastille). */
+  function openPlayerMenu(i) {
+    const g = sess && sess.game;
+    if (!g || sess.kind !== 'host' || !g.players[i] || g.players[i].out) return;
+    const p = g.players[i];
+    const mid = Object.keys(sess.seatMap).find((k) => sess.seatMap[k] === i);
+    if (mid === 'host') return;
+    openModal(`<h3><span class="sym" style="--c:${p.color}">${SYM[p.sym]}</span> ${esc(p.name)}</h3>
+      <p>L’exclure de la partie ? Ses pions restent sur le plateau et son tour sera sauté.</p>
+      <div class="actions">
+        <button type="button" class="ghost" id="mCancel">Annuler</button>
+        ${mid ? '<button type="button" class="mini danger big-mini" id="mBan">Bannir</button>' : ''}
+        <button type="button" class="mini warn big-mini" id="mKick">Exclure</button>
+      </div>`);
+    $('mCancel').onclick = closeModal;
+    $('mKick').onclick = () => { closeModal(); kickPlayer(i, false); };
+    if (mid) $('mBan').onclick = () => { closeModal(); kickPlayer(i, true); };
   }
 
   /* ================= Partie : entrées ================= */
@@ -866,10 +996,10 @@
   function choosePlayer(id) {
     const v = sess.view, pw = GM.POWER[id];
     const opts = v.players.map((p, i) => {
-      if (i === v.turn) return '';
+      if (i === v.turn || p.out) return '';
       const prot = p.shield > 0;
       return `<button type="button" class="pick" data-i="${i}" style="--c:${p.color}" ${prot ? 'disabled' : ''}>
-        <span class="sym">${SYM[i]}</span>${esc(p.name)}${prot ? ' 🛡️' : ''}</button>`;
+        <span class="sym">${SYM[p.sym]}</span>${esc(p.name)}${prot ? ' 🛡️' : ''}</button>`;
     }).join('');
     openModal(`<h3>${pw.icon} ${pw.name}</h3><p>${pw.desc}</p><div class="picks">${opts}</div>
       <div class="actions"><button type="button" class="ghost" id="mCancel">Annuler</button></div>`);
@@ -887,13 +1017,19 @@
       <h3>Tiroir secret</h3>
       <p class="hint">Choisis un pouvoir pour ${esc(who)}. Refais le code pour en prendre un autre.</p>
       <div class="cheat-give">${GM.POWERS.map((p) => `<button type="button" data-id="${p.id}" title="${esc(p.desc)}">${p.icon}<span>${p.name}</span></button>`).join('')}</div>
+      <h4>Jouer à la place de</h4>
+      <div class="picks" id="cPuppet">
+        <button type="button" class="pick ${v.puppet == null ? 'given' : ''}" data-i="" style="--c:#C7CDEE">Personne</button>
+        ${v.players.map((p, i) => (p.out || (sess.seatMap.host === i) ? '' : `<button type="button" class="pick ${v.puppet === i ? 'given' : ''}" data-i="${i}" style="--c:${p.color}"><span class="sym">${SYM[p.sym]}</span>${esc(p.name)}</button>`)).join('')}
+      </div>
+      <p class="hint">Pendant son tour, c’est toi qui lâches son pion et utilises ses pouvoirs.</p>
       <h4>Réglages en direct</h4>
       <div class="cheat-set">
         <label>Pions pour gagner <input type="number" id="cWin" min="2" max="20" value="${c.winCount}"></label>
         <label>Règle <select id="cMode"><option value="group" ${c.winMode === 'group' ? 'selected' : ''}>qui se touchent</option><option value="line" ${c.winMode === 'line' ? 'selected' : ''}>alignés</option></select></label>
         <label>Gravité <input type="range" id="cGrav" min="6" max="60" value="${c.gravity}"></label>
         <label>Adhérence <input type="range" id="cFric" min="0" max="100" value="${Math.round(c.friction * 100)}"></label>
-        <label>Boîte tous les <input type="number" id="cEvery" min="1" max="20" value="${c.boxEvery}"> tours</label>
+        <label>Boîtes : jamais <input type="range" id="cChance" min="0" max="10" value="${Math.round((c.boxChance || 0) * 10)}"> chaque tour</label>
         <label>Boîtes max. <input type="number" id="cMaxB" min="1" max="8" value="${c.maxBoxes}"></label>
         <label>Réserve max. <input type="number" id="cInv" min="1" max="9" value="${c.maxInv}"></label>
         <label class="check"><input type="checkbox" id="cOn" ${c.powersOn ? 'checked' : ''}> Boîtes à pouvoir</label>
@@ -917,7 +1053,13 @@
     $('cMode').onchange = (e) => set({ winMode: e.target.value });
     $('cGrav').oninput = (e) => set({ gravity: +e.target.value });
     $('cFric').oninput = (e) => set({ friction: +e.target.value / 100 });
-    $('cEvery').onchange = (e) => set({ boxEvery: +e.target.value });
+    $('cChance').onchange = (e) => set({ boxChance: +e.target.value / 10 });
+    card.querySelectorAll('#cPuppet .pick').forEach((b) => (b.onclick = () => {
+      const i = b.dataset.i === '' ? null : +b.dataset.i;
+      act({ type: 'cheat', puppet: i });
+      card.querySelectorAll('#cPuppet .pick').forEach((x) => x.classList.toggle('given', x === b));
+      toast(i == null ? 'Tu ne joues plus à la place de personne' : `Tu joues à la place de ${v.players[i].name}`);
+    }));
     $('cMaxB').onchange = (e) => set({ maxBoxes: +e.target.value });
     $('cInv').onchange = (e) => set({ maxInv: +e.target.value });
     $('cOn').onchange = (e) => set({ powersOn: e.target.checked });
@@ -945,7 +1087,7 @@
     const mine = myTurn(v);
     const ci = controlIdx(v);
     const viewer = viewerIdx(v);
-    const sig = JSON.stringify([v.turn, v.phase, v.dropsLeft, v.players, v.effects, v.preview, v.winner, v.draw, ci, viewer,
+    const sig = JSON.stringify([v.turn, v.phase, v.dropsLeft, v.players, v.effects, v.preview, v.winner, v.draw, ci, viewer, v.puppet,
       v.config.winCount, v.config.winMode, v.config.powers, v.config.powersOn, sess.kind, sess.myIdx]);
     if (preview && (preview.turn !== v.turn || preview.tc !== v.turnCount || v.phase !== 'aim')) preview = null;
     if (targeting && (!mine || v.phase !== 'aim')) cancelTargeting();
@@ -961,10 +1103,18 @@
       for (const k of ['grow', 'shrink', 'bounce', 'sticky', 'bomb']) if (p.pending[k]) st.push(GM.POWER[k].icon);
       const inv = p.inv.map((id) => `<span title="${esc(GM.POWER[id].name)}">${GM.POWER[id].icon}</span>`).join('');
       const you = (sess.kind === 'client' ? i === sess.myIdx : sess.seatMap.host === i) ? ' <em>(toi)</em>' : '';
-      return `<div class="chip ${i === v.turn ? 'now' : ''}" style="--c:${p.color}">
-        <span class="sym">${SYM[i]}</span><span class="nm">${esc(p.name)}${you}</span>
+      const hostIdx = sess.kind === 'host' ? sess.seatMap.host : sess.room && sess.room.seatMap ? sess.room.seatMap.host : null;
+      const isH = hostIdx === i;
+      const manage = sess.kind === 'host' && !isH && !p.out && v.phase !== 'over';
+      if (p.out) st.unshift('exclu');
+      return `<div class="chip ${i === v.turn ? 'now' : ''} ${p.out ? 'out' : ''} ${manage ? 'manage' : ''}" style="--c:${p.color}" data-i="${i}" ${manage ? 'role="button" tabindex="0" title="Exclure ce joueur"' : ''}>
+        <span class="sym">${SYM[p.sym != null ? p.sym : i]}</span><span class="nm"><span class="${isH ? 'host' : ''}">${esc(p.name)}</span>${you}</span>
         <span class="st">${st.join('')}</span><span class="inv">${inv}</span></div>`;
     }).join('');
+    $('chips').querySelectorAll('.chip.manage').forEach((el) => {
+      el.onclick = () => openPlayerMenu(+el.dataset.i);
+      el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPlayerMenu(+el.dataset.i); } };
+    });
     const room = currentRoom();
     const nSpec = room && room.phase === 'game' ? room.members.filter((m) => room.seatMap[m.id] == null).length : 0;
     $('goal').textContent = `${v.config.winCount} pions ${v.config.winMode === 'line' ? 'alignés' : 'qui se touchent'} pour gagner` + (nSpec ? ` · ${nSpec} spectateur${nSpec > 1 ? 's' : ''}` : '');
@@ -975,13 +1125,14 @@
     let txt = '';
     if (v.phase === 'over') txt = v.draw ? 'Match nul' : `${esc(v.players[v.winner].name)} a gagné`;
     else if (v.phase === 'resolve') txt = 'Les pions bougent…';
+    else if (mine && v.puppet === v.turn) txt = `<b style="--c:${cur.color}">Tu joues à la place de ${esc(cur.name)}</b>` + (v.dropsLeft > 1 ? ` · encore ${v.dropsLeft} pions` : '') + '<small>Clique dans la cuve pour lâcher son pion</small>';
     else if (mine) txt = `<b style="--c:${cur.color}">À toi, ${esc(cur.name)}</b>` + (v.dropsLeft > 1 ? ` · encore ${v.dropsLeft} pions` : '') + '<small>Clique dans la cuve pour lâcher ton pion</small>';
     else if (cur.type === 'bot') txt = `${esc(cur.name)} réfléchit…`;
     else txt = `Au tour de <b style="--c:${cur.color}">${esc(cur.name)}</b>`;
     if (isSpectator()) txt += '<small>Tu regardes la partie en spectateur</small>';
     const eff = renderer.activeEffects(v, viewer);
     if (eff.length) {
-      const names = v.effects.filter((e) => eff.includes(e.kind)).map((e) => `${GM.POWER[e.kind].icon} ${GM.POWER[e.kind].name} de ${esc(v.players[e.caster].name)}`);
+      const names = renderer.activeEffectList(v, viewer).map((e) => `${GM.POWER[e.kind].icon} ${GM.POWER[e.kind].name} de ${esc(v.players[e.caster].name)}`);
       txt += `<small class="eff">${names.join(', ')}</small>`;
     }
     $('turnText').innerHTML = txt;
@@ -1009,7 +1160,7 @@
     // Fin de partie
     if (v.phase === 'over') {
       $('over').hidden = false;
-      $('overTitle').innerHTML = v.draw ? 'Match nul' : `<span class="sym" style="--c:${v.players[v.winner].color}">${SYM[v.winner]}</span> ${esc(v.players[v.winner].name)} gagne`;
+      $('overTitle').innerHTML = v.draw ? 'Match nul' : `<span class="sym" style="--c:${v.players[v.winner].color}">${SYM[v.players[v.winner].sym]}</span> ${esc(v.players[v.winner].name)} gagne`;
       $('againBtn').hidden = sess.kind !== 'host';
       $('toLobbyBtn').hidden = sess.kind !== 'host';
       $('overWait').hidden = sess.kind === 'host';
@@ -1065,6 +1216,7 @@
     renderer = new GM.Renderer($('board'));
     initLanding();
     initInputs();
+    initChat();
     requestAnimationFrame(loop);
   });
 })();

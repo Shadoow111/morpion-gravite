@@ -74,6 +74,16 @@
     ctx.restore();
   };
   GM.symbolPath = symbolPath;
+  GM.symOf = (v, i) => {
+    const p = v.players[i];
+    return GM.SYMBOLS[(p && p.sym != null ? p.sym : i) % GM.SYMBOLS.length];
+  };
+  // Petit hachage déterministe : même apparence pour un pion pendant tout l'effet Daltonien
+  function hash(a, b) {
+    let h = (a * 374761393 + b * 668265263) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
 
   class Renderer {
     constructor(canvas) {
@@ -125,10 +135,11 @@
     }
     resetView() { this.zoom = 1; this.pan = { x: 0, y: 0 }; }
 
-    activeEffects(v, viewer) {
+    activeEffectList(v, viewer) {
       if (viewer == null || viewer < 0) return [];
-      return (v.effects || []).filter((e) => e.caster !== viewer && !(e.exempt || []).includes(viewer)).map((e) => e.kind);
+      return (v.effects || []).filter((e) => (e.target != null ? e.target === viewer : e.caster !== viewer && !(e.exempt || []).includes(viewer)));
     }
+    activeEffects(v, viewer) { return this.activeEffectList(v, viewer).map((e) => e.kind); }
 
     ingestFx(v) {
       for (const f of v.fx || []) {
@@ -180,8 +191,11 @@
       this.t += dt;
       this.ingestFx(v);
       this.stepParticles(dt);
-      const eff = this.activeEffects(v, ui.viewer);
-      this.forced = eff.includes('zoomin') ? 3.4 : eff.includes('zoomout') ? 0.3 : null;
+      const effList = this.activeEffectList(v, ui.viewer);
+      const eff = effList.map((e) => e.kind);
+      const cb = effList.find((e) => e.kind === 'colorblind');
+      this.blind = cb ? cb.seed || 1 : 0;
+      this.forced = eff.includes('zoomout') ? 0.3 : null;
       const target = this.forced || this.zoom;
       this.zoomShown += (target - this.zoomShown) * Math.min(1, dt * 8);
       const ctx = this.sctx, dpr = this.dpr;
@@ -231,19 +245,21 @@
       m.setTransform(1, 0, 0, 1, 0, 0);
       m.clearRect(0, 0, this.cv.width, this.cv.height);
       if (eff.includes('nausea')) {
-        const t = this.t, H = this.cv.height, Wd = this.cv.width, strip = Math.max(2, Math.round(3 * dpr));
+        const t = this.t, H = this.cv.height, Wd = this.cv.width;
+        const bands = 70, strip = Math.ceil(H / bands);
         m.save();
         m.translate(Wd / 2, H / 2);
         m.rotate(Math.sin(t * 0.9) * 0.07);
         m.scale(1 + Math.sin(t * 1.3) * 0.05, 1 + Math.cos(t * 1.1) * 0.05);
         m.translate(-Wd / 2, -H / 2);
-        m.filter = `hue-rotate(${Math.sin(t * 0.7) * 40}deg) saturate(1.3)`;
         for (let y = 0; y < H; y += strip) {
+          const h = Math.min(strip + 1, H - y);
           const off = Math.sin(y * 0.012 + t * 2.6) * 22 * dpr + Math.sin(y * 0.031 - t * 1.7) * 8 * dpr;
-          m.drawImage(this.scene, 0, y, Wd, strip, off, y, Wd, strip);
+          m.drawImage(this.scene, 0, y, Wd, h, off, y, Wd, h);
         }
         m.restore();
-        m.filter = 'none';
+        m.fillStyle = `hsla(${100 + Math.sin(t * 0.7) * 40}, 80%, 50%, 0.13)`;
+        m.fillRect(0, 0, Wd, H);
       } else {
         m.drawImage(this.scene, 0, 0);
       }
@@ -351,7 +367,12 @@
         return;
       }
       const p = v.players[b.owner];
-      const color = p ? p.color : '#888';
+      let color = p ? p.color : '#888';
+      let sym = GM.symOf(v, b.owner);
+      if (this.blind) {
+        color = GM.COLORS[Math.floor(hash(this.blind, b.id) * GM.COLORS.length)];
+        sym = GM.SYMBOLS[Math.floor(hash(b.id, this.blind) * GM.SYMBOLS.length)];
+      }
       if (b.helium > 0) {
         ctx.strokeStyle = 'rgba(255,255,255,.7)';
         ctx.lineWidth = 0.03;
@@ -367,7 +388,7 @@
         ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 1.3, 0, Math.PI * 2); ctx.fill();
       }
       const hl = ui.hoverId === b.id || (ui.selected && ui.selected.includes(b.id));
-      GM.drawToken(ctx, b.x, b.y, b.r, color, GM.SYMBOLS[b.owner % GM.SYMBOLS.length]);
+      GM.drawToken(ctx, b.x, b.y, b.r, color, sym);
       if (b.static || b.sticky) {
         ctx.strokeStyle = '#E8A93B'; ctx.lineWidth = 0.07;
         ctx.setLineDash([0.12, 0.08]);
@@ -378,7 +399,7 @@
         ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 0.04;
         ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 0.1, 0, Math.PI * 2); ctx.stroke();
       }
-      if (p && p.shield > 0) {
+      if (p && p.shield > 0 && !this.blind) {
         ctx.strokeStyle = 'rgba(160,220,255,.55)'; ctx.lineWidth = 0.035;
         ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 0.06, 0, Math.PI * 2); ctx.stroke();
       }
@@ -408,7 +429,10 @@
       if (pend.bomb) {
         ctx.fillStyle = '#1b1e30'; ctx.beginPath(); ctx.arc(x, y + bob, r, 0, Math.PI * 2); ctx.fill();
         ctx.font = `${r}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('💣', x, y + bob);
-      } else GM.drawToken(ctx, x, y + bob, r, cur.color, GM.SYMBOLS[v.turn % GM.SYMBOLS.length], 0.85);
+      } else if (this.blind) {
+        const k = v.turnCount + 1;
+        GM.drawToken(ctx, x, y + bob, r, GM.COLORS[Math.floor(hash(this.blind, -k) * GM.COLORS.length)], GM.SYMBOLS[Math.floor(hash(-k, this.blind) * GM.SYMBOLS.length)], 0.85);
+      } else GM.drawToken(ctx, x, y + bob, r, cur.color, GM.symOf(v, v.turn), 0.85);
     }
 
     drawPreview(ctx, v, ui) {

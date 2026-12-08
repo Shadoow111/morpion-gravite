@@ -11,6 +11,9 @@ En ouvrant le jeu, on choisit de **créer une partie** ou d'en **rejoindre** une
 - L'hôte est le seul à régler la partie (plateau, victoire, pouvoirs, nombre de joueurs) et à connaître le tiroir secret.
 - Le nombre de joueurs ajoute ou retire des places. Les places se remplissent dans l'ordre d'arrivée ; ceux qui arrivent quand tout est pris deviennent spectateurs et regardent sans pouvoir jouer.
 - L'hôte fait passer quelqu'un de joueur à spectateur et inversement (glisser-déposer ou boutons), et peut exclure ou bannir.
+- Pendant la partie, l'hôte peut aussi exclure un joueur en cliquant sur sa pastille (ou via le bouton Salon) : ses pions restent, son tour est sauté.
+- L'ordre de passage est tiré au sort au lancement de chaque partie, puis reste le même tour après tour.
+- Un chat texte (bulle 💬) relie tous les participants, joueurs comme spectateurs. Le pseudo de l'hôte est souligné.
 - Une place peut aussi être jouée par un bot ou par quelqu'un sur l'écran de l'hôte.
 - Mot de passe facultatif (aucun par défaut), demandé avant d'entrer.
 
@@ -20,7 +23,7 @@ En ouvrant le jeu, on choisit de **créer une partie** ou d'en **rejoindre** une
 - Plateau réglable (8 × 6 par défaut, bien plus grand si on veut : les pions rétrécissent à l'écran), avec des tailles et un nombre de pions conseillés selon le nombre de joueurs.
 - Pseudo et couleur de chaque joueur, nombre de pions pour gagner, victoire « qui se touchent » ou « alignés ».
 - Zoom à la molette ou avec les boutons, déplacement par clic droit glissé.
-- **Boîtes à pouvoir** : fais tomber un pion dessus pour gagner un pouvoir au hasard. Chaque pouvoir s'active ou se désactive avant la partie. Les pouvoirs s'utilisent pendant son tour, avant de lâcher son pion.
+- **Boîtes à pouvoir** : fais tomber un pion dessus pour gagner un pouvoir au hasard. Elles apparaissent au hasard : l'hôte règle leur fréquence de « jamais » à « à chaque tour ». Chaque pouvoir s'active ou se désactive avant la partie. Les pouvoirs s'utilisent pendant son tour, avant de lâcher son pion.
 
 | Pouvoir | Effet |
 |---|---|
@@ -36,9 +39,10 @@ En ouvrant le jeu, on choisit de **créer une partie** ou d'en **rejoindre** une
 | 👻 Pion fantôme | Simule ton lâcher (clic droit ou touche S) et montre où il atterrira |
 | 🍔 Gros pion | Prochain pion × 1,5 |
 | 🤏 Rétrécir | Prochain pion d'un joueur × 0,5 |
-| 🔭 Dézoom / 🔍 Zoom | Vue dézoomée ou zoomée au maximum chez les autres pendant un tour |
+| 🔭 Dézoom | Vue dézoomée au maximum chez les autres pendant un tour |
 | 🤢 Nausée | Le plateau ondule chez les autres pendant un tour |
 | 🌑 Ténèbres | Les autres ne voient que la lueur des pions pendant un tour |
+| 🎨 Daltonien | Un joueur voit tous les pions avec une couleur et un logo au hasard pendant un tour |
 
 Il y a aussi un secret, réservé à l'hôte. Les flèches du clavier connaissent peut-être le chemin.
 

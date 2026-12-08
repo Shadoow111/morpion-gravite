@@ -112,10 +112,14 @@
         <fieldset>
           <legend>Pouvoirs</legend>
           <label class="check"><input type="checkbox" id="powersOn" checked> Faire apparaître des boîtes à pouvoir</label>
+          <label for="boxChance" class="range-title">Apparition des boîtes <output id="boxChanceOut" for="boxChance"></output></label>
+          <div class="range-row">
+            <span>Jamais</span>
+            <input type="range" id="boxChance" min="0" max="10" step="1">
+            <span>Chaque tour</span>
+          </div>
           <div class="row">
-            <label for="boxEvery">Une boîte tous les</label>
-            <input type="number" id="boxEvery" min="1" max="20"><span>tours</span>
-            <label for="maxBoxes">max.</label>
+            <label for="maxBoxes">Boîtes en même temps, max.</label>
             <input type="number" id="maxBoxes" min="1" max="8">
           </div>
           <div class="row">
@@ -179,6 +183,18 @@
       <button id="quitBtn" title="Quitter la partie">Quitter</button>
     </div>
   </footer>
+</div>
+
+<!-- Chat -->
+<div id="chat" hidden>
+  <div id="chatPanel" hidden>
+    <div id="chatLog" aria-live="polite"></div>
+    <form id="chatForm" autocomplete="off">
+      <input id="chatInput" maxlength="200" placeholder="Écris un message…" aria-label="Message">
+      <button type="submit">Envoyer</button>
+    </form>
+  </div>
+  <button type="button" id="chatToggle" title="Chat" aria-label="Ouvrir le chat">💬<span id="chatBadge" hidden></span></button>
 </div>
 
 <!-- Fenêtre générique -->
