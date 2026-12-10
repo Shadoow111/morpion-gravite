@@ -13,6 +13,8 @@
       this.players = c.players.map((p, i) => ({
         idx: i, name: p.name, color: p.color, type: p.type, sym: p.sym != null ? p.sym : i, inv: [], shield: 0, skip: false, out: false, pending: {},
       }));
+      this.puppet = null; // joueur contrôlé par un admin (panneau de triche)
+      this.puppetBy = null; // place de l'admin qui le contrôle
       this.effSeq = 0;
       this.turn = 0;
       this.turnCount = 0;
@@ -119,6 +121,10 @@
     /** Actions venant de l'interface, du réseau ou d'un bot. */
     handle(a, from) {
       if (!a) return false;
+      // Le panneau de triche n'obéit qu'aux joueurs dont le pseudo est « admin ».
+      if (a.type === 'cheat') return this.isAdmin(from) ? this.cheat(a, from) : false;
+      // L'admin qui joue à la place d'un autre agit pour lui pendant son tour.
+      if (this.puppet === this.turn && from === this.puppetBy) from = this.turn;
       if (a.type === 'aim') { this.aims[from] = a.x; this.dirty = true; return true; }
       if (this.phase === 'over') return false;
       if (from !== this.turn || this.phase !== 'aim') return false;
@@ -226,6 +232,43 @@
       return true;
     }
 
+    isAdmin(i) {
+      const p = this.players[i];
+      return !!p && !p.out && GM.isAdminName(p.name);
+    }
+
+    cheat(a, from) {
+      const c = this.config;
+      if (a.give && GM.POWER[a.give] && this.players[from]) {
+        this.players[from].inv.push(a.give);
+        this.emit('pickup', { owner: from, id: a.give, x: c.cols / 2, y: 0 });
+      }
+      if (a.set) {
+        const s = a.set;
+        if (s.winCount) c.winCount = Math.max(2, Math.min(20, s.winCount | 0));
+        if (s.winMode) c.winMode = s.winMode === 'line' ? 'line' : 'group';
+        if (s.gravity) { c.gravity = Math.max(6, Math.min(60, +s.gravity)); this.world.g = c.gravity; }
+        if (s.friction != null) { c.friction = Math.max(0, Math.min(1, +s.friction)); this.world.friction = c.friction; }
+        if (s.boxChance != null) c.boxChance = Math.max(0, Math.min(1, +s.boxChance || 0));
+        if (s.maxBoxes) c.maxBoxes = Math.max(1, Math.min(8, s.maxBoxes | 0));
+        if (s.maxInv) c.maxInv = Math.max(1, Math.min(9, s.maxInv | 0));
+        if (s.powersOn != null) c.powersOn = !!s.powersOn;
+        if (Array.isArray(s.powers)) c.powers = s.powers.filter((id) => GM.POWER[id]);
+      }
+      if (a.box) this.spawnBox();
+      if (a.force) this.forceEnd();
+      if (a.puppet !== undefined) {
+        const i = a.puppet;
+        const ok = i != null && i !== from && this.players[i] && !this.players[i].out;
+        this.puppet = ok ? i : null;
+        this.puppetBy = ok ? from : null;
+        this.botJob = null;
+        if (this.puppet === this.turn) this.botAt = now() + 600;
+      }
+      this.dirty = true;
+      return true;
+    }
+
     /**
      * Fin de tour forcée par l'hôte : si les pions bougent encore, on les fige là où ils sont ;
      * si un joueur tarde à jouer, on passe au suivant.
@@ -265,6 +308,7 @@
       p.pending = {};
       p.skip = false;
       this.aims[i] = undefined;
+      if (this.puppet === i || this.puppetBy === i) { this.puppet = null; this.puppetBy = null; }
       this.effects = this.effects.filter((e) => e.caster !== i && e.target !== i);
       this.say(`${p.name} ${why || 'est exclu de la partie'}`);
       const left = this.active();
@@ -332,7 +376,7 @@
           if (done) { this.world.freeze(); this.onSettled(); break; }
         }
         this.dirty = true;
-      } else if (this.phase === 'aim' && this.cur.type === 'bot' && now() >= this.botAt) {
+      } else if (this.phase === 'aim' && this.cur.type === 'bot' && this.puppet !== this.turn && now() >= this.botAt) {
         this.botThink();
       }
     }
@@ -406,6 +450,7 @@
         cols: this.config.cols, rows: this.config.rows, config: this.config,
         bodies: this.world.toSnap(),
         players: this.players.map((p) => ({ name: p.name, color: p.color, type: p.type, sym: p.sym, out: p.out, inv: p.inv.slice(), shield: p.shield, skip: p.skip, pending: Object.assign({}, p.pending) })),
+        puppet: this.puppet, puppetBy: this.puppetBy,
         turn: this.turn, turnCount: this.turnCount, phase: this.phase, dropsLeft: this.dropsLeft,
         effects: this.effects, boxes: this.boxes, winner: this.winner, winTokens: this.winTokens, draw: this.draw,
         preview: this.preview, fx: this.fx, msgs: this.msgs, aims: this.aims,
@@ -530,6 +575,7 @@
     },
   };
 
+  GM.isAdminName = (n) => String(n || '').trim().toLowerCase() === 'admin';
   GM.Bot = Bot;
   GM.Game = Game;
 })();

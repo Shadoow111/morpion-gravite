@@ -45,6 +45,10 @@ En ouvrant le jeu, on choisit de **créer une partie** ou d'en **rejoindre** une
 | 🌑 Ténèbres | Les autres ne voient que la lueur des pions pendant un tour |
 | 🎨 Daltonien | Un joueur voit tous les pions avec une couleur et un logo au hasard pendant un tour |
 
+## Panneau de triche (tests)
+
+Un joueur dont le pseudo est exactement **admin** voit en partie un bouton **🛠 Triche** : se donner un pouvoir, jouer à la place d'un autre joueur ou d'un bot, changer les réglages en direct (gravité, adhérence, victoire, boîtes, pouvoirs), forcer la fin du tour, faire apparaître une boîte, et deux farces. Le badge 🛠 à côté d'un pseudo montre à tout le monde qui y a accès. L'hôte vérifie le pseudo avant d'appliquer chaque action.
+
 ## Lancer en local
 
 Aucune installation : ouvre `index.html` dans un navigateur, ou sers le dossier (`python -m http.server`). Le jeu en ligne a besoin d'une connexion internet (PeerJS).
