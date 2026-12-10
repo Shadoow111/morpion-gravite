@@ -34,13 +34,13 @@ En ouvrant le jeu, on choisit de **créer une partie** ou d'en **rejoindre** une
 | 🛡️ Invulnérable | Protégé des pouvoirs des autres pendant 2 tours |
 | ✌️ Double coup | Deux pions d'affilée |
 | ⏭️ Passe ton tour | Un joueur saute son prochain tour |
-| 🎈 Hélium | Un pion s'envole et sort par le haut, si le poids au-dessus le permet |
+| 🎈 Hélium | Un pion s'envole et sort par le haut, si le poids au-dessus le permet. Sur un pion collant, ou collé à un collant, tout le tas collé s'envole d'un bloc |
 | 🏀 Rebond | Le prochain pion des adversaires rebondit |
 | 🍯 Collant | Ton prochain pion se fige au premier contact et reste collant : tout pion qui le touche y reste collé |
 | 👻 Pion fantôme | Simule ton lâcher (clic droit ou touche S) et montre où il atterrira |
 | 🍔 Gros pion | Prochain pion × 1,5 |
 | 🤏 Rétrécir | Prochain pion d'un joueur × 0,5 |
-| 🔭 Dézoom | Vue dézoomée au maximum chez les autres pendant un tour |
+| 🔭 Dézoom | Vue dézoomée au maximum et écran flou chez les autres pendant un tour |
 | 🤢 Nausée | Le plateau ondule chez les autres pendant un tour |
 | 🌑 Ténèbres | Les autres ne voient que la lueur des pions pendant un tour |
 | 🎨 Daltonien | Un joueur voit tous les pions avec une couleur et un logo au hasard pendant un tour |

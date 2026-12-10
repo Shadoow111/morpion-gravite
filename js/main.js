@@ -664,6 +664,7 @@
       enterGame();
     } else if (m.t === 'snap') {
       const wasNone = !sess.view;
+      noteSnap(m.s);
       sess.view = m.s;
       if (sess.room && sess.room.phase === 'game' && (wasNone || $('game').hidden)) enterGame();
     } else if (m.t === 'chat' && m.m) addChat(m.m);
@@ -673,6 +674,8 @@
 
   function enterGame() {
     hudSig = '';
+    shown = null;
+    lerp = null;
     lastMsg = sess.view ? Math.max(0, ...sess.view.msgs.map((m) => m.seq)) : 0;
     renderer.lastFx = sess.view && sess.view.fx.length ? sess.view.fx[sess.view.fx.length - 1].seq : 0;
     renderer.particles = [];
@@ -1140,11 +1143,42 @@
       if (g.dirty) {
         sess.view = g.snapshot();
         if (sess.kind === 'host') {
-          if (ts - lastSend > 45) { sess.net && sess.net.broadcast({ t: 'snap', s: sess.view }); g.dirty = false; lastSend = ts; }
+          if (ts - lastSend > 30) { sess.net && sess.net.broadcast({ t: 'snap', s: sess.view }); g.dirty = false; lastSend = ts; }
         } else g.dirty = false;
       }
     }
   }
+  /*
+   * Lissage chez les invités : l'hôte envoie l'état ~30 fois par seconde. Entre deux envois,
+   * on fait glisser chaque pion de la position affichée vers la nouvelle, au lieu de le téléporter.
+   */
+  let shown = null; // positions affichées à l'image précédente : id -> [x, y]
+  let lerp = null;
+  let lastSnapAt = 0;
+  function noteSnap() {
+    const t = performance.now();
+    const gap = lastSnapAt ? Math.max(16, Math.min(120, t - lastSnapAt)) : 33;
+    lastSnapAt = t;
+    lerp = shown ? { from: shown, at: t, gap } : null;
+  }
+  function displayView(v) {
+    if (sess.kind !== 'client') return v;
+    const k = lerp ? Math.min(1, (performance.now() - lerp.at) / lerp.gap) : 1;
+    let bodies = v.bodies;
+    if (k < 1) {
+      bodies = v.bodies.map((a) => {
+        const f = lerp.from.get(a[0]);
+        if (!f || Math.abs(f[0] - a[1]) + Math.abs(f[1] - a[2]) > 3) return a;
+        const c = a.slice();
+        c[1] = f[0] + (a[1] - f[0]) * k;
+        c[2] = f[1] + (a[2] - f[1]) * k;
+        return c;
+      });
+    }
+    shown = new Map(bodies.map((a) => [a[0], [a[1], a[2]]]));
+    return bodies === v.bodies ? v : Object.assign({}, v, { bodies });
+  }
+
   function loop(ts) {
     const dt = Math.min(0.05, (ts - last) / 1000);
     last = ts;
@@ -1152,7 +1186,7 @@
     if (sess && sess.view && !$('game').hidden) {
       const v = sess.view;
       hud(v);
-      renderer.draw(v, {
+      renderer.draw(displayView(v), {
         viewer: viewerIdx(v), aimX, canAim: myTurn(v), targeting: !!targeting,
         selected: targeting ? targeting.picked : null, hoverId, preview,
       }, dt);

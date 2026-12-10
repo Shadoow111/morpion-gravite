@@ -47,10 +47,43 @@
     }
   }
 
+  // Les pions sont dessinés une fois dans une petite image (dégradé + symbole), puis simplement recopiés :
+  // bien plus léger que de recalculer dégradé et tracés pour chaque pion à chaque image.
+  const sprites = new Map();
+  function sprite(color, sym, px) {
+    const key = color + '|' + sym + '|' + px;
+    let cv = sprites.get(key);
+    if (cv) return cv;
+    if (sprites.size > 600) sprites.clear();
+    const pad = 2, size = px * 2 + pad * 2;
+    cv = document.createElement('canvas');
+    cv.width = cv.height = size;
+    const c = cv.getContext('2d');
+    c.translate(size / 2, size / 2);
+    paintToken(c, px, color, sym);
+    sprites.set(key, cv);
+    return cv;
+  }
+
   GM.drawToken = function (ctx, x, y, r, color, sym, alpha) {
+    const m = ctx.getTransform();
+    const scale = Math.hypot(m.a, m.b);
+    const px = Math.round(r * scale);
+    if (typeof document !== 'undefined' && px >= 3 && px <= 160 && Math.abs(m.b) < 1e-6) {
+      const cv = sprite(color, sym, px);
+      const half = (cv.width / 2) / scale;
+      if (alpha != null) { const a = ctx.globalAlpha; ctx.globalAlpha = a * alpha; ctx.drawImage(cv, x - half, y - half, half * 2, half * 2); ctx.globalAlpha = a; }
+      else ctx.drawImage(cv, x - half, y - half, half * 2, half * 2);
+      return;
+    }
     ctx.save();
     ctx.translate(x, y);
     if (alpha != null) ctx.globalAlpha = alpha;
+    paintToken(ctx, r, color, sym);
+    ctx.restore();
+  };
+
+  function paintToken(ctx, r, color, sym) {
     const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
     g.addColorStop(0, shade(color, 0.45));
     g.addColorStop(0.55, color);
@@ -71,8 +104,7 @@
       symbolPath(ctx, sym, r);
       ctx.stroke();
     }
-    ctx.restore();
-  };
+  }
   GM.symbolPath = symbolPath;
   GM.symOf = (v, i) => {
     const p = v.players[i];
@@ -196,6 +228,9 @@
       const cb = effList.find((e) => e.kind === 'colorblind');
       this.blind = cb ? cb.seed || 1 : 0;
       this.forced = eff.includes('zoomout') ? 0.3 : null;
+      // Dézoom : en plus de la vue éloignée, tout l'écran devient flou.
+      const blur = eff.includes('zoomout');
+      if (blur !== this.blurOn) { this.blurOn = blur; this.cv.classList.toggle('blurred', blur); }
       const target = this.forced || this.zoom;
       this.zoomShown += (target - this.zoomShown) * Math.min(1, dt * 8);
       const ctx = this.sctx, dpr = this.dpr;

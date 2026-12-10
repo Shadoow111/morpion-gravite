@@ -74,6 +74,7 @@
       this.dropsLeft = 1;
       this.preview = false;
       this.botUsed = false;
+      this.botJob = null;
       this.phase = 'aim';
       this.botAt = now() + 900;
       const c = this.config;
@@ -177,7 +178,12 @@
         case 'helium': {
           const b = target != null && this.validToken(pi, target);
           if (!b) { ok = false; break; }
-          b.helium = 7;
+          if (b.static) {
+            // Pion collant ou collé au miel : tout le tas s'envole avec lui.
+            const pile = this.world.liftCluster(b);
+            b.helium = 7; // ballon visible sur le pion visé
+            this.say(pile.length > 1 ? `${pile.length} pions collés s’envolent ensemble` : 'Le pion s’envole avec son miel');
+          } else b.helium = 7;
           break;
         }
         case 'skip':
@@ -231,6 +237,8 @@
           b.helium = 0;
           b.fresh = false;
         }
+        this.world.flushLift();
+        this.worldEvents();
         this.world.freeze();
         this.checkBoxes();
         this.say('L’hôte a forcé la fin du tour');
@@ -300,12 +308,14 @@
     }
 
     worldEvents() {
+      let gone = 0;
       for (const e of this.world.events) {
         if (e.type === 'explode') { this.emit('explode', { x: e.x, y: e.y, r: e.r }); GM.sfx && GM.sfx('boom'); }
-        else if (e.type === 'escape') { this.emit('escape', { x: e.x }); this.say('Un pion s’est envolé !'); }
+        else if (e.type === 'escape') { this.emit('escape', { x: e.x }); if (!e.lift) gone++; }
         else if (e.type === 'pop') this.emit('poof', { x: e.x, y: e.y, color: '#ffffff' });
         else if (e.type === 'stick') this.emit('stick', { x: e.x, y: e.y });
       }
+      if (gone) this.say(gone > 1 ? `${gone} pions se sont envolés !` : 'Un pion s’est envolé !');
       this.world.events.length = 0;
     }
 
@@ -323,7 +333,7 @@
         }
         this.dirty = true;
       } else if (this.phase === 'aim' && this.cur.type === 'bot' && now() >= this.botAt) {
-        this.botAct();
+        this.botThink();
       }
     }
 
@@ -368,17 +378,27 @@
     }
 
     /* ---------------- Bot ---------------- */
-    botAct() {
+    /**
+     * Le bot réfléchit par petits morceaux (quelques ms par image) pour ne jamais figer le jeu.
+     */
+    botThink() {
       const p = this.cur, pi = this.turn;
-      const lv = Bot.level(this.config.botLevel);
-      if (!this.botUsed && p.inv.length && Math.random() < lv.power) {
-        this.botUsed = true;
-        const plan = GM.Bot.pickPower(this, pi);
-        if (plan && this.usePower(pi, plan.id, plan.target)) { this.botAt = now() + 800; return; }
+      if (!this.botJob || this.botJob.pi !== pi) {
+        const lv = Bot.level(this.config.botLevel);
+        if (!this.botUsed && p.inv.length && Math.random() < lv.power) {
+          this.botUsed = true;
+          const plan = Bot.pickPower(this, pi);
+          if (plan && this.usePower(pi, plan.id, plan.target)) { this.botAt = now() + 800; return; }
+        }
+        this.botJob = { pi, it: Bot.thinkDrop(this, pi) };
       }
-      const x = GM.Bot.pickDrop(this, pi);
-      this.aims[pi] = x;
-      this.drop(x);
+      const end = now() + BOT_BUDGET;
+      let r;
+      do r = this.botJob.it.next(); while (!r.done && now() < end);
+      if (!r.done) return;
+      this.botJob = null;
+      this.aims[pi] = r.value;
+      this.drop(r.value);
     }
 
     snapshot() {
@@ -394,6 +414,7 @@
   }
 
   /* ---------------- IA du bot ---------------- */
+  const BOT_BUDGET = 6; // ms de réflexion par image
   // Niveaux : nombre de lâchers essayés, part de hasard, envie d'utiliser ses pouvoirs,
   // chance de jouer n'importe où, poids donné aux menaces adverses.
   const LEVELS = {
@@ -425,32 +446,37 @@
       }
       return s;
     },
-    /** Essaie n lâchers répartis sur la largeur depuis `world` et note chacun. */
-    tryDrops(game, world, pi, n, lv) {
+    /** Essaie n lâchers répartis sur la largeur depuis `world` et note chacun (générateur : rend la main souvent). */
+    *tryDrops(game, world, pi, n, lv) {
       const c = game.config;
       const out = [];
       for (let i = 0; i < n; i++) {
         const x = 0.5 + ((c.cols - 1) * (i + 0.5)) / n + (Math.random() - 0.5) * 0.15;
         const w = world.clone();
         const tok = w.add(game.dropProps(pi, x));
-        let box = 0;
-        GM.simulate(w, (ww, k) => {
-          if (k % 4 || !game.boxes.length || tok.kind !== 'token') return;
-          for (const bx of game.boxes) if (Math.hypot(tok.x - bx.x, tok.y - bx.y) < tok.r + 0.38) box = 1;
-        });
+        let box = 0, k = 0;
+        const st = { t: 0, calm: 0 };
+        while (!GM.settleStep(w, st)) {
+          if (!(k % 4) && game.boxes.length && tok.kind === 'token') {
+            for (const bx of game.boxes) if (Math.hypot(tok.x - bx.x, tok.y - bx.y) < tok.r + 0.38) box = 1;
+          }
+          if (++k % 40 === 0) yield;
+        }
+        w.freeze();
         const live = w.bodies.indexOf(tok) >= 0 ? tok : null;
         out.push({ x, w, s: Bot.evalWorld(w, pi, c.winCount, c.winMode, live, lv.threat) + box * 25 + Math.random() * lv.noise });
+        yield;
       }
       return out;
     },
-    pickDrop(game, pi) {
+    *thinkDrop(game, pi) {
       const c = game.config;
       const lv = Bot.level(c.botLevel);
       if (lv.blunder && Math.random() < lv.blunder) return 0.5 + Math.random() * (c.cols - 1);
       const nB = game.world.bodies.length;
       const cap = nB > 150 ? Math.ceil(lv.samples / 2) : lv.samples;
       const n = Math.max(Math.min(5, cap), Math.min(cap, Math.round(c.cols * (lv.look ? 3 : 2))));
-      const cands = Bot.tryDrops(game, game.world, pi, n, lv).sort((p, q) => q.s - p.s);
+      const cands = (yield* Bot.tryDrops(game, game.world, pi, n, lv)).sort((p, q) => q.s - p.s);
       // Niveau difficile : pour les meilleurs coups, regarde la meilleure réponse du joueur suivant.
       if (lv.look && cands.length > 1 && nB <= 150) {
         let nxt = pi;
@@ -462,15 +488,21 @@
           const top = cands.slice(0, lv.look);
           for (const cd of top) {
             if (cd.s >= 50000) continue; // coup gagnant : inutile d'aller plus loin
-            const rep = Bot.tryDrops(game, cd.w, nxt, Math.max(6, Math.min(12, c.cols)), { threat: 3, noise: 0 });
-            const worst = Math.max(...rep.map((r) => r.s));
-            cd.s -= worst * 0.8;
+            const rep = yield* Bot.tryDrops(game, cd.w, nxt, Math.max(6, Math.min(10, c.cols)), { threat: 3, noise: 0 });
+            cd.s -= Math.max(...rep.map((r) => r.s)) * 0.8;
           }
           top.sort((p, q) => q.s - p.s);
           return top[0].x;
         }
       }
       return cands[0].x;
+    },
+    /** Version d'un seul tenant (tests). */
+    pickDrop(game, pi) {
+      const it = Bot.thinkDrop(game, pi);
+      let r;
+      do r = it.next(); while (!r.done);
+      return r.value;
     },
     pickPower(game, pi) {
       const p = game.players[pi];

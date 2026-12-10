@@ -7,6 +7,7 @@
   // Des sphères roulent : entre deux pions le frottement est faible, sinon elles tiendraient en équilibre l'une sur l'autre.
   const ROLL = 0.15;
   GM.DT = 1 / 120;
+  const LIFT_ACC = 9, LIFT_MAX = 5;
 
   class World {
     constructor(w, h, o) {
@@ -27,7 +28,7 @@
     add(p) {
       const b = Object.assign(
         { id: this.nextId, x: 0, y: 0, vx: 0, vy: 0, r: 0.5, owner: -1, caster: -1, kind: 'token',
-          bounce: 0, sticky: false, static: false, helium: 0, fuse: -1, fresh: false },
+          bounce: 0, sticky: false, static: false, helium: 0, fuse: -1, fresh: false, lift: 0 },
         p
       );
       if (b.id >= this.nextId) this.nextId = b.id + 1;
@@ -98,6 +99,13 @@
         b.vx *= 0.9995;
         b.vy *= 0.9995;
       }
+      // Tas collant gonflé à l'hélium : tous ses pions montent d'un bloc, sans se déformer.
+      for (const b of this.bodies) {
+        if (!b.lift) continue;
+        b.vx = 0;
+        b.vy = Math.max(-LIFT_MAX, b.vy - LIFT_ACC * dt);
+        b.y += b.vy * dt;
+      }
       const cs = this.contacts();
       this.unbalance(cs, dt);
       for (const c of cs) {
@@ -160,8 +168,10 @@
       // Collant & mèche des bombes
       // Le pion collant se fige au premier contact et reste collant toute la partie :
       // tout pion qui le touche ensuite y reste collé (sans devenir collant à son tour).
-      const glue = (s) => {
+      const glue = (s, by) => {
         s.static = true; s.bounce = 0; s.vx = 0; s.vy = 0;
+        // Attrapé par un tas qui s'envole : il part avec lui.
+        if (by && by.lift) { s.lift = 1; s.vy = by.vy; s.helium = 0; }
         this.events.push({ type: 'stick', x: s.x, y: s.y });
       };
       for (const c of cs) {
@@ -171,17 +181,17 @@
           if (s.kind === 'bomb' && s.fuse < 0) s.fuse = 0.18;
         }
         if (c.a) {
-          if (c.a.sticky && !c.b.sticky && !c.b.static && c.b.kind === 'token') glue(c.b);
-          else if (c.b.sticky && !c.a.sticky && !c.a.static && c.a.kind === 'token') glue(c.a);
+          if (c.a.sticky && !c.b.sticky && !c.b.static && c.b.kind === 'token') glue(c.b, c.a);
+          else if (c.b.sticky && !c.a.sticky && !c.a.static && c.a.kind === 'token') glue(c.a, c.b);
         }
       }
       for (const b of this.bodies.slice()) {
         if (b.kind === 'bomb' && b.fuse >= 0) {
           b.fuse -= dt;
           if (b.fuse <= 0) this.explode(b);
-        } else if (b.y < -5 && b.helium >= 0 && b.vy < 0) {
+        } else if (b.y < -5 && b.vy < 0) {
           this.remove(b);
-          this.events.push({ type: 'escape', x: b.x, y: -1, owner: b.owner });
+          this.events.push({ type: 'escape', x: b.x, y: -1, owner: b.owner, lift: !!b.lift });
         }
       }
     }
@@ -215,6 +225,35 @@
       }
     }
 
+    /**
+     * Hélium sur un pion figé par le miel : le pion collant et tout ce qui y est collé forment un tas
+     * (deux pions sont liés si l'un des deux est collant). Tout le tas s'envole d'un bloc.
+     */
+    liftCluster(start) {
+      const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r + 0.08;
+      const seen = new Set([start]);
+      const todo = [start];
+      while (todo.length) {
+        const a = todo.pop();
+        for (const b of this.bodies) {
+          if (seen.has(b) || !b.static || b.kind !== 'token' || !(a.sticky || b.sticky) || !near(a, b)) continue;
+          seen.add(b);
+          todo.push(b);
+        }
+      }
+      for (const b of seen) { b.lift = 1; b.vx = 0; b.vy = 0; b.fresh = false; }
+      return [...seen];
+    }
+
+    /** Fin de tour forcée ou trop longue : le tas en train de s'envoler sort du plateau. */
+    flushLift() {
+      for (const b of this.bodies.slice()) {
+        if (!b.lift) continue;
+        this.remove(b);
+        this.events.push({ type: 'escape', x: b.x, y: -1, owner: b.owner, lift: true });
+      }
+    }
+
     explode(bomb) {
       this.remove(bomb);
       const R = this.bombRadius * (bomb.r / 0.5);
@@ -242,7 +281,7 @@
       return Math.sqrt(m);
     }
     busy() {
-      for (const b of this.bodies) if (b.helium > 0 || b.kind === 'bomb') return true;
+      for (const b of this.bodies) if (b.helium > 0 || b.lift || b.kind === 'bomb') return true;
       return false;
     }
     freeze() {
@@ -251,7 +290,7 @@
 
     toSnap() {
       return this.bodies.map((b) => [b.id, b.x, b.y, b.r, b.owner, b.kind === 'bomb' ? 1 : 0, b.bounce,
-        b.sticky ? 1 : 0, b.static ? 1 : 0, b.helium, b.fuse, b.caster, b.fresh ? 1 : 0, b.vx, b.vy]);
+        b.sticky ? 1 : 0, b.static ? 1 : 0, b.helium, b.fuse, b.caster, b.fresh ? 1 : 0, b.vx, b.vy, b.lift ? 1 : 0]);
     }
     static fromSnap(arr, w, h, o) {
       const world = new World(w, h, o);
@@ -262,7 +301,7 @@
 
   GM.bodyFromSnap = function (a) {
     return { id: a[0], x: a[1], y: a[2], r: a[3], owner: a[4], kind: a[5] ? 'bomb' : 'token', bounce: a[6],
-      sticky: !!a[7], static: !!a[8], helium: a[9], fuse: a[10], caster: a[11], fresh: !!a[12], vx: a[13], vy: a[14] };
+      sticky: !!a[7], static: !!a[8], helium: a[9], fuse: a[10], caster: a[11], fresh: !!a[12], vx: a[13], vy: a[14], lift: a[15] ? 1 : 0 };
   };
 
   /** Un pas de "résolution" ; renvoie true quand le monde est au repos. */
@@ -291,7 +330,8 @@
       st.ref = new Map(world.bodies.map((b) => [b.id, [b.x, b.y]]));
       st.refT = st.t;
     }
-    return st.t > 7;
+    if (st.t > 7) { world.flushLift(); return true; }
+    return false;
   };
 
   GM.simulate = function (world, onStep) {
