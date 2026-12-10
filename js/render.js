@@ -247,7 +247,7 @@
       const winSet = new Set(v.winTokens || []);
       this.drawWinLinks(ctx, v, bodies, winSet);
       for (const b of bodies) this.drawBody(ctx, v, b, ui, winSet);
-      this.drawAim(ctx, v, ui);
+      this.drawAim(ctx, v, ui, eff.includes('nausea') || eff.includes('dark'));
       this.drawPreview(ctx, v, ui);
       for (const p of this.particles) {
         const k = 1 - p.t / p.life;
@@ -452,7 +452,7 @@
       }
     }
 
-    drawAim(ctx, v, ui) {
+    drawAim(ctx, v, ui, noLine) {
       if (v.phase !== 'aim' || ui.targeting) return;
       let x = null;
       const cur = v.players[v.turn];
@@ -463,11 +463,14 @@
       let r = 0.5 * (pend.grow ? 1.5 : 1) * (pend.shrink ? 0.5 : 1);
       x = Math.max(r, Math.min(v.cols - r, x));
       const y = -r - 0.3;
-      ctx.strokeStyle = 'rgba(255,255,255,.18)';
-      ctx.lineWidth = 0.04;
-      ctx.setLineDash([0.1, 0.16]);
-      ctx.beginPath(); ctx.moveTo(x, y + r); ctx.lineTo(x, v.rows); ctx.stroke();
-      ctx.setLineDash([]);
+      // Trait de visée, retiré pendant la Nausée et les Ténèbres pour qu'on ne puisse plus viser à coup sûr.
+      if (!noLine) {
+        ctx.strokeStyle = 'rgba(255,255,255,.18)';
+        ctx.lineWidth = 0.04;
+        ctx.setLineDash([0.1, 0.16]);
+        ctx.beginPath(); ctx.moveTo(x, y + r); ctx.lineTo(x, v.rows); ctx.stroke();
+        ctx.setLineDash([]);
+      }
       const bob = Math.sin(this.t * 4) * 0.04;
       if (pend.bomb) {
         ctx.fillStyle = '#1b1e30'; ctx.beginPath(); ctx.arc(x, y + bob, r, 0, Math.PI * 2); ctx.fill();
