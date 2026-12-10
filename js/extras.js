@@ -1,4 +1,4 @@
-/* Sons synthétisés, farces (rickroll / screamer) et animation d'accueil. */
+/* Sons synthétisés et animation d'accueil. */
 (function () {
   'use strict';
   const GM = (window.GM = window.GM || {});
@@ -40,78 +40,6 @@
       else if (kind === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.35, 'triangle', 0.15));
       else if (kind === 'tick') tone(900, 0, 0.05, 'square', 0.04);
     } catch (e) { /* audio indisponible */ }
-  };
-
-  /* ---------- Farces ---------- */
-  const RICK = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
-  const box = () => document.getElementById('prank');
-
-  GM.rickroll = function (fromName) {
-    const w = window.open(RICK, '_blank');
-    if (w) return;
-    // Fenêtre bloquée par le navigateur : on l'affiche dans la page.
-    const el = box();
-    el.className = 'rick';
-    el.innerHTML = '';
-    const card = document.createElement('div');
-    card.className = 'rick-card';
-    const h = document.createElement('p');
-    h.textContent = (fromName ? fromName + ' te fait un cadeau' : 'Un cadeau pour toi');
-    const fr = document.createElement('iframe');
-    fr.src = 'https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1&mute=1';
-    fr.allow = 'autoplay; encrypted-media';
-    fr.title = 'Rickroll';
-    const close = document.createElement('button');
-    close.textContent = 'Fermer';
-    close.onclick = () => { el.hidden = true; el.innerHTML = ''; };
-    card.append(h, fr, close);
-    el.append(card);
-    el.hidden = false;
-  };
-
-  function drawScreamer(cv) {
-    const W = (cv.width = window.innerWidth), H = (cv.height = window.innerHeight);
-    const c = cv.getContext('2d');
-    c.fillStyle = '#000';
-    c.fillRect(0, 0, W, H);
-    const s = Math.min(W, H) / 100, cx = W / 2, cy = H / 2;
-    c.save();
-    c.translate(cx, cy);
-    const skin = c.createRadialGradient(0, -10 * s, 5 * s, 0, 0, 55 * s);
-    skin.addColorStop(0, '#e9e4d6'); skin.addColorStop(0.6, '#a9a28d'); skin.addColorStop(1, '#2a2620');
-    c.fillStyle = skin;
-    c.beginPath(); c.ellipse(0, 0, 34 * s, 46 * s, 0, 0, Math.PI * 2); c.fill();
-    for (const sx of [-1, 1]) {
-      const g = c.createRadialGradient(sx * 13 * s, -10 * s, 1, sx * 13 * s, -10 * s, 11 * s);
-      g.addColorStop(0, '#000'); g.addColorStop(0.7, '#050000'); g.addColorStop(1, 'rgba(40,0,0,0)');
-      c.fillStyle = g;
-      c.beginPath(); c.ellipse(sx * 13 * s, -10 * s, 10 * s, 12 * s, sx * 0.25, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#ff1a1a';
-      c.beginPath(); c.arc(sx * 13 * s, -9 * s, 1.3 * s, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = 'rgba(120,0,0,.8)'; c.lineWidth = 0.8 * s;
-      c.beginPath(); c.moveTo(sx * 11 * s, 1 * s); c.quadraticCurveTo(sx * 12 * s, 12 * s, sx * 9 * s, 26 * s); c.stroke();
-    }
-    c.fillStyle = '#070000';
-    c.beginPath(); c.ellipse(0, 25 * s, 13 * s, 17 * s, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#d8d0b8';
-    for (let i = -5; i <= 5; i++) {
-      c.beginPath(); c.moveTo(i * 2.3 * s - s, 9.5 * s); c.lineTo(i * 2.3 * s + s, 9.5 * s); c.lineTo(i * 2.3 * s, 14 * s); c.fill();
-      c.beginPath(); c.moveTo(i * 2.3 * s - s, 41 * s); c.lineTo(i * 2.3 * s + s, 41 * s); c.lineTo(i * 2.3 * s, 36 * s); c.fill();
-    }
-    c.restore();
-    const v = c.createRadialGradient(cx, cy, Math.min(W, H) * 0.3, cx, cy, Math.max(W, H) * 0.7);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(60,0,0,.85)');
-    c.fillStyle = v;
-    c.fillRect(0, 0, W, H);
-  }
-
-  GM.screamer = function () {
-    const el = box();
-    el.className = 'scream';
-    el.innerHTML = '<canvas></canvas>';
-    drawScreamer(el.firstChild);
-    el.hidden = false;
-    setTimeout(() => { el.hidden = true; el.innerHTML = ''; el.className = ''; }, 1700);
   };
 
   /* ---------- Animation d'accueil : une vraie pluie de pions ---------- */

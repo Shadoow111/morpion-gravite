@@ -13,7 +13,6 @@
       this.players = c.players.map((p, i) => ({
         idx: i, name: p.name, color: p.color, type: p.type, sym: p.sym != null ? p.sym : i, inv: [], shield: 0, skip: false, out: false, pending: {},
       }));
-      this.puppet = null; // joueur contrôlé par l'hôte (tiroir secret)
       this.effSeq = 0;
       this.turn = 0;
       this.turnCount = 0;
@@ -120,7 +119,6 @@
     handle(a, from) {
       if (!a) return false;
       if (a.type === 'aim') { this.aims[from] = a.x; this.dirty = true; return true; }
-      if (a.type === 'cheat') return this.cheat(a, from);
       if (this.phase === 'over') return false;
       if (from !== this.turn || this.phase !== 'aim') return false;
       if (a.type === 'drop') return this.drop(a.x);
@@ -222,35 +220,6 @@
       return true;
     }
 
-    cheat(a, from) {
-      const c = this.config;
-      if (a.give && GM.POWER[a.give] && this.players[from]) {
-        this.players[from].inv.push(a.give);
-        this.emit('pickup', { owner: from, id: a.give, x: c.cols / 2, y: 0 });
-      }
-      if (a.set) {
-        const s = a.set;
-        if (s.winCount) c.winCount = Math.max(2, Math.min(20, s.winCount | 0));
-        if (s.winMode) c.winMode = s.winMode === 'line' ? 'line' : 'group';
-        if (s.gravity) { c.gravity = +s.gravity; this.world.g = c.gravity; }
-        if (s.friction != null) { c.friction = +s.friction; this.world.friction = c.friction; }
-        if (s.boxChance != null) c.boxChance = Math.max(0, Math.min(1, +s.boxChance || 0));
-        if (s.maxBoxes) c.maxBoxes = Math.max(1, s.maxBoxes | 0);
-        if (s.maxInv) c.maxInv = Math.max(1, s.maxInv | 0);
-        if (s.powersOn != null) c.powersOn = !!s.powersOn;
-        if (Array.isArray(s.powers)) c.powers = s.powers.filter((id) => GM.POWER[id]);
-      }
-      if (a.box) this.spawnBox();
-      if (a.force) this.forceEnd();
-      if (a.puppet !== undefined) {
-        const i = a.puppet;
-        this.puppet = i != null && this.players[i] && !this.players[i].out ? i : null;
-        if (this.puppet === this.turn) this.botAt = now() + 600;
-      }
-      this.dirty = true;
-      return true;
-    }
-
     /**
      * Fin de tour forcée par l'hôte : si les pions bougent encore, on les fige là où ils sont ;
      * si un joueur tarde à jouer, on passe au suivant.
@@ -288,7 +257,6 @@
       p.pending = {};
       p.skip = false;
       this.aims[i] = undefined;
-      if (this.puppet === i) this.puppet = null;
       this.effects = this.effects.filter((e) => e.caster !== i && e.target !== i);
       this.say(`${p.name} ${why || 'est exclu de la partie'}`);
       const left = this.active();
@@ -354,7 +322,7 @@
           if (done) { this.world.freeze(); this.onSettled(); break; }
         }
         this.dirty = true;
-      } else if (this.phase === 'aim' && this.cur.type === 'bot' && this.puppet !== this.turn && now() >= this.botAt) {
+      } else if (this.phase === 'aim' && this.cur.type === 'bot' && now() >= this.botAt) {
         this.botAct();
       }
     }
@@ -402,7 +370,8 @@
     /* ---------------- Bot ---------------- */
     botAct() {
       const p = this.cur, pi = this.turn;
-      if (!this.botUsed && p.inv.length && Math.random() < 0.7) {
+      const lv = Bot.level(this.config.botLevel);
+      if (!this.botUsed && p.inv.length && Math.random() < lv.power) {
         this.botUsed = true;
         const plan = GM.Bot.pickPower(this, pi);
         if (plan && this.usePower(pi, plan.id, plan.target)) { this.botAt = now() + 800; return; }
@@ -417,7 +386,6 @@
         cols: this.config.cols, rows: this.config.rows, config: this.config,
         bodies: this.world.toSnap(),
         players: this.players.map((p) => ({ name: p.name, color: p.color, type: p.type, sym: p.sym, out: p.out, inv: p.inv.slice(), shield: p.shield, skip: p.skip, pending: Object.assign({}, p.pending) })),
-        puppet: this.puppet,
         turn: this.turn, turnCount: this.turnCount, phase: this.phase, dropsLeft: this.dropsLeft,
         effects: this.effects, boxes: this.boxes, winner: this.winner, winTokens: this.winTokens, draw: this.draw,
         preview: this.preview, fx: this.fx, msgs: this.msgs, aims: this.aims,
@@ -426,8 +394,17 @@
   }
 
   /* ---------------- IA du bot ---------------- */
+  // Niveaux : nombre de lâchers essayés, part de hasard, envie d'utiliser ses pouvoirs,
+  // chance de jouer n'importe où, poids donné aux menaces adverses.
+  const LEVELS = {
+    easy: { label: 'Facile', samples: 4, noise: 40, power: 0.3, blunder: 0.6, threat: 1 },
+    normal: { label: 'Moyen', samples: 22, noise: 3, power: 0.7, blunder: 0, threat: 3 },
+    hard: { label: 'Difficile', samples: 30, noise: 0.5, power: 1, blunder: 0, threat: 3, look: 4 },
+  };
   const Bot = {
-    evalWorld(world, pi, N, mode, token) {
+    LEVELS,
+    level(id) { return LEVELS[id] || LEVELS.normal; },
+    evalWorld(world, pi, N, mode, token, threat) {
       const best = GM.bestChains(world.bodies, mode);
       const mine = best[pi] ? best[pi].length : 0;
       let s = mine * 12;
@@ -435,7 +412,7 @@
       for (const k in best) {
         if (+k === pi) continue;
         const L = best[k].length;
-        s -= L * L * 3;
+        s -= L * L * (threat || 3);
         if (L >= N) s -= 50000;
       }
       if (token) {
@@ -448,26 +425,52 @@
       }
       return s;
     },
-    pickDrop(game, pi) {
+    /** Essaie n lâchers répartis sur la largeur depuis `world` et note chacun. */
+    tryDrops(game, world, pi, n, lv) {
       const c = game.config;
-      const nB = game.world.bodies.length;
-      const n = Math.max(7, Math.min(nB > 150 ? 12 : 22, Math.round(c.cols * 2)));
-      let bestX = c.cols / 2, bestS = -Infinity;
+      const out = [];
       for (let i = 0; i < n; i++) {
         const x = 0.5 + ((c.cols - 1) * (i + 0.5)) / n + (Math.random() - 0.5) * 0.15;
-        const w = game.world.clone();
-        const props = game.dropProps(pi, x);
-        const tok = w.add(props);
+        const w = world.clone();
+        const tok = w.add(game.dropProps(pi, x));
         let box = 0;
         GM.simulate(w, (ww, k) => {
           if (k % 4 || !game.boxes.length || tok.kind !== 'token') return;
           for (const bx of game.boxes) if (Math.hypot(tok.x - bx.x, tok.y - bx.y) < tok.r + 0.38) box = 1;
         });
         const live = w.bodies.indexOf(tok) >= 0 ? tok : null;
-        const s = Bot.evalWorld(w, pi, c.winCount, c.winMode, live) + box * 25 + Math.random() * 3;
-        if (s > bestS) { bestS = s; bestX = x; }
+        out.push({ x, w, s: Bot.evalWorld(w, pi, c.winCount, c.winMode, live, lv.threat) + box * 25 + Math.random() * lv.noise });
       }
-      return bestX;
+      return out;
+    },
+    pickDrop(game, pi) {
+      const c = game.config;
+      const lv = Bot.level(c.botLevel);
+      if (lv.blunder && Math.random() < lv.blunder) return 0.5 + Math.random() * (c.cols - 1);
+      const nB = game.world.bodies.length;
+      const cap = nB > 150 ? Math.ceil(lv.samples / 2) : lv.samples;
+      const n = Math.max(Math.min(5, cap), Math.min(cap, Math.round(c.cols * (lv.look ? 3 : 2))));
+      const cands = Bot.tryDrops(game, game.world, pi, n, lv).sort((p, q) => q.s - p.s);
+      // Niveau difficile : pour les meilleurs coups, regarde la meilleure réponse du joueur suivant.
+      if (lv.look && cands.length > 1 && nB <= 150) {
+        let nxt = pi;
+        for (let k = 1; k <= game.players.length; k++) {
+          const j = (pi + k) % game.players.length;
+          if (!game.players[j].out && j !== pi) { nxt = j; break; }
+        }
+        if (nxt !== pi) {
+          const top = cands.slice(0, lv.look);
+          for (const cd of top) {
+            if (cd.s >= 50000) continue; // coup gagnant : inutile d'aller plus loin
+            const rep = Bot.tryDrops(game, cd.w, nxt, Math.max(6, Math.min(12, c.cols)), { threat: 3, noise: 0 });
+            const worst = Math.max(...rep.map((r) => r.s));
+            cd.s -= worst * 0.8;
+          }
+          top.sort((p, q) => q.s - p.s);
+          return top[0].x;
+        }
+      }
+      return cands[0].x;
     },
     pickPower(game, pi) {
       const p = game.players[pi];

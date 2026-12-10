@@ -110,6 +110,18 @@
           <p class="hint" id="reco"></p>
         </fieldset>
         <fieldset>
+          <legend>Bots</legend>
+          <div class="row">
+            <label for="botLevel">Difficulté</label>
+            <select id="botLevel">
+              <option value="easy">Facile</option>
+              <option value="normal">Moyen</option>
+              <option value="hard">Difficile</option>
+            </select>
+          </div>
+          <p class="hint">Facile : joue souvent au hasard. Difficile : cherche le meilleur coup et bloque tes menaces.</p>
+        </fieldset>
+        <fieldset>
           <legend>Pouvoirs</legend>
           <label class="check"><input type="checkbox" id="powersOn" checked> Faire apparaître des boîtes à pouvoir</label>
           <label for="boxChance" class="range-title">Apparition des boîtes <output id="boxChanceOut" for="boxChance"></output></label>
@@ -200,9 +212,6 @@
 
 <!-- Fenêtre générique -->
 <div id="modal" class="modal" hidden><div class="modal-card" id="modalCard"></div></div>
-
-<!-- Farces -->
-<div id="prank" hidden></div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 <script src="js/physics.js"></script>

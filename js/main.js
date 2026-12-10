@@ -24,7 +24,7 @@
   /* ================= Réglages (hôte) ================= */
   const DEFAULTS = {
     count: 2, cols: 8, rows: 6, winCount: 5, winMode: 'group', powersOn: true, powers: GM.POWERS.map((p) => p.id),
-    boxChance: 0.3, maxBoxes: 2, maxInv: 3, gravity: 28, friction: 0.3,
+    boxChance: 0.3, maxBoxes: 2, maxInv: 3, gravity: 28, friction: 0.3, botLevel: 'normal',
   };
   function loadSettings() {
     const s = JSON.parse(JSON.stringify(DEFAULTS));
@@ -34,6 +34,7 @@
     } catch (e) { /* ignore */ }
     s.powers = s.powers.filter((id) => GM.POWER[id]);
     s.boxChance = Math.max(0, Math.min(1, +s.boxChance || 0));
+    if (!GM.Bot.LEVELS[s.botLevel]) s.botLevel = 'normal';
     return s;
   }
 
@@ -230,7 +231,7 @@
       broadcastRoom();
     } else if (m.t === 'act' && sess.game && m.a) {
       const idx = sess.seatMap[id];
-      if (idx != null && m.a.type !== 'cheat') sess.game.handle(m.a, idx);
+      if (idx != null) sess.game.handle(m.a, idx);
     } else if (m.t === 'chat') {
       const mm = member(id);
       if (isMuted(mm)) { sess.net.send(conn, { t: 'muted', on: true }); return; }
@@ -340,7 +341,7 @@
     const cfg = {
       cols: num(st.cols, 4, 60, 8), rows: num(st.rows, 3, 40, 6), winCount: num(st.winCount, 2, 20, 5), winMode: st.winMode,
       powersOn: st.powersOn, powers: st.powers.slice(), boxChance: Math.max(0, Math.min(1, +st.boxChance || 0)), maxBoxes: num(st.maxBoxes, 1, 8, 2),
-      maxInv: num(st.maxInv, 1, 9, 3), gravity: st.gravity, friction: st.friction, players,
+      maxInv: num(st.maxInv, 1, 9, 3), gravity: st.gravity, friction: st.friction, botLevel: st.botLevel, players,
     };
     sess.phase = 'game';
     sess.game = new GM.Game(cfg);
@@ -392,6 +393,7 @@
       $(k).onchange = (e) => { st[k] = parseInt(e.target.value, 10) || st[k]; fillSettings(); saveSettings(); broadcastRoom(); };
     }
     $('winMode').onchange = (e) => { st.winMode = e.target.value; saveSettings(); broadcastRoom(); };
+    $('botLevel').onchange = (e) => { st.botLevel = e.target.value; saveSettings(); broadcastRoom(); };
     $('powersOn').onchange = (e) => { st.powersOn = e.target.checked; renderToggles(); saveSettings(); broadcastRoom(); };
     $('roomPass').value = '';
     $('roomPass').onchange = (e) => { sess.password = e.target.value.trim(); broadcastRoom(); };
@@ -404,6 +406,7 @@
     $('boxChance').value = Math.round(st.boxChance * 10);
     boxChanceLabel();
     $('winMode').value = st.winMode;
+    $('botLevel').value = st.botLevel;
     $('powersOn').checked = st.powersOn;
     $('count').value = st.count;
     const r = GM.RECO[st.count];
@@ -547,6 +550,7 @@
     $('settingsView').innerHTML = `
       <p><b>Plateau</b> ${st.cols} × ${st.rows}</p>
       <p><b>Pour gagner</b> ${st.winCount} pions ${st.winMode === 'line' ? 'alignés' : 'qui se touchent'}</p>
+      <p><b>Bots</b> niveau ${GM.Bot.level(st.botLevel).label.toLowerCase()}</p>
       <p><b>Boîtes</b> ${st.powersOn ? `apparition au hasard (${chanceText(st.boxChance)}), ${st.maxBoxes} max., réserve de ${st.maxInv}` : 'aucune'}</p>
       <div class="pw-list"><b>Pouvoirs</b> ${pw}</div>
       <p class="hint">Seul l’hôte peut modifier les réglages.</p>`;
@@ -662,8 +666,7 @@
       const wasNone = !sess.view;
       sess.view = m.s;
       if (sess.room && sess.room.phase === 'game' && (wasNone || $('game').hidden)) enterGame();
-    } else if (m.t === 'prank') doPrank(m.kind, m.from);
-    else if (m.t === 'chat' && m.m) addChat(m.m);
+    } else if (m.t === 'chat' && m.m) addChat(m.m);
     else if (m.t === 'muted') { sess.muted = !!m.on; chatInputState(); if (m.on) toast('L’hôte t’a rendu muet dans le chat'); }
     else if (m.t === 'chatlog' && Array.isArray(m.list)) { sess.chat = []; $('chatLog').innerHTML = ''; for (const x of m.list) addChat(x, true); }
   }
@@ -691,7 +694,7 @@
   function myTurn(v) {
     if (!v || !sess) return false;
     if (sess.kind === 'client') return sess.myIdx >= 0 && v.turn === sess.myIdx;
-    return v.players[v.turn].type === 'human' || v.puppet === v.turn;
+    return v.players[v.turn].type === 'human';
   }
   function controlIdx(v) {
     if (sess.kind === 'client') return sess.myIdx;
@@ -700,7 +703,7 @@
   }
   function viewerIdx(v) {
     if (sess.kind === 'client') return sess.myIdx;
-    if (myTurn(v) && v.puppet !== v.turn) lastViewer = v.turn;
+    if (myTurn(v)) lastViewer = v.turn;
     return lastViewer;
   }
   function isSpectator() { return sess && sess.kind === 'client' && sess.myIdx < 0; }
@@ -710,27 +713,8 @@
     if (sess.kind === 'client') { if (sess.myIdx >= 0) sess.net.send({ t: 'act', a }); return; }
     const g = sess.game;
     if (!g) return;
-    if (a.type === 'cheat') {
-      const v = sess.view;
-      let from = sess.seatMap.host != null ? sess.seatMap.host : controlIdx(v);
-      if (from == null || from < 0) from = g.turn;
-      g.handle(a, from);
-      return;
-    }
-    if (g.players[g.turn].type !== 'human' && g.puppet !== g.turn) return;
+    if (g.players[g.turn].type !== 'human') return;
     g.handle(a, g.turn);
-  }
-
-  function prank(kind) {
-    closeModal();
-    if (sess.kind !== 'host') return;
-    if (!sess.net || !sess.conns.size) { doPrank(kind, ''); return; }
-    sess.net.broadcast({ t: 'prank', kind, from: ME.name });
-    toast(kind === 'rickroll' ? 'Rickroll envoyé aux autres' : 'Screamer envoyé aux autres');
-  }
-  function doPrank(kind, from) {
-    if (kind === 'rickroll') GM.rickroll(from);
-    else if (kind === 'screamer') GM.screamer();
   }
 
   function openRoomPanel() {
@@ -949,20 +933,12 @@
       );
     };
 
-    // Clavier : Échap, simulation, easter egg
-    const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight'];
-    let kpos = 0;
+    // Clavier : Échap, simulation
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { if (!$('modal').hidden) closeModal(); else cancelTargeting(); }
       const inField = /INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName);
       if ($('game').hidden) return;
-      if (e.key.startsWith('Arrow') && sess && sess.kind === 'host') {
-        if (!inField) e.preventDefault();
-        if (e.key === KONAMI[kpos]) {
-          kpos++;
-          if (kpos === KONAMI.length) { kpos = 0; openCheat(); }
-        } else kpos = e.key === KONAMI[0] ? 1 : 0;
-      } else if (!inField && (e.key === 's' || e.key === 'S')) runPreview();
+      if (!inField && (e.key === 's' || e.key === 'S')) runPreview();
     });
     window.addEventListener('resize', () => renderer.resize());
   }
@@ -1051,78 +1027,6 @@
     $('modalCard').querySelectorAll('.pick').forEach((b) => (b.onclick = () => { act({ type: 'power', id, target: +b.dataset.i }); closeModal(); }));
   }
 
-  function openCheat() {
-    const v = sess && sess.view;
-    if (!v) return;
-    const c = v.config;
-    const me = controlIdx(v);
-    const who = v.players[me] ? v.players[me].name : '';
-    openModal(`
-      <h3>Tiroir secret</h3>
-      <p class="hint">Choisis un pouvoir pour ${esc(who)}. Refais le code pour en prendre un autre.</p>
-      <div class="cheat-give">${GM.POWERS.map((p) => `<button type="button" data-id="${p.id}" title="${esc(p.desc)}">${p.icon}<span>${p.name}</span></button>`).join('')}</div>
-      <h4>Jouer à la place de</h4>
-      <div class="picks" id="cPuppet">
-        <button type="button" class="pick ${v.puppet == null ? 'given' : ''}" data-i="" style="--c:#C7CDEE">Personne</button>
-        ${v.players.map((p, i) => (p.out || (sess.seatMap.host === i) ? '' : `<button type="button" class="pick ${v.puppet === i ? 'given' : ''}" data-i="${i}" style="--c:${p.color}"><span class="sym">${SYM[p.sym]}</span>${esc(p.name)}</button>`)).join('')}
-      </div>
-      <p class="hint">Pendant son tour, c’est toi qui lâches son pion et utilises ses pouvoirs.</p>
-      ${sess.members.some((m) => !m.isHost) ? `<h4>Muets dans le chat</h4><div class="picks" id="cMute">${sess.members.filter((m) => !m.isHost).map((m) => `<button type="button" class="pick ${isMuted(m) ? 'given' : ''}" data-mid="${m.id}" style="--c:${m.color}">${isMuted(m) ? '🔇' : '💬'} ${esc(m.name)}</button>`).join('')}</div>` : ''}
-      <h4>Réglages en direct</h4>
-      <div class="cheat-set">
-        <label>Pions pour gagner <input type="number" id="cWin" min="2" max="20" value="${c.winCount}"></label>
-        <label>Règle <select id="cMode"><option value="group" ${c.winMode === 'group' ? 'selected' : ''}>qui se touchent</option><option value="line" ${c.winMode === 'line' ? 'selected' : ''}>alignés</option></select></label>
-        <label>Gravité <input type="range" id="cGrav" min="6" max="60" value="${c.gravity}"></label>
-        <label>Adhérence <input type="range" id="cFric" min="0" max="100" value="${Math.round(c.friction * 100)}"></label>
-        <label>Boîtes : jamais <input type="range" id="cChance" min="0" max="10" value="${Math.round((c.boxChance || 0) * 10)}"> chaque tour</label>
-        <label>Boîtes max. <input type="number" id="cMaxB" min="1" max="8" value="${c.maxBoxes}"></label>
-        <label>Réserve max. <input type="number" id="cInv" min="1" max="9" value="${c.maxInv}"></label>
-        <label class="check"><input type="checkbox" id="cOn" ${c.powersOn ? 'checked' : ''}> Boîtes à pouvoir</label>
-      </div>
-      <div class="toggles small" id="cPowers">${GM.POWERS.map((p) => `<label class="toggle" title="${esc(p.desc)}"><input type="checkbox" value="${p.id}" ${c.powers.includes(p.id) ? 'checked' : ''}><span>${p.icon} ${p.name}</span></label>`).join('')}</div>
-      <div class="actions cheat-actions">
-        <button type="button" id="cForce">Forcer la fin du tour</button>
-        <button type="button" id="cBox">Faire apparaître une boîte</button>
-        <button type="button" id="cRick" class="prank">Rickrolled</button>
-        <button type="button" id="cScream" class="prank">Screamer</button>
-        <button type="button" class="ghost" id="cClose">Fermer</button>
-      </div>`);
-    const card = $('modalCard');
-    card.querySelectorAll('.cheat-give button').forEach((b) => (b.onclick = () => {
-      act({ type: 'cheat', give: b.dataset.id });
-      card.querySelectorAll('.cheat-give button').forEach((x) => (x.disabled = true));
-      b.classList.add('given');
-      toast(`${GM.POWER[b.dataset.id].icon} ${GM.POWER[b.dataset.id].name} ajouté`);
-    }));
-    const set = (o) => act({ type: 'cheat', set: o });
-    $('cWin').onchange = (e) => set({ winCount: +e.target.value });
-    $('cMode').onchange = (e) => set({ winMode: e.target.value });
-    $('cGrav').oninput = (e) => set({ gravity: +e.target.value });
-    $('cFric').oninput = (e) => set({ friction: +e.target.value / 100 });
-    $('cChance').onchange = (e) => set({ boxChance: +e.target.value / 10 });
-    card.querySelectorAll('#cPuppet .pick').forEach((b) => (b.onclick = () => {
-      const i = b.dataset.i === '' ? null : +b.dataset.i;
-      act({ type: 'cheat', puppet: i });
-      card.querySelectorAll('#cPuppet .pick').forEach((x) => x.classList.toggle('given', x === b));
-      toast(i == null ? 'Tu ne joues plus à la place de personne' : `Tu joues à la place de ${v.players[i].name}`);
-    }));
-    $('cMaxB').onchange = (e) => set({ maxBoxes: +e.target.value });
-    $('cInv').onchange = (e) => set({ maxInv: +e.target.value });
-    $('cOn').onchange = (e) => set({ powersOn: e.target.checked });
-    $('cPowers').onchange = () => set({ powers: [...$('cPowers').querySelectorAll('input:checked')].map((i) => i.value) });
-    $('cBox').onclick = () => act({ type: 'cheat', box: true });
-    $('cRick').onclick = () => prank('rickroll');
-    $('cScream').onclick = () => prank('screamer');
-    $('cForce').onclick = () => act({ type: 'cheat', force: true });
-    card.querySelectorAll('#cMute .pick').forEach((b) => (b.onclick = () => {
-      toggleMute(b.dataset.mid);
-      const m = member(b.dataset.mid);
-      b.classList.toggle('given', isMuted(m));
-      b.innerHTML = `${isMuted(m) ? '🔇' : '💬'} ${esc(m.name)}`;
-    }));
-    $('cClose').onclick = closeModal;
-  }
-
   /* ---------- Toasts ---------- */
   function toast(text) {
     const t = document.createElement('div');
@@ -1140,7 +1044,7 @@
     const mine = myTurn(v);
     const ci = controlIdx(v);
     const viewer = viewerIdx(v);
-    const sig = JSON.stringify([v.turn, v.phase, v.dropsLeft, v.players, v.effects, v.preview, v.winner, v.draw, ci, viewer, v.puppet,
+    const sig = JSON.stringify([v.turn, v.phase, v.dropsLeft, v.players, v.effects, v.preview, v.winner, v.draw, ci, viewer,
       v.config.winCount, v.config.winMode, v.config.powers, v.config.powersOn, sess.kind, sess.myIdx]);
     if (preview && (preview.turn !== v.turn || preview.tc !== v.turnCount || v.phase !== 'aim')) preview = null;
     if (targeting && (!mine || v.phase !== 'aim')) cancelTargeting();
@@ -1180,7 +1084,6 @@
     let txt = '';
     if (v.phase === 'over') txt = v.draw ? 'Match nul' : `${esc(v.players[v.winner].name)} a gagné`;
     else if (v.phase === 'resolve') txt = '<span class="spin" aria-hidden="true"></span>Les pions bougent…';
-    else if (mine && v.puppet === v.turn) txt = `<b style="--c:${cur.color}">Tu joues à la place de ${esc(cur.name)}</b>` + (v.dropsLeft > 1 ? ` · encore ${v.dropsLeft} pions` : '') + '<small>Clique dans la cuve pour lâcher son pion</small>';
     else if (mine) txt = `<b style="--c:${cur.color}">À toi, ${esc(cur.name)}</b>` + (v.dropsLeft > 1 ? ` · encore ${v.dropsLeft} pions` : '') + '<small>Clique dans la cuve pour lâcher ton pion</small>';
     else if (cur.type === 'bot') txt = `${esc(cur.name)} réfléchit…`;
     else txt = `Au tour de <b style="--c:${cur.color}">${esc(cur.name)}</b>`;

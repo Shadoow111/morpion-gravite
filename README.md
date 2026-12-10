@@ -8,7 +8,7 @@ Un morpion sans colonnes : les pions tombent dans une cuve, roulent et s'empilen
 
 En ouvrant le jeu, on choisit de **créer une partie** ou d'en **rejoindre** une avec son code. Le créateur reçoit un lien à partager : l'ouvrir fait entrer directement dans sa partie.
 
-- L'hôte est le seul à régler la partie (plateau, victoire, pouvoirs, nombre de joueurs) et à connaître le tiroir secret.
+- L'hôte est le seul à régler la partie (plateau, victoire, pouvoirs, nombre de joueurs).
 - Le nombre de joueurs ajoute ou retire des places. Les places se remplissent dans l'ordre d'arrivée ; ceux qui arrivent quand tout est pris deviennent spectateurs et regardent sans pouvoir jouer.
 - L'hôte fait passer quelqu'un de joueur à spectateur et inversement (glisser-déposer ou boutons), et peut exclure ou bannir.
 - Pendant la partie, l'hôte peut aussi exclure un joueur en cliquant sur sa pastille (ou via le bouton Salon) : ses pions restent, son tour est sauté.
@@ -21,6 +21,7 @@ En ouvrant le jeu, on choisit de **créer une partie** ou d'en **rejoindre** une
 
 - De 1 joueur (contre un bot) à 8 joueurs, humains ou bots, sur le même écran ou **en ligne** (lien d'invitation, connexion pair-à-pair).
 - Plateau réglable (8 × 6 par défaut, bien plus grand si on veut : les pions rétrécissent à l'écran), avec des tailles et un nombre de pions conseillés selon le nombre de joueurs.
+- Bots en trois niveaux : facile, moyen ou difficile (réglé par l'hôte).
 - Pseudo et couleur de chaque joueur, nombre de pions pour gagner, victoire « qui se touchent » ou « alignés ».
 - Zoom à la molette ou avec les boutons, déplacement par clic droit glissé.
 - **Boîtes à pouvoir** : fais tomber un pion dessus pour gagner un pouvoir au hasard. Elles apparaissent au hasard : l'hôte règle leur fréquence de « jamais » à « à chaque tour ». Chaque pouvoir s'active ou se désactive avant la partie. Les pouvoirs s'utilisent pendant son tour, avant de lâcher son pion.
@@ -43,8 +44,6 @@ En ouvrant le jeu, on choisit de **créer une partie** ou d'en **rejoindre** une
 | 🤢 Nausée | Le plateau ondule chez les autres pendant un tour |
 | 🌑 Ténèbres | Les autres ne voient que la lueur des pions pendant un tour |
 | 🎨 Daltonien | Un joueur voit tous les pions avec une couleur et un logo au hasard pendant un tour |
-
-Il y a aussi un secret, réservé à l'hôte. Les flèches du clavier connaissent peut-être le chemin.
 
 ## Lancer en local
 
