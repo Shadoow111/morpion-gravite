@@ -50,7 +50,7 @@
     for (const s of ['menu', 'lobby', 'game']) $(s).hidden = s !== id;
     document.body.classList.toggle('ingame', id === 'game');
     $('chat').hidden = id === 'menu' || !sess;
-    if (id === 'game') { renderer.resize(); renderer.resetView(); }
+    if (id === 'game') { renderer.resize(); renderer.resetView(); } else if (renderer) renderer.clearBoardFx();
   }
   function setMsg(t) { $('setupMsg').textContent = t || ''; }
 

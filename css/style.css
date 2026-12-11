@@ -154,6 +154,7 @@ input[type=color] { width: 38px; height: 34px; border: 2px solid #C7CDEE; border
 
 #stage { grid-area: stage; position: relative; min-height: 0; }
 #board { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+#board.darkcursor { cursor: none; }
 #board { transition: filter 0.5s ease; }
 #board.blurred { filter: blur(4px) saturate(0.85); }
 #banner {

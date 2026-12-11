@@ -218,6 +218,17 @@
       this.shake = Math.max(0, this.shake - dt);
     }
 
+    /** Cache le curseur au-dessus du plateau pendant les Ténèbres. */
+    setDark(on) {
+      if (on !== !!this.darkOn) { this.darkOn = on; this.cv.classList.toggle('darkcursor', on); }
+    }
+
+    /** Retire les effets posés sur le plateau (sortie de partie). */
+    clearBoardFx() {
+      this.setDark(false);
+      if (this.blurOn) { this.blurOn = false; this.cv.classList.remove('blurred'); }
+    }
+
     /** ui : { viewer, aimX, canAim, targeting, selected, hoverId, preview } */
     draw(v, ui, dt) {
       this.t += dt;
@@ -231,6 +242,8 @@
       // Dézoom : en plus de la vue éloignée, tout l'écran devient flou.
       const blur = eff.includes('zoomout');
       if (blur !== this.blurOn) { this.blurOn = blur; this.cv.classList.toggle('blurred', blur); }
+      // Ténèbres : curseur caché, mais seulement au-dessus du plateau (et jamais une fois la partie finie).
+      this.setDark(eff.includes('dark') && v.phase !== 'over');
       const target = this.forced || this.zoom;
       this.zoomShown += (target - this.zoomShown) * Math.min(1, dt * 8);
       const ctx = this.sctx, dpr = this.dpr;
