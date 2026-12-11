@@ -482,7 +482,7 @@
     if (room.offline) sub.push('Hors ligne : seuls cet écran et les bots peuvent jouer');
     $('lobbySub').textContent = sub.join(' · ');
     if (isHost && room.code) {
-      $('linkInput').value = location.origin + location.pathname + '?join=' + room.code;
+      $('linkInput').textContent = location.origin + location.pathname + '?join=' + room.code;
       $('lobbyLink').hidden = false;
     } else $('lobbyLink').hidden = true;
 
@@ -1003,11 +1003,15 @@
     $('lobbyStart').onclick = startGame;
     $('copyLink').onclick = () => {
       const i = $('linkInput');
-      i.select();
-      (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(
-        () => ($('copyLink').textContent = 'Lien copié'),
-        () => document.execCommand('copy')
-      );
+      const url = i.textContent;
+      const done = () => ($('copyLink').textContent = 'Lien copié');
+      // Secours sans presse-papiers moderne : on sélectionne le texte du lien puis on copie.
+      const fallback = () => {
+        const r = document.createRange(); r.selectNodeContents(i);
+        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        if (document.execCommand('copy')) done();
+      };
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(done, fallback);
     };
 
     // Clavier : Échap, simulation
@@ -1264,11 +1268,12 @@
 
     // Liste des pouvoirs à droite
     const list = v.config.powersOn ? v.config.powers : [];
-    $('powerbar').innerHTML = list.map((id) => {
+    $('powerbar').innerHTML = (list.length ? '<p class="pw-head">Pouvoirs</p>' : '') + list.map((id) => {
       const p = GM.POWER[id];
-      return `<div class="pw" tabindex="0"><span>${p.icon}</span><div class="tip" role="tooltip"><b>${p.name}</b>${p.desc}</div></div>`;
+      return `<div class="pw" tabindex="0" aria-label="${p.name}"><span class="ic" aria-hidden="true">${p.icon}</span><span class="nm">${p.name}</span><div class="tip" role="tooltip"><b>${p.name}</b>${p.desc}</div></div>`;
     }).join('');
     $('powerbar').hidden = !list.length;
+    document.body.classList.toggle('nopw', !list.length);
 
     // Fin de partie
     if (v.phase === 'over') {

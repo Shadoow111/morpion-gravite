@@ -211,12 +211,15 @@ legend { font-weight: 900; font-size: 19px; font-stretch: 120%; padding-right: 8
 .lobby-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .lobby-head h2 { margin: 0; font-size: clamp(40px, 6vw, 76px); font-stretch: 150%; line-height: 0.9; color: var(--teal-hi); overflow-wrap: anywhere; }
 .sub { margin: 8px 0 0; color: var(--muted); font-stretch: 90%; }
-.linkbox { display: flex; gap: 0; }
-.linkbox input { flex: 1; border-width: var(--bw); border-right: 0; }
+.linkbox { display: flex; gap: 0; align-items: stretch; }
+.linkbox .link-text {
+  flex: 1; min-width: 0; margin: 0; padding: 10px 12px; background: var(--sheet); color: var(--ink);
+  border: var(--bw) solid var(--ink); border-right: 0; font-size: 16px; font-weight: 700; line-height: 1.3;
+  overflow-wrap: anywhere; word-break: break-all; user-select: all; -webkit-user-select: all; cursor: text;
+}
 .linkbox button { background: var(--orange); color: var(--ink); padding: 8px 16px; font-stretch: 115%; box-shadow: var(--lift) var(--lift) 0 var(--ink); }
 .linkbox button:hover { background: var(--orange-hi); }
 .lobby-head .linkbox { margin: 0; min-width: min(480px, 100%); }
-.lobby-head .linkbox input { font-size: 16px; }
 .lobby-grid { display: grid; grid-template-columns: minmax(280px, 1.1fr) minmax(220px, 0.8fr) minmax(300px, 1.1fr); gap: 22px; align-items: start; }
 .panel { background: var(--sheet); color: var(--ink); border: var(--bw) solid var(--ink); padding: 16px 18px; box-shadow: 8px 8px 0 var(--teal-soft); min-width: 0; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
@@ -262,7 +265,7 @@ legend { font-weight: 900; font-size: 19px; font-stretch: 120%; padding-right: 8
 /* ---------------- Partie ---------------- */
 #game {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) calc(58px + var(--safe-r));
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas: "top side" "stage side" "bottom side";
 }
@@ -338,18 +341,45 @@ legend { font-weight: 900; font-size: 19px; font-stretch: 120%; padding-right: 8
 #cheatBtn:hover { background: var(--orange); color: var(--ink); }
 .admin-badge { font-size: 0.8em; margin-left: 4px; }
 
-#powerbar { grid-area: side; background: var(--ink); --focus: var(--orange); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: calc(10px + var(--safe-t)) var(--safe-r) calc(10px + var(--safe-b)) 0; overflow-y: auto; overflow-x: visible; }
-.pw { position: relative; width: 44px; height: 40px; display: grid; place-items: center; font-size: 21px; cursor: help; flex: none; color: var(--paper); }
-.pw:hover, .pw:focus { background: rgba(255, 255, 255, 0.14); }
+/* Barre des pouvoirs : une colonne de « vignettes » imprimées, comme les puces des joueurs. */
+#powerbar {
+  grid-area: side; width: calc(var(--side) + var(--safe-r)); background: var(--paper); border-left: var(--bw) solid var(--ink);
+  display: flex; flex-direction: column; align-items: stretch; gap: 7px;
+  padding: calc(10px + var(--safe-t)) calc(10px + var(--safe-r)) calc(12px + var(--safe-b)) 10px;
+  overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
+}
+#powerbar:empty { display: none; }
+/* Largeur de la colonne des pouvoirs : le chat et les infobulles se calent dessus. */
+body { --side: 66px; }
+body.nopw { --side: 0px; }
+.pw-head { margin: 0 0 2px; font-size: 13px; font-weight: 900; font-stretch: 110%; color: var(--muted); text-align: center; }
+.pw {
+  position: relative; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--sheet); color: var(--ink); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--teal-soft);
+  font-size: 20px; cursor: help;
+}
+.pw .ic { line-height: 1; }
+.pw .nm { display: none; font-size: 14px; font-weight: 800; font-stretch: 95%; line-height: 1.1; text-align: left; }
+.pw:hover, .pw:focus-visible { background: var(--orange); box-shadow: 3px 3px 0 var(--ink); }
 .pw .tip {
-  position: fixed; right: calc(68px + var(--safe-r)); width: 250px; max-width: calc(100vw - 90px);
+  position: fixed; right: calc(var(--side) + 12px + var(--safe-r)); width: 250px; max-width: calc(100vw - 90px);
   background: var(--sheet); color: var(--ink); border: var(--bw) solid var(--ink); padding: 9px 12px;
   font-size: 14px; line-height: 1.35; box-shadow: var(--lift) var(--lift) 0 var(--orange);
   opacity: 0; pointer-events: none; transform: translateX(6px); transition: opacity 0.12s, transform 0.12s;
-  z-index: 20;
+  z-index: 45; /* au-dessus du bouton de chat */
 }
 .pw .tip b { display: block; font-size: 16px; font-stretch: 120%; }
 .pw:hover .tip, .pw:focus .tip { opacity: 1; transform: none; }
+/* Le bouton de chat passe derrière pendant qu'une infobulle de pouvoir est ouverte. */
+body:has(.pw:hover, .pw:focus) #game { z-index: 41; }
+
+@media (min-width: 1200px) and (min-height: 640px) {
+  body:not(.nopw) { --side: 190px; }
+  .pw-head { text-align: left; font-size: 14px; }
+  .pw { justify-content: flex-start; padding: 0 10px; }
+  .pw .ic { width: 24px; text-align: center; }
+  .pw .nm { display: block; }
+}
 
 /* ---------------- Fenêtres ---------------- */
 .modal { position: fixed; inset: 0; background: rgba(29, 43, 44, 0.55); display: grid; place-items: center; z-index: 50; padding: calc(16px + var(--safe-t)) calc(16px + var(--safe-r)) calc(16px + var(--safe-b)) calc(16px + var(--safe-l)); }
@@ -377,7 +407,7 @@ legend { font-weight: 900; font-size: 19px; font-stretch: 120%; padding-right: 8
 /* ---------------- Chat ---------------- */
 #chat { position: fixed; right: calc(18px + var(--safe-r)); bottom: calc(18px + var(--safe-b)); z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 /* En partie, le chat se met en haut à droite du plateau et s'ouvre vers le bas : il ne cache jamais les outils. */
-body.ingame #chat { right: calc(72px + var(--safe-r)); top: calc(58px + var(--safe-t)); bottom: auto; flex-direction: column-reverse; }
+body.ingame #chat { right: calc(var(--side) + 12px + var(--safe-r)); top: calc(58px + var(--safe-t)); bottom: auto; flex-direction: column-reverse; }
 #chatToggle { position: relative; width: 52px; height: 52px; border: var(--bw) solid var(--ink); border-radius: 50%; background: var(--orange); color: var(--ink); font-size: 22px; box-shadow: var(--lift) var(--lift) 0 var(--ink); }
 #chatToggle:active { transform: translate(var(--lift), var(--lift)); box-shadow: none; }
 #chatBadge { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 900; line-height: 22px; }
@@ -419,13 +449,15 @@ body.ingame #chat { right: calc(72px + var(--safe-r)); top: calc(58px + var(--sa
   .hero p { font-size: 18px; }
   #demo { flex: none; height: clamp(120px, 22vh, 240px); height: clamp(120px, 22dvh, 240px); }
   .setup { box-shadow: 7px 7px 0 var(--teal-hi); padding: 20px; margin-right: 7px; }
-  #game { grid-template-columns: minmax(0, 1fr) calc(48px + var(--safe-r)); }
-  .pw { width: 38px; height: 36px; font-size: 18px; }
-  .pw .tip { right: calc(56px + var(--safe-r)); }
+  #game { grid-template-columns: minmax(0, 1fr) auto; }
+  body:not(.nopw) { --side: 54px; }
+  #powerbar { gap: 6px; padding-left: 7px; padding-right: calc(7px + var(--safe-r)); }
+  .pw-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .pw { height: 36px; font-size: 17px; box-shadow: 2px 2px 0 var(--teal-soft); }
   #bottombar { grid-template-columns: 1fr; text-align: center; gap: 6px; padding-top: 4px; }
   .tools { justify-content: center; }
   #goal { display: none; }
-  body.ingame #chat { right: calc(58px + var(--safe-r)); top: calc(56px + var(--safe-t)); }
+  body.ingame #chat { right: calc(var(--side) + 8px + var(--safe-r)); top: calc(56px + var(--safe-t)); }
   body.ingame #chatToggle { width: 44px; height: 44px; font-size: 19px; }
   #over { padding-top: 64px; align-items: start; }
   .lobby-foot { padding-right: 0; padding-bottom: 64px; }
@@ -444,7 +476,8 @@ body.ingame #chat { right: calc(72px + var(--safe-r)); top: calc(58px + var(--sa
   #inventory .empty { font-size: 13px; }
   .over-card { padding: 20px 18px; }
   .over-card .actions { flex-direction: column; align-items: stretch; }
-  .lobby-head .linkbox input { font-size: 14px; }
+  .lobby-head .linkbox { flex-direction: column; }
+  .linkbox .link-text { border-right: var(--bw) solid var(--ink); border-bottom: 0; font-size: 15px; }
 }
 /* Téléphone en paysage : peu de hauteur, on compacte. */
 @media (max-height: 500px) and (orientation: landscape) {
