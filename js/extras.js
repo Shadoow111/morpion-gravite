@@ -117,28 +117,17 @@
   /* ---------- Animation d'accueil : une vraie pluie de pions ---------- */
   GM.startDemo = function (cv) {
     const ctx = cv.getContext('2d');
-    let world, t = 0, next = 0, alive = true, last = performance.now();
+    const screen = cv.closest('.screen');
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+    let world, t = 0, next = 0, alive = true, last = performance.now(), raf = 0, idle = 0;
     const cols = 9, rows = 7;
     const reset = () => { world = new GM.World(cols, rows, { gravity: 24 }); };
+    const spawn = () => world.add({ x: 0.5 + Math.random() * (cols - 1), y: -1, r: 0.5, owner: Math.floor(Math.random() * 4) });
     reset();
-    function frame(ts) {
-      if (!alive) return;
-      const dt = Math.min(0.05, (ts - last) / 1000);
-      last = ts;
-      t += dt;
-      if (!cv.offsetParent) { requestAnimationFrame(frame); return; }
-      if (t > next) {
-        next = t + 0.45 + Math.random() * 0.35;
-        let high = false;
-        for (const b of world.bodies) if (b.y > 0 && b.y < 1.2 && Math.abs(b.vy) < 0.2) high = true;
-        if (high || world.bodies.length > 70) reset();
-        const owner = Math.floor(Math.random() * 4);
-        world.add({ x: 0.5 + Math.random() * (cols - 1), y: -1, r: 0.5, owner });
-      }
-      for (let i = 0; i < 2; i++) world.step(GM.DT);
+    function draw() {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const r = cv.getBoundingClientRect();
-      const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+      const W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+      if (!W || !H) return;
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, cv.width, cv.height);
@@ -148,9 +137,42 @@
       ctx.translate((cv.width - cols * s) / 2, cv.height - rows * s);
       ctx.scale(s, s);
       for (const b of world.bodies) GM.drawToken(ctx, b.x, b.y, b.r, GM.COLORS[b.owner], GM.SYMBOLS[b.owner]);
-      requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
-    return () => { alive = false; };
+    // Mouvement réduit : un tas de pions immobile, redessiné seulement au redimensionnement.
+    function drawStill() {
+      reset();
+      for (let i = 0; i < 16; i++) { spawn(); for (let k = 0; k < 90; k++) world.step(GM.DT); }
+      draw();
+    }
+    function frame(ts) {
+      raf = 0;
+      if (!alive) return;
+      // Écran d'accueil caché (partie, salon) ou onglet en arrière-plan : on ne calcule plus rien.
+      if ((screen && screen.hidden) || document.hidden) { idle = setTimeout(() => { idle = 0; last = performance.now(); loop(); }, 400); return; }
+      const dt = Math.min(0.05, (ts - last) / 1000);
+      last = ts;
+      t += dt;
+      if (t > next) {
+        next = t + 0.45 + Math.random() * 0.35;
+        let high = false;
+        for (const b of world.bodies) if (b.y > 0 && b.y < 1.2 && Math.abs(b.vy) < 0.2) high = true;
+        if (high || world.bodies.length > 70) reset();
+        spawn();
+      }
+      for (let i = 0; i < 2; i++) world.step(GM.DT);
+      draw();
+      loop();
+    }
+    function loop() { if (alive && !raf && !idle) raf = requestAnimationFrame(frame); }
+    function start() {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (idle) { clearTimeout(idle); idle = 0; }
+      if (still && still.matches) { drawStill(); return; }
+      last = performance.now(); loop();
+    }
+    window.addEventListener('resize', () => { if (still && still.matches) draw(); });
+    if (still && still.addEventListener) still.addEventListener('change', start);
+    start();
+    return () => { alive = false; if (raf) cancelAnimationFrame(raf); if (idle) clearTimeout(idle); };
   };
 })();

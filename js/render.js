@@ -250,7 +250,9 @@
       this.setDark(eff.includes('dark') && v.phase !== 'over');
       const target = this.forced || this.zoom;
       this.zoomShown += (target - this.zoomShown) * Math.min(1, dt * 8);
-      const ctx = this.sctx, dpr = this.dpr;
+      // Sans Nausée, on dessine directement sur le canvas visible : pas de copie plein écran à chaque image.
+      const nausea = eff.includes('nausea');
+      const ctx = nausea ? this.sctx : this.ctx, dpr = this.dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, this.W, this.H);
       const c = this.cam(v);
@@ -294,9 +296,9 @@
 
       // Composition finale + effets réservés aux autres joueurs
       const m = this.ctx;
-      m.setTransform(1, 0, 0, 1, 0, 0);
-      m.clearRect(0, 0, this.cv.width, this.cv.height);
-      if (eff.includes('nausea')) {
+      if (nausea) {
+        m.setTransform(1, 0, 0, 1, 0, 0);
+        m.clearRect(0, 0, this.cv.width, this.cv.height);
         const t = this.t, H = this.cv.height, Wd = this.cv.width;
         const bands = 70, strip = Math.ceil(H / bands);
         m.save();
@@ -312,8 +314,6 @@
         m.restore();
         m.fillStyle = `hsla(${100 + Math.sin(t * 0.7) * 40}, 80%, 50%, 0.13)`;
         m.fillRect(0, 0, Wd, H);
-      } else {
-        m.drawImage(this.scene, 0, 0);
       }
       if (eff.includes('dark')) this.drawDark(v, bodies, c);
     }
@@ -342,7 +342,25 @@
       this.ctx.drawImage(this.mask, 0, 0);
     }
 
+    /** Cuve mise en cache : redessinée seulement si la taille du plateau ou l'échelle change. */
     drawBoard(ctx, v, s) {
+      const W = v.cols, H = v.rows, wall = 0.18;
+      const k = Math.abs(ctx.getTransform().a);           // pixels par unité de plateau
+      const pw = Math.ceil((W + wall * 2) * k), ph = Math.ceil((H + 0.6 + wall) * k);
+      if (typeof document === 'undefined' || pw * ph > 9e6 || ctx.getTransform().b !== 0) { this.paintBoard(ctx, v, s); return; }
+      const key = W + 'x' + H + '@' + k.toFixed(2);
+      if (this.boardKey !== key) {
+        this.boardKey = key;
+        const cv = this.boardCv || (this.boardCv = document.createElement('canvas'));
+        cv.width = pw; cv.height = ph;
+        const b = cv.getContext('2d');
+        b.setTransform(k, 0, 0, k, wall * k, 0.6 * k);
+        this.paintBoard(b, v, s);
+      }
+      ctx.drawImage(this.boardCv, -wall, -0.6, this.boardCv.width / k, this.boardCv.height / k);
+    }
+
+    paintBoard(ctx, v, s) {
       const W = v.cols, H = v.rows, wall = 0.18;
       // cuve
       ctx.fillStyle = '#1D2B2C';

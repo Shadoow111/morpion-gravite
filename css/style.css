@@ -376,7 +376,8 @@ legend { font-weight: 900; font-size: 19px; font-stretch: 120%; padding-right: 8
 
 /* ---------------- Chat ---------------- */
 #chat { position: fixed; right: calc(18px + var(--safe-r)); bottom: calc(18px + var(--safe-b)); z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-body.ingame #chat { right: calc(72px + var(--safe-r)); bottom: calc(78px + var(--safe-b)); }
+/* En partie, le chat se met en haut à droite du plateau et s'ouvre vers le bas : il ne cache jamais les outils. */
+body.ingame #chat { right: calc(72px + var(--safe-r)); top: calc(58px + var(--safe-t)); bottom: auto; flex-direction: column-reverse; }
 #chatToggle { position: relative; width: 52px; height: 52px; border: var(--bw) solid var(--ink); border-radius: 50%; background: var(--orange); color: var(--ink); font-size: 22px; box-shadow: var(--lift) var(--lift) 0 var(--ink); }
 #chatToggle:active { transform: translate(var(--lift), var(--lift)); box-shadow: none; }
 #chatBadge { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 900; line-height: 22px; }
@@ -424,8 +425,7 @@ body.ingame #chat { right: calc(72px + var(--safe-r)); bottom: calc(78px + var(-
   #bottombar { grid-template-columns: 1fr; text-align: center; gap: 6px; padding-top: 4px; }
   .tools { justify-content: center; }
   #goal { display: none; }
-  /* En partie, le chat passe en haut à droite du plateau (il ne cache plus la barre du bas) et s'ouvre vers le bas. */
-  body.ingame #chat { right: calc(58px + var(--safe-r)); top: calc(56px + var(--safe-t)); bottom: auto; flex-direction: column-reverse; }
+  body.ingame #chat { right: calc(58px + var(--safe-r)); top: calc(56px + var(--safe-t)); }
   body.ingame #chatToggle { width: 44px; height: 44px; font-size: 19px; }
   #over { padding-top: 64px; align-items: start; }
   .lobby-foot { padding-right: 0; padding-bottom: 64px; }
