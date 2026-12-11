@@ -51,10 +51,12 @@ button { cursor: pointer; }
 .hero p { max-width: 30ch; font-size: 19px; margin: 22px 0 0; color: #DCE2FF; }
 .hero p span { font-weight: 800; color: var(--sun); }
 #demo {
-  position: absolute;
-  left: 0; right: 0; bottom: 0;
+  display: block;
+  order: 2;
+  flex: 1 1 0;
+  min-height: 200px;
   width: 100%;
-  height: 62%;
+  margin-top: 24px;
   border-bottom: 10px solid #C9D2FF;
 }
 
@@ -245,9 +247,8 @@ input[type=color] { width: 38px; height: 34px; border: 2px solid #C7CDEE; border
 /* ---------------- Petits écrans ---------------- */
 @media (max-width: 900px) {
   body { overflow: auto; }
-  #menu { grid-template-columns: 1fr; }
+  #menu { grid-template-columns: minmax(0, 1fr); }
   .hero { min-height: 380px; }
-  #demo { height: 55%; }
   .slot { grid-template-columns: 28px 38px 1fr 110px; }
   #game { grid-template-columns: minmax(0, 1fr) 46px; }
   .pw { width: 36px; font-size: 18px; }

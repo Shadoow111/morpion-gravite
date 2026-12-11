@@ -138,10 +138,13 @@
       for (let i = 0; i < 2; i++) world.step(GM.DT);
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const r = cv.getBoundingClientRect();
-      if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+      const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, cv.width, cv.height);
-      const s = Math.min(cv.width / cols, cv.height / rows);
+      // Marge de HEAD rangées au-dessus de la cuve : les pions apparaissent à y = -1, ils doivent rester dans le canvas.
+      const HEAD = 1.6;
+      const s = Math.min(cv.width / cols, cv.height / (rows + HEAD));
       ctx.translate((cv.width - cols * s) / 2, cv.height - rows * s);
       ctx.scale(s, s);
       for (const b of world.bodies) GM.drawToken(ctx, b.x, b.y, b.r, GM.COLORS[b.owner], GM.SYMBOLS[b.owner]);
