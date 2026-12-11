@@ -2,13 +2,12 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F1F1EC">
   <title>Morpion Gravité</title>
   <meta name="description" content="Morpion à gravité, de 1 à 8 joueurs, en local ou en ligne, avec des pouvoirs.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23FF4D6D'/><path d='M30 30L70 70M70 30L30 70' stroke='white' stroke-width='12' stroke-linecap='round'/></svg>">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23FF6C2F' stroke='%231D2B2C' stroke-width='6'/><path d='M32 32L68 68M68 32L32 68' stroke='%231D2B2C' stroke-width='12' stroke-linecap='round'/></svg>">
+  <link rel="preload" href="fonts/anybody-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -18,7 +17,7 @@
   <section class="hero">
     <canvas id="demo" aria-hidden="true"></canvas>
     <div class="hero-text">
-      <h1>Morpion<br>Gravité</h1>
+      <h1 aria-label="Morpion Gravité"><span class="l1" aria-hidden="true">Morpion</span><span class="l2" aria-hidden="true"><span>G</span><span>r</span><span>a</span><span>v</span><span>i</span><span>t</span><span>é</span></span></h1>
       <p>Lâche tes pions dans la cuve. Pas de colonnes, juste la gravité. Le premier qui fait se toucher <span id="heroN">5</span> de ses pions gagne.</p>
     </div>
   </section>
@@ -186,13 +185,13 @@
     <div id="turnText"></div>
     <div id="inventory"></div>
     <div class="tools">
-      <button id="simBtn" hidden title="Simuler mon lâcher (clic droit / S)">👻 Simuler</button>
-      <button id="zoomOut" title="Dézoomer">−</button>
-      <button id="zoomReset" title="Recentrer">⤢</button>
-      <button id="zoomIn" title="Zoomer">+</button>
+      <button id="simBtn" hidden title="Simuler mon lâcher (clic droit / S)" aria-label="Simuler mon lâcher">👻<span class="lbl"> Simuler</span></button>
+      <button id="zoomOut" title="Dézoomer" aria-label="Dézoomer">−</button>
+      <button id="zoomReset" title="Recentrer" aria-label="Recentrer">⤢</button>
+      <button id="zoomIn" title="Zoomer" aria-label="Zoomer">+</button>
       <button id="muteBtn" title="Son">🔊</button>
-      <button id="cheatBtn" title="Panneau de triche (pseudo admin)" hidden>🛠 Triche</button>
-      <button id="forceBtn" title="Forcer la fin du tour" hidden>⏭ Fin du tour</button>
+      <button id="cheatBtn" title="Panneau de triche (pseudo admin)" aria-label="Panneau de triche" hidden>🛠<span class="lbl"> Triche</span></button>
+      <button id="forceBtn" title="Forcer la fin du tour" aria-label="Forcer la fin du tour" hidden>⏭<span class="lbl"> Fin du tour</span></button>
       <button id="roomBtn" title="Participants">Salon</button>
       <button id="quitBtn" title="Quitter la partie">Quitter</button>
     </div>

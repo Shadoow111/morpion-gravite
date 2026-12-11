@@ -83,17 +83,21 @@
     ctx.restore();
   };
 
+  // Pion « imprimé » : aplat de couleur, contour sombre, symbole. Un léger croissant clair garde le volume.
   function paintToken(ctx, r, color, sym) {
-    const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
-    g.addColorStop(0, shade(color, 0.45));
-    g.addColorStop(0.55, color);
-    g.addColorStop(1, shade(color, -0.35));
-    ctx.fillStyle = g;
+    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = r * 0.07;
-    ctx.strokeStyle = shade(color, -0.5);
+    ctx.fillStyle = shade(color, 0.28);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.86, Math.PI * 1.05, Math.PI * 1.6);
+    ctx.arc(-r * 0.05, -r * 0.05, r * 0.7, Math.PI * 1.6, Math.PI * 1.05, true);
+    ctx.fill();
+    ctx.lineWidth = r * 0.1;
+    ctx.strokeStyle = shade(color, -0.55);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
     ctx.stroke();
     if (sym) {
       ctx.lineWidth = r * 0.17;
@@ -281,7 +285,7 @@
       ctx.globalAlpha = 1;
       for (const t of this.texts) {
         ctx.globalAlpha = 1 - t.t / t.life;
-        ctx.font = '0.9px "Bricolage Grotesque", system-ui, sans-serif';
+        ctx.font = '900 0.9px Anybody, system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(t.text, t.x, t.y - 0.6 - t.t * 1.2);
       }
@@ -341,27 +345,25 @@
     drawBoard(ctx, v, s) {
       const W = v.cols, H = v.rows, wall = 0.18;
       // cuve
-      ctx.fillStyle = '#141B4D';
+      ctx.fillStyle = '#1D2B2C';
       ctx.beginPath();
-      ctx.roundRect(-wall, -0.6, W + wall * 2, H + 0.6 + wall, [0.12, 0.12, 0.35, 0.35]);
+      ctx.rect(-wall, -0.6, W + wall * 2, H + 0.6 + wall);
       ctx.fill();
       // repères (points à chaque case)
-      ctx.fillStyle = 'rgba(255,255,255,0.07)';
+      ctx.fillStyle = 'rgba(159,211,214,0.12)';
       const dot = Math.max(0.03, 1.2 / s);
       if (W * H < 4000) for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, dot, 0, Math.PI * 2); ctx.fill(); }
       // ligne limite haute
-      ctx.strokeStyle = 'rgba(255,210,63,0.55)';
-      ctx.lineWidth = 0.04;
+      ctx.strokeStyle = 'rgba(255,108,47,0.75)';
+      ctx.lineWidth = 0.05;
       ctx.setLineDash([0.18, 0.14]);
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.stroke();
       ctx.setLineDash([]);
       // parois
-      ctx.fillStyle = '#C9D2FF';
+      ctx.fillStyle = '#00838A';
       ctx.fillRect(-wall, -0.6, wall, H + 0.6);
       ctx.fillRect(W, -0.6, wall, H + 0.6);
-      ctx.beginPath();
-      ctx.roundRect(-wall, H, W + wall * 2, wall, [0, 0, 0.12, 0.12]);
-      ctx.fill();
+      ctx.fillRect(-wall, H, W + wall * 2, wall);
     }
 
     drawBoxes(ctx, v) {
@@ -370,16 +372,15 @@
         ctx.save();
         ctx.translate(b.x, b.y + bob);
         ctx.rotate(Math.sin(this.t * 1.6 + b.id) * 0.12);
-        ctx.shadowColor = 'rgba(255,210,63,0.9)';
-        ctx.shadowBlur = 18;
-        ctx.fillStyle = '#FFD23F';
-        ctx.beginPath(); ctx.roundRect(-sz / 2, -sz / 2, sz, sz, 0.1); ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = '#FF4D6D';
+        ctx.fillStyle = '#FF6C2F';
+        ctx.fillRect(-sz / 2 + 0.08, -sz / 2 + 0.08, sz, sz);
+        ctx.fillStyle = '#FBFBF8';
+        ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+        ctx.fillStyle = '#00838A';
         ctx.fillRect(-0.06, -sz / 2, 0.12, sz);
         ctx.fillRect(-sz / 2, -0.06, sz, 0.12);
-        ctx.fillStyle = '#14183A';
-        ctx.font = 'bold 0.36px "Bricolage Grotesque", system-ui, sans-serif';
+        ctx.fillStyle = '#1D2B2C';
+        ctx.font = '900 0.36px Anybody, system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('?', 0, 0.02);
@@ -390,7 +391,7 @@
     drawWinLinks(ctx, v, bodies, winSet) {
       if (!winSet.size) return;
       const win = bodies.filter((b) => winSet.has(b.id));
-      ctx.strokeStyle = '#FFD23F';
+      ctx.strokeStyle = '#FF6C2F';
       ctx.lineWidth = 0.14;
       ctx.lineCap = 'round';
       for (let i = 0; i < win.length; i++) for (let j = i + 1; j < win.length; j++) {

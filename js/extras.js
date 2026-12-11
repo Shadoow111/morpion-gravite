@@ -32,7 +32,7 @@
     if (GM.muted) return;
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-      if (ac.state === 'suspended') ac.resume();
+      if (ac.state === 'suspended') { const r = ac.resume(); if (r && r.catch) r.catch(() => {}); } // Safari/iOS : peut refuser sans périphérique audio
       if (kind === 'drop') tone(320, 0, 0.18, 'triangle', 0.15, 140);
       else if (kind === 'pickup') { tone(660, 0, 0.12, 'square', 0.06); tone(880, 0.08, 0.12, 'square', 0.06); tone(1320, 0.16, 0.2, 'square', 0.06); }
       else if (kind === 'power') tone(200, 0, 0.35, 'sawtooth', 0.07, 900);
