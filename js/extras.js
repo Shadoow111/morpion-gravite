@@ -48,7 +48,7 @@
 
   GM.rickroll = function (fromName) {
     const w = window.open(RICK, '_blank');
-    if (w) return;
+    if (w) { try { w.opener = null; } catch (e) { /* ignore */ } return; } // la page ouverte ne peut pas piloter notre onglet
     // Fenêtre bloquée par le navigateur : on l'affiche dans la page.
     const el = box();
     el.className = 'rick';

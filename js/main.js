@@ -5,7 +5,10 @@
   const $ = (id) => document.getElementById(id);
   const SYM = ['✕', '◯', '▲', '■', '◆', '★', '✚', '♥'];
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const cleanName = (s, d) => (String(s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 16) || d);
+  // Pseudo : sans caractères de contrôle, invisibles (largeur nulle) ni de direction (pour qu'on ne puisse pas imiter un autre joueur).
+  const cleanName = (s, d) => (String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16) || d);
+  const MAX_MEMBERS = 24;      // participants max. dans une partie (joueurs + spectateurs)
+  const MAX_PASS_TRIES = 5;    // essais de mot de passe par connexion
   const cleanColor = (c, d) => (/^#[0-9a-fA-F]{6}$/.test(c) ? c : d);
 
   /* ================= Profil local ================= */
@@ -203,16 +206,30 @@
     if (!m || typeof m !== 'object') return;
     if (m.t === 'hello') {
       if (sess.conns.has(conn)) return;
-      if (m.cid && sess.bans.has(m.cid)) { sess.net.send(conn, { t: 'kicked', ban: true }); setTimeout(() => conn.close(), 300); return; }
-      if (sess.password && m.password !== sess.password) {
-        sess.pending.add(conn);
-        sess.net.send(conn, { t: 'needpass', wrong: m.password != null && m.password !== '' });
-        return;
+      const cid = String(m.cid || '').slice(0, 64);
+      if (cid && sess.bans.has(cid)) { sess.net.send(conn, { t: 'kicked', ban: true }); setTimeout(() => conn.close(), 300); return; }
+      if (sess.members.length >= MAX_MEMBERS) { sess.net.send(conn, { t: 'full' }); setTimeout(() => conn.close(), 300); return; }
+      if (sess.password) {
+        const given = typeof m.password === 'string' ? m.password : '';
+        const now = Date.now();
+        sess.passFails = (sess.passFails || []).filter((t) => now - t < 60000);
+        // Verrou global : au-delà de 15 échecs en une minute, plus aucun essai n'est examiné pendant ce temps.
+        if (sess.passFails.length >= 15) { sess.net.send(conn, { t: 'toomany' }); setTimeout(() => conn.close(), 300); return; }
+        if (given !== sess.password) {
+          if (given) {
+            sess.passFails.push(now);
+            conn.passTries = (conn.passTries || 0) + 1;
+            if (conn.passTries >= MAX_PASS_TRIES) { sess.pending.delete(conn); sess.net.send(conn, { t: 'toomany' }); setTimeout(() => conn.close(), 300); return; }
+          }
+          sess.pending.add(conn);
+          sess.net.send(conn, { t: 'needpass', wrong: !!given });
+          return;
+        }
       }
       sess.pending.delete(conn);
       const id = 'm' + sess.nextId++;
       const nm = uniqueName(cleanName(m.name, 'Invité'), null);
-      sess.members.push({ id, cid: String(m.cid || ''), conn, name: nm, color: uniqueColor(cleanColor(m.color, GM.COLORS[sess.members.length % 8]), null), manualSpec: false });
+      sess.members.push({ id, cid, conn, name: nm, color: uniqueColor(cleanColor(m.color, GM.COLORS[sess.members.length % 8]), null), manualSpec: false });
       sess.conns.set(conn, id);
       if (sess.phase === 'lobby') autofill();
       broadcastRoom();
@@ -613,6 +630,11 @@
   function joinRoom(code) {
     code = String(code || '').trim().toUpperCase();
     if (!code) return setMsg('Entre le code de la partie.');
+    if (!/^[A-HJKMNP-Z2-9]{5}$/.test(code)) return setMsg('Ce code n’existe pas : il fait 5 caractères (lettres et chiffres, sans O, I, L, 0 ni 1).');
+    // Un essai toutes les 2 secondes depuis cet écran (freine les essais de codes à la chaîne).
+    const now = Date.now();
+    if (now - (joinRoom.last || 0) < 2000) return setMsg('Patiente un instant avant de réessayer.');
+    joinRoom.last = now;
     ME.name = cleanName($('meName').value, ME.name);
     saveMe();
     if (!GM.Net.available()) return setMsg('Le module en ligne n’a pas pu se charger. Vérifie ta connexion internet puis recharge la page.');
@@ -640,7 +662,21 @@
     setMsg('Vérification…');
   }
 
+  /** Ce qui vient de l'hôte n'est pas fiable : les couleurs finissent dans des attributs style, on n'accepte que #rrggbb. */
+  function safeColors(o) {
+    if (!o || typeof o !== 'object') return o;
+    for (const k of ['players', 'members', 'seats']) {
+      if (Array.isArray(o[k])) for (const p of o[k]) if (p && typeof p === 'object') p.color = cleanColor(p.color, '#888888');
+    }
+    return o;
+  }
+
   function clientOnData(m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.room) safeColors(m.room);
+    if (m.s) safeColors(m.s);
+    if (m.t === 'full') { backToMenu('Cette partie est pleine.'); return; }
+    if (m.t === 'toomany') { backToMenu('Trop d’essais de mot de passe. Réessaie dans une minute.'); return; }
     if (m.t === 'needpass') {
       show('menu');
       $('passBox').hidden = false;
@@ -1310,12 +1346,14 @@
 
   // Onglet en arrière-plan : le navigateur suspend l'animation, on garde la partie vivante avec un minuteur en Worker.
   function startBackgroundClock() {
+    // Fichier séparé (et non un blob:) pour rester compatible avec la CSP « worker-src 'self' ».
+    const fallback = () => setInterval(() => { if (document.hidden) logic(performance.now()); }, 33);
     try {
-      const src = 'setInterval(function(){postMessage(0)},33)';
-      const wk = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      const wk = new Worker('js/tick.js');
       wk.onmessage = () => { if (document.hidden) logic(performance.now()); };
+      wk.onerror = () => { wk.terminate(); fallback(); };
     } catch (e) {
-      setInterval(() => { if (document.hidden) logic(performance.now()); }, 33);
+      fallback();
     }
   }
 

@@ -125,7 +125,13 @@
       if (a.type === 'cheat') return this.isAdmin(from) ? this.cheat(a, from) : false;
       // L'admin qui joue à la place d'un autre agit pour lui pendant son tour.
       if (this.puppet === this.turn && from === this.puppetBy) from = this.turn;
-      if (a.type === 'aim') { this.aims[from] = a.x; this.dirty = true; return true; }
+      // Visée : seulement le joueur dont c'est le tour, et un nombre borné à la largeur de la cuve.
+      if (a.type === 'aim') {
+        if (from !== this.turn || typeof a.x !== 'number' || !isFinite(a.x)) return false;
+        this.aims[from] = Math.max(0, Math.min(this.config.cols, a.x));
+        this.dirty = true;
+        return true;
+      }
       if (this.phase === 'over') return false;
       if (from !== this.turn || this.phase !== 'aim') return false;
       if (a.type === 'drop') return this.drop(a.x);

@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#F1F1EC">
+  <!-- CSP : seuls ce site, PeerJS (unpkg + serveur 0.peerjs.com) et l'intégration YouTube de la farce sont autorisés. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; frame-src https://www.youtube.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Morpion Gravité</title>
   <meta name="description" content="Morpion à gravité, de 1 à 8 joueurs, en local ou en ligne, avec des pouvoirs.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23FF6C2F' stroke='%231D2B2C' stroke-width='6'/><path d='M32 32L68 68M68 32L32 68' stroke='%231D2B2C' stroke-width='12' stroke-linecap='round'/></svg>">
@@ -39,7 +41,7 @@
     <form id="joinForm" class="join" autocomplete="off">
       <label for="joinCode">Code de la partie</label>
       <div class="row tight">
-        <input id="joinCode" maxlength="8" spellcheck="false" placeholder="ABCDE">
+        <input id="joinCode" maxlength="5" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="ABCDE">
         <button type="submit" class="dark">Rejoindre</button>
       </div>
       <div id="passBox" hidden>
@@ -217,7 +219,7 @@
 <!-- Fenêtre générique -->
 <div id="modal" class="modal" hidden><div class="modal-card" id="modalCard"></div></div>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" crossorigin="anonymous" defer></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous" defer></script>
 <script src="js/physics.js" defer></script>
 <script src="js/powers.js" defer></script>
 <script src="js/game.js" defer></script>

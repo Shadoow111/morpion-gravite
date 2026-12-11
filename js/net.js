@@ -4,10 +4,16 @@
   const GM = (window.GM = window.GM || {});
   const PREFIX = 'morpion-gravite-v1-';
 
+  // Code de partie tiré au hasard cryptographique (Math.random est prévisible).
   function code() {
     const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    const max = 256 - (256 % A.length); // rejet des valeurs qui biaiseraient le tirage
     let s = '';
-    for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)];
+    while (s.length < 5) {
+      const buf = new Uint8Array(8);
+      crypto.getRandomValues(buf);
+      for (const v of buf) if (v < max && s.length < 5) s += A[v % A.length];
+    }
     return s;
   }
 
