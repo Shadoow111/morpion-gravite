@@ -27,6 +27,7 @@ button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
 
 .screen { position: fixed; inset: 0; }
+:root { --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); }
 
 /* ---------------- Menu ---------------- */
 #menu {
@@ -120,7 +121,7 @@ input[type=color] { width: 38px; height: 34px; border: 2px solid #C7CDEE; border
 #lobby { display: grid; place-items: center; padding: 20px; }
 .lobby-card { width: min(560px, 100%); background: var(--paper); color: var(--ink); border-radius: 22px; padding: 24px; box-shadow: 0 10px 0 var(--cobalt-deep); }
 .lobby-card h2 { margin: 0 0 12px; font-size: 34px; font-stretch: 80%; }
-.linkbox { display: flex; gap: 8px; margin-bottom: 14px; }
+.linkbox { display: flex; gap: 8px; margin-bottom: 14px; align-items: stretch; }
 .linkbox input { flex: 1; }
 .linkbox button { border: 0; border-radius: 10px; background: var(--ink); color: var(--paper); padding: 8px 14px; font-weight: 700; }
 .lobby-slots { list-style: none; margin: 0; padding: 0; }
@@ -279,10 +280,15 @@ input[type=color] { width: 38px; height: 34px; border: 2px solid #C7CDEE; border
 /* ---------------- Salon ---------------- */
 #lobby { display: flex; flex-direction: column; place-items: stretch; gap: 16px; padding: 22px clamp(14px, 3vw, 40px); overflow: auto; }
 .lobby-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.lobby-head > div:first-child { min-width: 0; }
 .lobby-head h2 { margin: 0; font-size: clamp(36px, 5vw, 60px); line-height: 0.95; font-stretch: 78%; text-shadow: 0 4px 0 var(--cobalt-deep); }
 .sub { margin: 6px 0 0; color: #DCE2FF; }
 .lobby-head .linkbox { margin: 0; min-width: min(460px, 100%); }
-.lobby-head .linkbox input { font-size: 15px; }
+.link-text {
+  flex: 1; min-width: 0; margin: 0; padding: 8px 12px; background: #fff; color: var(--ink);
+  border: 2px solid #C7CDEE; border-radius: 10px; font-size: 15px; font-weight: 650; line-height: 1.35;
+  overflow-wrap: anywhere; word-break: break-all; user-select: all; -webkit-user-select: all; cursor: text;
+}
 .lobby-head .linkbox button { background: var(--sun); color: var(--ink); box-shadow: 0 4px 0 #C99A00; }
 .lobby-grid { display: grid; grid-template-columns: minmax(280px, 1.1fr) minmax(220px, 0.8fr) minmax(300px, 1.1fr); gap: 16px; align-items: start; }
 .panel { background: var(--paper); color: var(--ink); border-radius: 20px; padding: 16px 18px; box-shadow: 0 8px 0 var(--cobalt-deep); }
@@ -370,3 +376,80 @@ body.ingame #chat { right: 70px; bottom: 76px; }
 /* Panneau de triche (pseudo admin) */
 #cheatBtn { background: var(--rose); color: #fff; }
 .admin-badge { font-size: 0.8em; margin-left: 4px; }
+
+/* ================= Mobile ================= */
+.lbl { white-space: nowrap; }
+@media (hover: none) {
+  .tools button, .inv-btn, .mini, .pick, .big, .ghost, .dark, #chatToggle { -webkit-tap-highlight-color: transparent; }
+  .tools button { min-width: 44px; height: 44px; }
+}
+@media (max-width: 900px) {
+  /* Accueil : le titre et la démo au-dessus, la carte en dessous, tout défile normalement. */
+  #menu { gap: 18px; padding: calc(18px + var(--st)) calc(16px + var(--sr)) calc(24px + var(--sb)) calc(16px + var(--sl)); align-content: start; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .hero { position: static; height: auto; min-height: auto; }
+  #menu { grid-auto-rows: max-content; }
+  .hero h1 { font-size: clamp(52px, 17vw, 110px); }
+  .hero p { font-size: 17px; margin-top: 14px; max-width: 36ch; }
+  #demo { flex: none; height: clamp(120px, 24dvh, 220px); min-height: 0; margin-top: 14px; border-bottom-width: 8px; }
+  .setup { padding: 18px 16px 14px; border-radius: 18px; }
+  .big.wide { font-size: 20px; padding: 14px; }
+  /* Champs à 16 px minimum : iOS ne zoome plus quand on les touche. */
+  input, select, textarea { font-size: 16px !important; }
+
+  /* Salon */
+  #lobby { padding: calc(16px + var(--st)) calc(12px + var(--sr)) calc(16px + var(--sb)) calc(12px + var(--sl)); gap: 14px; overscroll-behavior: contain; }
+  .lobby-head { align-items: stretch; }
+  .lobby-head .linkbox { flex-direction: column; min-width: 0; width: 100%; }
+  .lobby-head .linkbox button { padding: 11px 14px; }
+  .lobby-foot { padding-right: 0; padding-bottom: 64px; }
+  .lobby-foot .big, .lobby-foot .ghost { flex: 1 1 auto; }
+  .panel { padding: 14px; border-radius: 16px; }
+  .seat select { font-size: 16px; }
+
+  /* Partie */
+  #game { grid-template-columns: minmax(0, 1fr) calc(44px + var(--sr)); padding-left: var(--sl); }
+  #topbar { padding: calc(8px + var(--st)) 10px 2px; }
+  #chips { gap: 4px; }
+  .chip { font-size: 13px; padding: 2px 9px 2px 2px; gap: 5px; }
+  .chip .sym { width: 24px; height: 24px; font-size: 12px; }
+  #powerbar { padding: calc(8px + var(--st)) var(--sr) calc(8px + var(--sb)) 0; }
+  .pw { width: 36px; height: 34px; font-size: 17px; }
+  .pw .tip { right: calc(50px + var(--sr)); max-width: calc(100vw - 70px); }
+  #bottombar { grid-template-columns: minmax(0, 1fr); text-align: center; gap: 6px; padding: 4px 10px calc(8px + var(--sb)); }
+  #turnText { font-size: 15px; }
+  #turnText small { font-size: 12px; }
+  #inventory .empty { font-size: 13px; }
+  .tools { justify-content: center; flex-wrap: wrap; gap: 5px; }
+  .tools button { padding: 0 9px; }
+  #goal { display: none; }
+  /* Chat en haut à droite pendant la partie : il ne cache ni le plateau ni les boutons. */
+  body.ingame #chat { right: calc(52px + var(--sr)); top: calc(52px + var(--st)); bottom: auto; flex-direction: column-reverse; }
+  body.ingame #chatToggle { width: 42px; height: 42px; font-size: 18px; }
+  #chatLog { height: min(220px, 34dvh); }
+  #over { align-items: start; padding-top: calc(60px + var(--st)); }
+  .over-card { margin: 0 12px; padding: 20px 18px; }
+  .modal { padding: calc(10px + var(--st)) 10px calc(10px + var(--sb)); }
+  .modal-card { padding: 16px; max-height: 94dvh; border-radius: 18px; }
+  .toast { max-width: calc(100vw - 80px); }
+}
+@media (max-width: 480px) {
+  /* Petits téléphones : icônes seules dans la barre d'outils (le nom reste lu par les lecteurs d'écran). */
+  .tools .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .over-card .actions { flex-direction: column; align-items: stretch; }
+  .lobby-head h2 { font-size: 40px; }
+}
+/* Téléphone à l'horizontale : très peu de hauteur. */
+@media (max-height: 500px) and (orientation: landscape) {
+  #menu { grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); }
+  .hero { position: sticky; top: 0; }
+  .hero h1 { font-size: clamp(40px, 9vw, 72px); }
+  .hero p { font-size: 15px; }
+  #demo { height: 110px; }
+  #topbar { padding-top: calc(4px + var(--st)); }
+  #bottombar { grid-template-columns: auto minmax(0, 1fr) auto; text-align: left; padding: 2px 10px calc(4px + var(--sb)); }
+  #turnText small, #inventory .empty { display: none; }
+  .tools .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tools button { height: 38px; min-width: 38px; }
+  body.ingame #chat { top: calc(44px + var(--st)); }
+  #over { padding-top: 12px; }
+}

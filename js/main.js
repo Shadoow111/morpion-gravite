@@ -482,7 +482,7 @@
     if (room.offline) sub.push('Hors ligne : seuls cet écran et les bots peuvent jouer');
     $('lobbySub').textContent = sub.join(' · ');
     if (isHost && room.code) {
-      $('linkInput').value = location.origin + location.pathname + '?join=' + room.code;
+      $('linkInput').textContent = location.origin + location.pathname + '?join=' + room.code;
       $('lobbyLink').hidden = false;
     } else $('lobbyLink').hidden = true;
 
@@ -653,7 +653,14 @@
         backToMenu(e && e.type === 'peer-unavailable' ? 'Aucune partie ouverte avec le code ' + code + '.' : 'Connexion impossible (' + ((e && e.type) || 'erreur') + ').');
       },
     });
-    setTimeout(() => { if (sess === mySess && !mySess.room && !opened) backToMenu('Pas de réponse de l’hôte. Vérifie le code.'); }, 15000);
+    setTimeout(() => {
+      if (sess !== mySess || mySess.room || opened) return;
+      const n = mySess.net;
+      // Le serveur de mise en relation a répondu mais la liaison avec l'hôte ne s'ouvre pas : réseau filtrant.
+      backToMenu(n && n.signaled
+        ? 'La partie existe, mais ton réseau bloque la connexion avec l’hôte (fréquent sur eduroam et les réseaux d’école). Essaie en partage de connexion 4G.'
+        : 'Pas de réponse : vérifie le code et ta connexion internet.');
+    }, 20000);
   }
 
   function sendPassword() {
@@ -1003,11 +1010,15 @@
     $('lobbyStart').onclick = startGame;
     $('copyLink').onclick = () => {
       const i = $('linkInput');
-      i.select();
-      (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(
-        () => ($('copyLink').textContent = 'Lien copié'),
-        () => document.execCommand('copy')
-      );
+      const url = i.textContent;
+      const done = () => ($('copyLink').textContent = 'Lien copié');
+      // Secours sans presse-papiers moderne : on sélectionne le texte du lien puis on copie.
+      const fallback = () => {
+        const r = document.createRange(); r.selectNodeContents(i);
+        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        if (document.execCommand('copy')) done();
+      };
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(done, fallback);
     };
 
     // Clavier : Échap, simulation

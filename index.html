@@ -2,12 +2,13 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2D44D0">
   <title>Morpion Gravité</title>
   <meta name="description" content="Morpion à gravité, de 1 à 8 joueurs, en local ou en ligne, avec des pouvoirs.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23FF4D6D'/><path d='M30 30L70 70M70 30L30 70' stroke='white' stroke-width='12' stroke-linecap='round'/></svg>">
   <!-- CSP : seuls ce site, PeerJS (unpkg + serveur 0.peerjs.com), Google Fonts et l'intégration YouTube de la farce sont autorisés. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; frame-src https://www.youtube.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://*.metered.live; frame-src https://www.youtube.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="preconnect" href="https://unpkg.com" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -66,7 +67,7 @@
       <p id="lobbySub" class="sub"></p>
     </div>
     <div id="lobbyLink" class="linkbox" hidden>
-      <input id="linkInput" readonly aria-label="Lien d'invitation">
+      <p id="linkInput" class="link-text" aria-label="Lien d'invitation"></p>
       <button id="copyLink" type="button">Copier le lien</button>
     </div>
   </header>
@@ -189,13 +190,13 @@
     <div id="turnText"></div>
     <div id="inventory"></div>
     <div class="tools">
-      <button id="simBtn" hidden title="Simuler mon lâcher (clic droit / S)">👻 Simuler</button>
+      <button id="simBtn" hidden title="Simuler mon lâcher (clic droit / S)" aria-label="Simuler">👻<span class="lbl"> Simuler</span></button>
       <button id="zoomOut" title="Dézoomer">−</button>
       <button id="zoomReset" title="Recentrer">⤢</button>
       <button id="zoomIn" title="Zoomer">+</button>
-      <button id="muteBtn" title="Son">🔊</button>
-      <button id="cheatBtn" title="Panneau de triche (pseudo admin)" hidden>🛠 Triche</button>
-      <button id="forceBtn" title="Forcer la fin du tour" hidden>⏭ Fin du tour</button>
+      <button id="muteBtn" title="Son" aria-label="Son">🔊</button>
+      <button id="cheatBtn" title="Panneau de triche (pseudo admin)" aria-label="Triche" hidden>🛠<span class="lbl"> Triche</span></button>
+      <button id="forceBtn" title="Forcer la fin du tour" aria-label="Fin du tour" hidden>⏭<span class="lbl"> Fin du tour</span></button>
       <button id="roomBtn" title="Participants">Salon</button>
       <button id="quitBtn" title="Quitter la partie">Quitter</button>
     </div>
@@ -225,6 +226,7 @@
 <script src="js/powers.js" defer></script>
 <script src="js/game.js" defer></script>
 <script src="js/render.js" defer></script>
+<script src="js/turn-config.js" defer></script>
 <script src="js/net.js" defer></script>
 <script src="js/extras.js" defer></script>
 <script src="js/main.js" defer></script>
