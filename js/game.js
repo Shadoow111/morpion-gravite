@@ -584,4 +584,5 @@
   GM.isAdminName = (n) => String(n || '').trim().toLowerCase() === 'admin';
   GM.Bot = Bot;
   GM.Game = Game;
+  GM.MorpionGame = Game;
 })();

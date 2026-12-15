@@ -2,7 +2,15 @@
 (function () {
   'use strict';
   const GM = window.GM;
-  const $ = (id) => document.getElementById(id);
+  const byId = (id) => document.getElementById(id);
+  // Le morpion garde son salon spécialisé (#lobbyMorpion) dont les champs portent d'autres identifiants :
+  // pendant une session morpion, $('count') désigne donc #countM, $('lobbyTitle') #lobbyMorpionTitle, etc.
+  const MORPION_IDS = { lobby: 'lobbyMorpion', lobbyTitle: 'lobbyMorpionTitle', lobbySub: 'lobbyMorpionSub', lobbyLink: 'lobbyMorpionLink', linkInput: 'lobbyMorpionLinkInput', copyLink: 'lobbyMorpionCopyLink' };
+  const MORPION_ID = 'gravity-tictactoe';
+  const gameIdOf = () => (sess && (sess.gameId || (sess.room && sess.room.gameId))) || MORPION_ID;
+  const isMorpion = () => gameIdOf() === MORPION_ID;
+  const lobbyId = () => (isMorpion() ? 'lobbyMorpion' : 'lobby');
+  const $ = (id) => (isMorpion() && (byId(MORPION_IDS[id] || id + 'M'))) || byId(id);
   const SYM = ['✕', '◯', '▲', '■', '◆', '★', '✚', '♥'];
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // Pseudo : sans caractères de contrôle, invisibles (largeur nulle) ni de direction (pour qu'on ne puisse pas imiter un autre joueur).
@@ -50,9 +58,10 @@
   let lastViewer = 0;
 
   function show(id) {
-    for (const s of ['menu', 'lobby', 'game']) $(s).hidden = s !== id;
+    if (id === 'lobby') id = lobbyId();
+    for (const s of ['hub', 'lobby', 'lobbyMorpion', 'game']) byId(s).hidden = s !== id;
     document.body.classList.toggle('ingame', id === 'game');
-    $('chat').hidden = id === 'menu' || !sess;
+    $('chat').hidden = id === 'hub' || !sess;
     if (id === 'game') { renderer.resize(); renderer.resetView(); } else if (renderer) renderer.clearBoardFx();
   }
   function setMsg(t) { $('setupMsg').textContent = t || ''; }
@@ -66,7 +75,7 @@
   }
   function backToMenu(msg) {
     endSession();
-    show('menu');
+    show('hub');
     $('passBox').hidden = true;
     history.replaceState(null, '', location.pathname);
     setMsg(typeof msg === 'string' ? msg : '');
@@ -74,20 +83,17 @@
 
   /* ================= Accueil ================= */
   function initLanding() {
-    $('meName').value = ME.name;
-    $('meColor').value = ME.color;
-    $('meName').oninput = () => { ME.name = cleanName($('meName').value, ME.name); saveMe(); };
-    $('meColor').oninput = () => { ME.color = $('meColor').value; saveMe(); };
-    $('createBtn').onclick = createRoom;
+    GM.Hub.initHub();
+    show('hub');
     $('joinForm').onsubmit = (e) => { e.preventDefault(); joinRoom($('joinCode').value); };
     $('passBtn').onclick = sendPassword;
     $('joinPass').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); sendPassword(); } };
-    GM.startDemo($('demo'));
     const q = new URLSearchParams(location.search).get('join');
     if (q) { $('joinCode').value = q.toUpperCase(); joinRoom(q); }
   }
 
   /* ================= Hôte ================= */
+  // Création de partie pour le morpion (garde l'ancien salon spécialisé)
   function createRoom() {
     ME.name = cleanName($('meName').value, ME.name);
     saveMe();
@@ -106,10 +112,60 @@
       seatMap: {},
       game: null, view: null, chat: [],
       mutedKeys: new Set(),
+      gameId: 'gravity-tictactoe',
+      gameMode: 'ffa',
     };
     resizeSeats(settings.count);
     autofill();
     initSettingsForm();
+    show('lobby');
+    renderLobby();
+    if (!GM.Net.available()) { sess.offline = true; renderLobby(); return; }
+    const mySess = sess;
+    GM.Net.host({
+      onOpen(api) {
+        if (sess !== mySess) return api.close();
+        sess.net = api;
+        sess.code = api.code;
+        renderLobby();
+      },
+      onError(e) {
+        if (sess !== mySess) return;
+        if (!sess.net) { sess.offline = true; renderLobby(); }
+        else toast('Souci de connexion (' + (e.type || 'erreur') + ')');
+      },
+      onData(conn, m) { if (sess === mySess) hostOnData(conn, m); },
+      onLeave(conn) { if (sess === mySess) hostOnLeave(conn); },
+    });
+  }
+
+  // Création de partie générique (pour tous les autres jeux)
+  function createGenericRoom(game, mode, settings) {
+    ME.name = cleanName($('meName').value, ME.name);
+    saveMe();
+    endSession();
+    setMsg('');
+    const st = JSON.parse(JSON.stringify(settings));
+    sess = {
+      kind: 'host', phase: 'lobby', net: null, offline: false, code: null, password: '',
+      settings: st,
+      members: [{ id: 'host', name: ME.name, color: ME.color, isHost: true, manualSpec: false }],
+      seats: [],
+      conns: new Map(),
+      pending: new Set(),
+      bans: new Set(),
+      nextId: 1,
+      seatMap: {},
+      game: null, view: null, chat: [],
+      mutedKeys: new Set(),
+      gameId: game.id,
+      gameMode: mode,
+    };
+    // Nombre de places par défaut selon le jeu
+    const defaultCount = Math.min(game.reco, game.max);
+    resizeSeats(defaultCount);
+    autofill();
+    initGenericSettingsForm(game, mode, st);
     show('lobby');
     renderLobby();
     if (!GM.Net.available()) { sess.offline = true; renderLobby(); return; }
@@ -189,7 +245,7 @@
       code: sess.code, hasPassword: !!sess.password, phase: sess.phase, settings: sess.settings, offline: sess.offline,
       members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, isHost: !!m.isHost, muted: isMuted(m) })),
       seats: sess.seats.map((s, i) => Object.assign({ kind: s.kind, id: s.id }, seatPlayer(s, i))),
-      seatMap: sess.seatMap,
+      seatMap: sess.seatMap, gameId: sess.gameId, gameMode: sess.gameMode,
     };
   }
 
@@ -342,6 +398,7 @@
 
   function startGame() {
     if (!sess || sess.kind !== 'host') return;
+    if (!isMorpion()) { $('lobbyMsg').textContent = 'Ce jeu n’a pas encore de moteur : seul le morpion peut être lancé pour l’instant.'; return; }
     const st = sess.settings;
     const num = (v, lo, hi, d) => { v = parseInt(v, 10); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
     sess.seatMap = {};
@@ -436,6 +493,31 @@
     const b = $('applyReco');
     if (b) b.onclick = () => { st.cols = r.cols; st.rows = r.rows; st.winCount = r.win; fillSettings(); saveSettings(); broadcastRoom(); };
     renderToggles();
+  }
+
+  function genericSettingsHtml(st) {
+    const g = GM.GAMES.find((x) => x.id === gameIdOf());
+    if (!g) return '';
+    const mode = (g.modes.find((m) => m.v === st.mode) || g.modes[0] || {}).l || '';
+    const val = (p) => (p.t === 'b' ? (st[p.k] ? 'oui' : 'non') : p.t === 's' ? ((p.opts.find((o) => o.v === st[p.k]) || {}).l || st[p.k]) : `${st[p.k]}${p.unit ? ' ' + p.unit : ''}`);
+    return `<p><b>Jeu</b> ${esc(g.nom)}</p>${mode ? `<p><b>Mode</b> ${esc(mode)}</p>` : ''}` +
+      (g.params || []).map((p) => `<p><b>${esc(p.l)}</b> ${esc(val(p))}</p>`).join('');
+  }
+  function renderGenericSettingsView(st) {
+    $('settingsView').innerHTML = genericSettingsHtml(st) + '<p class="hint">Seul l’hôte peut modifier les réglages.</p>';
+  }
+  function initGenericSettingsForm(game, mode, st) {
+    const sel = $('count');
+    sel.innerHTML = '';
+    for (let i = game.min; i <= game.max; i++) {
+      const o = document.createElement('option');
+      o.value = i;
+      o.textContent = `${i} joueur${i > 1 ? 's' : ''}`;
+      sel.append(o);
+    }
+    sel.value = sess.seats.length;
+    sel.onchange = () => { resizeSeats(+sel.value); autofill(); broadcastRoom(); };
+    $('settingsForm').innerHTML = genericSettingsHtml(st) + '<p class="hint">Réglages choisis à la création de la partie.</p>';
   }
 
   function chanceText(c) {
@@ -565,6 +647,7 @@
 
   function renderSettingsView(st) {
     if (!st) return;
+    if (!isMorpion()) { renderGenericSettingsView(st); return; }
     const pw = st.powersOn ? (st.powers.length ? st.powers.map((id) => `<span title="${esc(GM.POWER[id].desc)}">${GM.POWER[id].icon} ${GM.POWER[id].name}</span>`).join('') : 'aucun') : 'désactivés';
     $('settingsView').innerHTML = `
       <p><b>Plateau</b> ${st.cols} × ${st.rows}</p>
@@ -585,23 +668,23 @@
       else sess.net.send({ t: 'profile', name: ME.name, color: ME.color });
     };
     if (!isHost) return;
-    document.querySelectorAll('#lobby .seat-kind').forEach((sel) => (sel.onchange = () => {
+    $('lobby').querySelectorAll('.seat-kind').forEach((sel) => (sel.onchange = () => {
       const i = +sel.dataset.seat, k = sel.value;
       sess.seats[i] = k === 'local' ? { kind: 'local', name: `Joueur ${i + 1}`, color: GM.COLORS[i % 8] } : { kind: k };
       if (k === 'open') autofill();
       broadcastRoom();
     }));
-    document.querySelectorAll('#lobby .seat-name').forEach((inp) => (inp.onchange = () => {
+    $('lobby').querySelectorAll('.seat-name').forEach((inp) => (inp.onchange = () => {
       const i = +inp.closest('li').dataset.seat;
       sess.seats[i].name = cleanName(inp.value, `Joueur ${i + 1}`);
       broadcastRoom();
     }));
-    document.querySelectorAll('#lobby .seat-color').forEach((inp) => (inp.onchange = () => {
+    $('lobby').querySelectorAll('.seat-color').forEach((inp) => (inp.onchange = () => {
       const i = +inp.closest('li').dataset.seat;
       sess.seats[i].color = inp.value;
       broadcastRoom();
     }));
-    document.querySelectorAll('#lobby .mini').forEach((b) => (b.onclick = () => {
+    $('lobby').querySelectorAll('.mini').forEach((b) => (b.onclick = () => {
       const id = b.dataset.id;
       if (b.dataset.act === 'spec') moveMember(id, 'spec');
       else if (b.dataset.act === 'play') {
@@ -613,7 +696,7 @@
       else if (b.dataset.act === 'ban') kick(id, true);
     }));
     // Glisser-déposer entre places et spectateurs
-    document.querySelectorAll('#lobby [draggable=true]').forEach((el) => {
+    $('lobby').querySelectorAll('[draggable=true]').forEach((el) => {
       el.ondragstart = (e) => { e.dataTransfer.setData('text/plain', el.dataset.member); el.classList.add('dragging'); };
       el.ondragend = () => el.classList.remove('dragging');
     });
@@ -622,7 +705,7 @@
       el.ondragleave = () => el.classList.remove('over');
       el.ondrop = (e) => { e.preventDefault(); el.classList.remove('over'); const id = e.dataTransfer.getData('text/plain'); if (id) moveMember(id, target()); };
     };
-    document.querySelectorAll('#seatList .seat').forEach((li) => zone(li, () => +li.dataset.seat));
+    $('seatList').querySelectorAll('.seat').forEach((li) => zone(li, () => +li.dataset.seat));
     zone($('specList'), () => 'spec');
   }
 
@@ -1006,9 +1089,9 @@
     $('roomBtn').onclick = openRoomPanel;
     $('cheatBtn').onclick = () => { if (sess && amAdmin(sess.view)) openCheat(); };
     $('forceBtn').onclick = () => { if (sess && sess.kind === 'host' && sess.game) sess.game.forceEnd(); };
-    $('lobbyBack').onclick = leave;
-    $('lobbyStart').onclick = startGame;
-    $('copyLink').onclick = () => {
+    byId('lobbyBack').onclick = byId('lobbyBackM').onclick = leave;
+    byId('lobbyStart').onclick = byId('lobbyStartM').onclick = startGame;
+    byId('copyLink').onclick = byId('lobbyMorpionCopyLink').onclick = () => {
       const i = $('linkInput');
       const url = i.textContent;
       const done = () => ($('copyLink').textContent = 'Lien copié');
@@ -1367,6 +1450,9 @@
       fallback();
     }
   }
+
+  // Points d'entrée utilisés par le hub (hub.js)
+  GM.App = { createRoom, createGenericRoom, closeModal };
 
   window.addEventListener('DOMContentLoaded', () => {
     startBackgroundClock();

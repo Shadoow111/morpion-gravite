@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#2D44D0">
-  <title>Morpion Gravité</title>
+  <title>MultiJeux – Centre de jeux entre amis</title>
   <meta name="description" content="Morpion à gravité, de 1 à 8 joueurs, en local ou en ligne, avec des pouvoirs.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23FF4D6D'/><path d='M30 30L70 70M70 30L30 70' stroke='white' stroke-width='12' stroke-linecap='round'/></svg>">
   <!-- CSP : seuls ce site, PeerJS (unpkg + serveur 0.peerjs.com), Google Fonts et l'intégration YouTube de la farce sont autorisés. -->
@@ -17,17 +17,14 @@
 </head>
 <body>
 
-<!-- MENU -->
-<div id="menu" class="screen">
-  <section class="hero">
-    <canvas id="demo" aria-hidden="true"></canvas>
-    <div class="hero-text">
-      <h1>Morpion<br>Gravité</h1>
-      <p>Lâche tes pions dans la cuve. Pas de colonnes, juste la gravité. Le premier qui fait se toucher <span id="heroN">5</span> de ses pions gagne.</p>
-    </div>
-  </section>
-
-  <section class="setup entry" aria-label="Entrer dans une partie">
+<!-- HUB : grille de jeux -->
+<div id="hub" class="screen">
+  <header class="hub-head">
+    <h1>MultiJeux</h1>
+    <p class="hub-tagline">Choisis un jeu, rejoins ou crée une partie, et joue entre amis.</p>
+  </header>
+  <main class="hub-grid" id="hubGrid" role="list"></main>
+  <aside class="hub-side">
     <div class="profile">
       <label for="meName">Ton pseudo</label>
       <div class="row tight">
@@ -35,11 +32,7 @@
         <input id="meName" maxlength="16" autocomplete="nickname">
       </div>
     </div>
-
-    <button id="createBtn" class="big wide">Créer une partie</button>
-
-    <div class="or"><span>ou</span></div>
-
+    <p class="hint">Ton pseudo et ta couleur seront utilisés dans tous les salons.</p>
     <form id="joinForm" class="join" autocomplete="off">
       <label for="joinCode">Code de la partie</label>
       <div class="row tight">
@@ -55,11 +48,10 @@
       </div>
     </form>
     <p id="setupMsg" class="msg" role="status"></p>
-    <p class="hint">Tu as reçu un lien ? Ouvre-le, tu arriveras directement dans la partie.</p>
-  </section>
+  </aside>
 </div>
 
-<!-- SALON -->
+<!-- SALON GÉNÉRIQUE (utilisé pour tous les jeux sauf morpion qui garde son salon) -->
 <div id="lobby" class="screen" hidden>
   <header class="lobby-head">
     <div>
@@ -94,65 +86,7 @@
 
     <section class="panel settings" aria-labelledby="hSettings">
       <div class="panel-head"><h3 id="hSettings">Réglages</h3></div>
-      <div id="settingsForm">
-        <fieldset>
-          <legend>Plateau</legend>
-          <div class="row">
-            <label for="cols">Largeur</label>
-            <input type="number" id="cols" min="4" max="60">
-            <label for="rows">Hauteur</label>
-            <input type="number" id="rows" min="3" max="40">
-          </div>
-          <div class="row">
-            <label for="winCount">Pions pour gagner</label>
-            <input type="number" id="winCount" min="2" max="20">
-            <select id="winMode" aria-label="Règle de victoire">
-              <option value="group">qui se touchent</option>
-              <option value="line">alignés</option>
-            </select>
-          </div>
-          <p class="hint" id="reco"></p>
-        </fieldset>
-        <fieldset>
-          <legend>Bots</legend>
-          <div class="row">
-            <label for="botLevel">Difficulté</label>
-            <select id="botLevel">
-              <option value="easy">Facile</option>
-              <option value="normal">Moyen</option>
-              <option value="hard">Difficile</option>
-            </select>
-          </div>
-          <p class="hint">Facile : joue souvent au hasard. Difficile : cherche le meilleur coup et bloque tes menaces.</p>
-        </fieldset>
-        <fieldset>
-          <legend>Pouvoirs</legend>
-          <label class="check"><input type="checkbox" id="powersOn" checked> Faire apparaître des boîtes à pouvoir</label>
-          <label for="boxChance" class="range-title">Apparition des boîtes <output id="boxChanceOut" for="boxChance"></output></label>
-          <div class="range-row">
-            <span>Jamais</span>
-            <input type="range" id="boxChance" min="0" max="10" step="1">
-            <span>Chaque tour</span>
-          </div>
-          <div class="row">
-            <label for="maxBoxes">Boîtes en même temps, max.</label>
-            <input type="number" id="maxBoxes" min="1" max="8">
-          </div>
-          <div class="row">
-            <label for="maxInv">Pouvoirs gardés en réserve</label>
-            <input type="number" id="maxInv" min="1" max="9">
-          </div>
-          <div id="powerToggles" class="toggles"></div>
-        </fieldset>
-        <fieldset>
-          <legend>Accès</legend>
-          <div class="row">
-            <label for="roomPass">Mot de passe</label>
-            <input id="roomPass" maxlength="32" placeholder="Aucun" autocomplete="off">
-          </div>
-          <p class="hint">Laisse vide pour que n'importe qui ayant le lien puisse entrer.</p>
-        </fieldset>
-      </div>
+      <div id="settingsForm"></div>
       <div id="settingsView" class="settings-view" hidden></div>
     </section>
   </div>
@@ -162,6 +96,113 @@
     <div class="actions">
       <button id="lobbyBack" class="ghost" type="button">Quitter le salon</button>
       <button id="lobbyStart" class="big" type="button">Lancer la partie</button>
+    </div>
+  </footer>
+</div>
+
+<!-- SALON MORPION SPÉCIALISÉ (garde l'interface existante) -->
+<div id="lobbyMorpion" class="screen" hidden>
+  <header class="lobby-head">
+    <div>
+      <h2 id="lobbyMorpionTitle">Salon</h2>
+      <p id="lobbyMorpionSub" class="sub"></p>
+    </div>
+    <div id="lobbyMorpionLink" class="linkbox" hidden>
+      <p id="lobbyMorpionLinkInput" class="link-text" aria-label="Lien d'invitation"></p>
+      <button id="lobbyMorpionCopyLink" type="button">Copier le lien</button>
+    </div>
+  </header>
+
+  <div class="lobby-grid">
+    <section class="panel" aria-labelledby="hPlayersM">
+      <div class="panel-head">
+        <h3 id="hPlayersM">Joueurs</h3>
+        <select id="countM" aria-label="Nombre de joueurs" hidden></select>
+      </div>
+      <ol id="seatListM" class="seats"></ol>
+      <div class="me-row">
+        <span>Toi :</span>
+        <input type="color" id="lobbyColorM" aria-label="Ta couleur">
+        <input id="lobbyNameM" maxlength="16" aria-label="Ton pseudo">
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="hSpecM">
+      <div class="panel-head"><h3 id="hSpecM">Spectateurs</h3></div>
+      <ul id="specListM" class="specs"></ul>
+      <p class="hint" id="specHintM"></p>
+    </section>
+
+    <section class="panel settings" aria-labelledby="hSettingsM">
+      <div class="panel-head"><h3 id="hSettingsM">Réglages</h3></div>
+      <div id="settingsFormM">
+        <fieldset>
+          <legend>Plateau</legend>
+          <div class="row">
+            <label for="colsM">Largeur</label>
+            <input type="number" id="colsM" min="4" max="60">
+            <label for="rowsM">Hauteur</label>
+            <input type="number" id="rowsM" min="3" max="40">
+          </div>
+          <div class="row">
+            <label for="winCountM">Pions pour gagner</label>
+            <input type="number" id="winCountM" min="2" max="20">
+            <select id="winModeM" aria-label="Règle de victoire">
+              <option value="group">qui se touchent</option>
+              <option value="line">alignés</option>
+            </select>
+          </div>
+          <p class="hint" id="recoM"></p>
+        </fieldset>
+        <fieldset>
+          <legend>Bots</legend>
+          <div class="row">
+            <label for="botLevelM">Difficulté</label>
+            <select id="botLevelM">
+              <option value="easy">Facile</option>
+              <option value="normal">Moyen</option>
+              <option value="hard">Difficile</option>
+            </select>
+          </div>
+          <p class="hint">Facile : joue souvent au hasard. Difficile : cherche le meilleur coup et bloque tes menaces.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Pouvoirs</legend>
+          <label class="check"><input type="checkbox" id="powersOnM" checked> Faire apparaître des boîtes à pouvoir</label>
+          <label for="boxChanceM" class="range-title">Apparition des boîtes <output id="boxChanceOutM" for="boxChanceM"></output></label>
+          <div class="range-row">
+            <span>Jamais</span>
+            <input type="range" id="boxChanceM" min="0" max="10" step="1">
+            <span>Chaque tour</span>
+          </div>
+          <div class="row">
+            <label for="maxBoxesM">Boîtes en même temps, max.</label>
+            <input type="number" id="maxBoxesM" min="1" max="8">
+          </div>
+          <div class="row">
+            <label for="maxInvM">Pouvoirs gardés en réserve</label>
+            <input type="number" id="maxInvM" min="1" max="9">
+          </div>
+          <div id="powerTogglesM" class="toggles"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Accès</legend>
+          <div class="row">
+            <label for="roomPassM">Mot de passe</label>
+            <input id="roomPassM" maxlength="32" placeholder="Aucun" autocomplete="off">
+          </div>
+          <p class="hint">Laisse vide pour que n'importe qui ayant le lien puisse entrer.</p>
+        </fieldset>
+      </div>
+      <div id="settingsViewM" class="settings-view" hidden></div>
+    </section>
+  </div>
+
+  <footer class="lobby-foot">
+    <p id="lobbyMsgM" class="msg" role="status"></p>
+    <div class="actions">
+      <button id="lobbyBackM" class="ghost" type="button">Quitter le salon</button>
+      <button id="lobbyStartM" class="big" type="button">Lancer la partie</button>
     </div>
   </footer>
 </div>
@@ -181,7 +222,7 @@
           <button id="toLobbyBtn" class="ghost">Retour au salon</button>
           <button id="menuBtn2" class="ghost">Quitter</button>
         </div>
-        <p id="overWait" class="sub" hidden>En attente de l’hôte…</p>
+        <p id="overWait" class="sub" hidden>En attente de l'hôte…</p>
       </div>
     </div>
   </main>
@@ -225,6 +266,9 @@
 <script src="js/physics.js" defer></script>
 <script src="js/powers.js" defer></script>
 <script src="js/game.js" defer></script>
+<script src="js/tetris.js" defer></script>
+<script src="js/games-list.js" defer></script>
+<script src="js/hub.js" defer></script>
 <script src="js/render.js" defer></script>
 <script src="js/turn-config.js" defer></script>
 <script src="js/net.js" defer></script>
