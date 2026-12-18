@@ -432,7 +432,7 @@
     if (!sess || sess.kind !== 'host') return;
     const st = sess.settings;
     const g = GM.GAME_BY_ID[sess.gameId];
-    if (!g) return;
+    if (!g) { $('lobbyMsg').textContent = 'Jeu inconnu : ' + sess.gameId; return; }
     const num = (v, lo, hi, d) => { v = parseInt(v, 10); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
     sess.seatMap = {};
     const order = sess.seats.map((_, i) => i);
@@ -479,8 +479,11 @@
     if (sess.game) {
       sess.view = sess.game.snapshot();
       broadcastRoom();
-      if (sess.net) sess.net.broadcast({ t: 'start', s: sess.view });
+      if (sess.net) sess.net.broadcast({ t: 'start', s: sess.view, gameId: sess.gameId });
       enterGame();
+    } else {
+      $('lobbyMsg').textContent = `Le moteur pour ${g.nom} est en cours de développement (seuls Tetris et Pac-Man sont jouables pour l’instant).`;
+      sess.phase = 'lobby';
     }
   }
 
@@ -578,7 +581,7 @@
     const modeSel = document.createElement('select');
     modeSel.id = 'genModeSel';
     modeSel.style.cssText = 'padding:4px 8px;margin-bottom:8px;border-radius:6px;background:#1a1d2b;color:#fff;border:1px solid #444;';
-    g.modes.forEach((m) => {
+    game.modes.forEach((m) => {
       const o = document.createElement('option');
       o.value = m.v;
       o.textContent = m.l;
@@ -589,7 +592,7 @@
 
     let html = '<div style="margin-bottom:8px;"><strong>Mode :</strong></div>';
     html += modeSel.outerHTML;
-    (g.params || []).forEach((p) => {
+    (game.params || []).forEach((p) => {
       const cur = st[p.k];
       if (p.t === 'r') {
         html += `
@@ -910,6 +913,8 @@
       sess.room = m.room;
       sess.myId = m.you;
       sess.myIdx = m.room.seatMap && m.room.seatMap[m.you] != null ? m.room.seatMap[m.you] : -1;
+      sess.gameId = m.room.gameId || sess.gameId;
+      sess.gameMode = m.room.gameMode || sess.gameMode;
       hudSig = '';
       if (first) { setMsg(''); history.replaceState(null, '', location.pathname + '?join=' + sess.code); }
       if (m.room.phase === 'lobby') {
@@ -919,6 +924,7 @@
       } else if (sess.view && $('game').hidden) enterGame();
     } else if (m.t === 'start') {
       sess.view = m.s;
+      sess.gameId = m.gameId || sess.gameId;
       enterGame();
     } else if (m.t === 'snap') {
       const wasNone = !sess.view;
@@ -935,8 +941,8 @@
     hudSig = '';
     shown = null;
     lerp = null;
-    lastMsg = sess.view ? Math.max(0, ...sess.view.msgs.map((m) => m.seq)) : 0;
-    renderer.lastFx = sess.view && sess.view.fx.length ? sess.view.fx[sess.view.fx.length - 1].seq : 0;
+    lastMsg = sess.view && sess.view.msgs ? Math.max(0, ...sess.view.msgs.map((m) => m.seq || 0)) : 0;
+    renderer.lastFx = sess.view && sess.view.fx && sess.view.fx.length ? sess.view.fx[sess.view.fx.length - 1].seq : 0;
     renderer.particles = [];
     preview = null;
     targeting = null;
@@ -947,7 +953,7 @@
     lastViewer = -1;
     if (v) {
       if (sess.kind === 'host') {
-        lastViewer = sess.seatMap.host != null ? sess.seatMap.host : v.players.findIndex((p) => p.type === 'human');
+        lastViewer = sess.seatMap.host != null ? sess.seatMap.host : v.players.findIndex((p) => p.type === 'human' || p.role === 'pacman');
       } else lastViewer = sess.myIdx;
     }
   }
@@ -1276,6 +1282,7 @@
   function ctxGame() { return $('board').getContext('2d'); }
 
   function hudTetris(v) {
+    if (!v || !v.players) return;
     // Chips (joueurs)
     $('chips').innerHTML = v.players.map((p, i) => {
       const st = [];
@@ -1329,6 +1336,7 @@
   }
 
   function hudPacman(v) {
+    if (!v || !v.players) return;
     $('chips').innerHTML = v.players.map((p) => {
       const you = (sess.kind === 'client' ? p.idx === sess.myIdx : sess.seatMap && sess.seatMap.host != null && p.idx === sess.seatMap.host) ? ' <em>(toi)</em>' : '';
       const roleIcon = p.role === 'pacman' ? '🟡' : '👻';

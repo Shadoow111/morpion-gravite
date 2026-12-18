@@ -90,9 +90,18 @@
     });
     $('panelCancel').onclick = () => GM.App.closeModal();
     $('panelCreate').onclick = () => {
-      const settings = collectParamsForm(game, selectedMode);
-      GM.App.closeModal();
-      GM.App.createGenericRoom(game, selectedMode, settings);
+      try {
+        console.log('Creating room for', game.id, 'mode', selectedMode);
+        const settings = collectParamsForm(game, selectedMode);
+        console.log('Settings collected:', settings);
+        GM.App.closeModal();
+        GM.App.createGenericRoom(game, selectedMode, settings);
+      } catch (e) {
+        console.error('Erreur création partie:', e);
+        const el = document.getElementById('setupMsg');
+        if (el) el.textContent = 'Erreur : ' + e.message;
+        alert('Erreur création partie : ' + e.message);
+      }
     };
   }
 
@@ -127,6 +136,9 @@
 
   function collectParamsForm(game, modeId) {
     const panel = $('gamePanel') || document.querySelector('.modal-card');
+    if (!panel) {
+      throw new Error('Impossible de lire les réglages : le panneau de jeu n’a pas été trouvé.');
+    }
     const settings = { mode: modeId };
     panel.querySelectorAll('[data-param]').forEach((el) => {
       const k = el.dataset.param;

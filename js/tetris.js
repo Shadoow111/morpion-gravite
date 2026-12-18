@@ -342,6 +342,7 @@
         bonusOn: this.config.bonusOn,
         bonusRate: this.config.bonusRate,
         maxPieces: this.config.maxPieces,
+        msgs: this.msgs.map((m) => ({ seq: m.seq, text: m.text })),
         players: this.players.map((p) => ({
           idx: p.idx, name: p.name, color: p.color, type: p.type, sym: p.sym,
           score: p.score, pieces: p.pieces, out: p.out, skip: p.skip, shield: p.shield,
@@ -382,6 +383,7 @@
        `state` doit exposer : config, players, piece, next, effects, turn, winner, phase. */
     draw(ctx, width, height, ui, state) {
       const s = state || this;
+      if (!s || !s.config || !s.config.cols || !s.config.rows) return;
       ui = ui || {};
       const viewer = ui.viewer != null ? ui.viewer : s.turn;
       const cols = s.config.cols, rows = s.config.rows;
@@ -442,23 +444,24 @@
 
     /* Rendu à partir d'un snapshot client (pas d'instance de jeu disponible). */
     static drawSnapshot(ctx, width, height, v, ui) {
+      if (!v || !v.cols || !v.rows) return;
       const state = {
         config: {
-          cols: v.cols, rows: v.rows, fallSpeed: v.fallSpeed,
-          antiTower: v.antiTower, bonusOn: v.bonusOn, bonusRate: v.bonusRate, maxPieces: v.maxPieces,
+          cols: v.cols, rows: v.rows, fallSpeed: v.fallSpeed || 1,
+          antiTower: v.antiTower !== false, bonusOn: v.bonusOn !== false,
+          bonusRate: v.bonusRate || 0, maxPieces: v.maxPieces || 25,
         },
-        players: v.players,
-        piece: v.piece,
-        next: v.next,
-        effects: v.effects,
-        turn: v.turn,
-        winner: v.winner,
-        phase: v.phase,
-        get cur() { return this.players[this.turn]; },
+        players: v.players || [],
+        piece: v.piece || null,
+        next: v.next || null,
+        effects: v.effects || [],
+        turn: v.turn || 0,
+        winner: v.winner || null,
+        phase: v.phase || 'aim',
+        get cur() { return this.players[this.turn] || null; },
       };
-      // Lier le getter correctement
       const bound = Object.create(state);
-      bound.cur = state.players[state.turn];
+      bound.cur = state.players[state.turn] || null;
       TetrisGame.prototype.draw.call(bound, ctx, width, height, ui);
     }
 

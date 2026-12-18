@@ -106,6 +106,7 @@
       this.msgSeq = 0;
       this.fx = [];
       this.fxSeq = 0;
+      this.effects = [];
       this.dirty = true;
     }
 
@@ -315,6 +316,8 @@
         totalPellets: this.totalPellets,
         cols: this.cols,
         rows: this.rows,
+        msgs: this.msgs.map((m) => ({ seq: m.seq, text: m.text })),
+        effects: this.effects.slice(),
         map: this.map.map((r) => r.slice()),
         players: this.players.map((p) => ({
           idx: p.idx, name: p.name, color: p.color, type: p.type, role: p.role,
@@ -328,6 +331,7 @@
     /* Rendu Canvas */
     draw(ctx, width, height, ui, state) {
       const s = state || this;
+      if (!s || !s.cols || !s.rows || !s.map || !s.players) return;
       const cell = Math.min(width / (s.cols + 2), height / (s.rows + 2));
       const ox = (width - s.cols * cell) / 2;
       const oy = (height - s.rows * cell) / 2;
