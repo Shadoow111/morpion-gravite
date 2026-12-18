@@ -398,7 +398,7 @@
 
   function startGame() {
     if (!sess || sess.kind !== 'host') return;
-    if (!isMorpion()) { $('lobbyMsg').textContent = 'Ce jeu n’a pas encore de moteur : seul le morpion peut être lancé pour l’instant.'; return; }
+    if (!isMorpion()) { return startGenericGame(); }
     const st = sess.settings;
     const num = (v, lo, hi, d) => { v = parseInt(v, 10); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
     sess.seatMap = {};
@@ -425,6 +425,61 @@
     broadcastRoom();
     if (sess.net) sess.net.broadcast({ t: 'start', s: sess.view });
     enterGame();
+  }
+
+  /** Lance un jeu générique (Tetris, Pac-Man, …) défini dans GM.GAMES. */
+  function startGenericGame() {
+    if (!sess || sess.kind !== 'host') return;
+    const st = sess.settings;
+    const g = GM.GAME_BY_ID[sess.gameId];
+    if (!g) return;
+    const num = (v, lo, hi, d) => { v = parseInt(v, 10); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+    sess.seatMap = {};
+    const order = sess.seats.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    const players = order.map((si, k) => {
+      const s = sess.seats[si], p = seatPlayer(s, si);
+      if (s.kind === 'member') {
+        sess.seatMap[s.id] = k;
+        return { name: p.name, color: p.color, sym: si, type: s.id === 'host' ? 'human' : 'online' };
+      }
+      if (s.kind === 'local') return { name: p.name, color: p.color, sym: si, type: 'human' };
+      return { name: s.kind === 'open' ? `Bot ${si + 1}` : p.name, color: p.color, sym: si, type: 'bot' };
+    });
+
+    sess.phase = 'game';
+    if (sess.gameId === 'tetris-multi') {
+      const cfg = {
+        players,
+        fallSpeed: st.fallSpeed || 1,
+        cols: num(st.cols, 8, 14, 10),
+        rows: num(st.rows, 14, 26, 20),
+        antiTower: st.antiTower !== false,
+        bonusOn: st.bonusOn !== false,
+        bonusRate: Math.max(0, Math.min(1, +st.bonusRate || 0.3)),
+        maxPieces: num(st.maxPieces, 10, 60, 25),
+      };
+      sess.game = new GM.Tetris(cfg);
+    } else if (sess.gameId === 'pacman-battle') {
+      const cfg = {
+        players,
+        pacSpeed: st.pacSpeed || 1.1,
+        ghostSpeed: st.ghostSpeed || 0.95,
+        powerDur: st.powerDur || 6,
+        mapSize: st.mapSize || 'moyenne',
+        duration: st.duration || 150,
+      };
+      sess.game = new GM.Pacman(cfg);
+    }
+
+    if (sess.game) {
+      sess.view = sess.game.snapshot();
+      broadcastRoom();
+      if (sess.net) sess.net.broadcast({ t: 'start', s: sess.view });
+      enterGame();
+    } else {
+      $('lobbyMsg').textContent = 'Ce moteur de jeu n’est pas encore implémenté.';
+    }
   }
 
   function hostBackToLobby() {
@@ -1110,12 +1165,129 @@
       const inField = /INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName);
       if ($('game').hidden) return;
       if (!inField && (e.key === 's' || e.key === 'S')) runPreview();
+      if (sess && sess.game && sess.game instanceof GM.Tetris) {
+        const g = sess.game;
+        const v = sess.view;
+        const cur = v && v.players[v.turn];
+        if (!cur || cur.type !== 'human' || v.phase !== 'aim') return;
+        const mine = (sess.kind === 'client' ? sess.myIdx === v.turn : sess.seatMap.host === v.turn);
+        if (!mine) return;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); act({ type: 'move', dx: -1 }); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); act({ type: 'move', dx: 1 }); }
+        else if (e.key === 'ArrowUp' || e.key === ' ') { e.preventDefault(); act({ type: 'rotate' }); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); act({ type: 'step' }); }
+        else if (e.key === 'Enter') { e.preventDefault(); act({ type: 'drop' }); }
+      }
+
+      if (sess && sess.game && sess.game instanceof GM.Pacman) {
+        const g = sess.game;
+        const v = sess.view;
+        const pac = v.players.find((p) => p.role === 'pacman');
+        const isPac = pac && ((sess.kind === 'client' ? sess.myIdx === pac.idx : sess.seatMap && sess.seatMap.host != null && pac.idx === sess.seatMap.host));
+        if (!pac || pac.type !== 'human' || !isPac || v.phase !== 'play') return;
+        const dirFromKey = { ArrowLeft: { vx: -1, vy: 0 }, ArrowRight: { vx: 1, vy: 0 }, ArrowUp: { vx: 0, vy: -1 }, ArrowDown: { vx: 0, vy: 1 } };
+        const dir = dirFromKey[e.key];
+        if (dir) { e.preventDefault(); act({ type: 'dir', ...dir }); }
+      }
     });
     window.addEventListener('resize', () => renderer.resize());
   }
 
   function snapAim(x) {
     return preview && Math.abs(x - preview.aim) < 0.18 ? preview.aim : x;
+  }
+
+  /* ---------- Rendu Tetris ---------- */
+  function ctxGame() { return $('board').getContext('2d'); }
+
+  function hudTetris(v) {
+    // Chips (joueurs)
+    $('chips').innerHTML = v.players.map((p, i) => {
+      const st = [];
+      if (p.type === 'bot') st.push('🤖');
+      if (p.out) st.push('exclu');
+      const you = (sess.kind === 'client' ? i === sess.myIdx : sess.seatMap.host === i) ? ' <em>(toi)</em>' : '';
+      return `<div class="chip ${i === v.turn ? 'now' : ''} ${p.out ? 'out' : ''}" style="--c:${p.color}">
+        <span class="sym">${SYM[p.sym != null ? p.sym : i]}</span><span class="nm">${esc(p.name)}${you}</span>
+        <span class="st">${st.join('')}</span><span class="inv">${p.inv.map((id) => `<span title="${esc(GM.POWER[id] && GM.POWER[id].name || id)}">${GM.POWER[id] && GM.POWER[id].icon || '?'}</span>`).join('')}</span></div>`;
+    }).join('');
+
+    const nSpec = 0;
+    $('goal').textContent = `Tetris · ${v.players.length} joueur${v.players.length > 1 ? 's' : ''}` + (nSpec ? ` · ${nSpec} spectateur${nSpec > 1 ? 's' : ''}` : '');
+    $('roomBtn').hidden = sess.kind !== 'host';
+    $('forceBtn').hidden = sess.kind !== 'host' || v.phase === 'over';
+    $('cheatBtn').hidden = true;
+    $('forceBtn').title = v.phase === 'over' ? 'Partie terminée' : 'Passer le tour de ce joueur';
+
+    const cur = v.players[v.turn];
+    let txt = '';
+    if (v.phase === 'over') txt = v.winner != null ? `${esc(v.players[v.winner].name)} a gagné` : 'Match nul';
+    else if (cur) txt = `<b style="--c:${cur.color}">À toi, ${esc(cur.name)}</b> · pièce suivante : ${v.next || '?'}`;
+    $('turnText').innerHTML = txt;
+
+    // Inventaire / pouvoirs du joueur en cours
+    const me = v.players[v.turn];
+    if (!me) $('inventory').innerHTML = '';
+    else if (!me.inv.length) $('inventory').innerHTML = '<span class="empty">Aucun pouvoir</span>';
+    else {
+      $('inventory').innerHTML = me.inv.map((id, k) => `<button type="button" class="inv-btn" data-id="${id}" data-k="${k}" title="${esc(GM.POWER[id] && GM.POWER[id].desc || id)}">
+        <span>${GM.POWER[id] && GM.POWER[id].icon || '?'}</span>${GM.POWER[id] && GM.POWER[id].name || id}</button>`).join('');
+      $('inventory').querySelectorAll('.inv-btn').forEach((b) => (b.onclick = () => { act({ type: 'power', id: b.dataset.id }); }));
+    }
+
+    // Fin de partie
+    if (v.phase === 'over') {
+      $('over').hidden = false;
+      $('overTitle').innerHTML = v.winner != null ? `<span class="sym" style="--c:${v.players[v.winner].color}">${SYM[v.players[v.winner].sym]}</span> ${esc(v.players[v.winner].name)} gagne` : 'Match nul';
+      $('againBtn').hidden = sess.kind !== 'host';
+      $('toLobbyBtn').hidden = sess.kind !== 'host';
+      $('overWait').hidden = sess.kind === 'host';
+    } else $('over').hidden = true;
+
+    // Barre des pouvoirs (liste disponible)
+    const list = v.powersOn ? v.powers : [];
+    $('powerbar').innerHTML = list.map((id) => {
+      const p = GM.POWER[id];
+      return `<div class="pw" tabindex="0"><span>${p && p.icon}</span><div class="tip" role="tooltip"><b>${p && p.name}</b>${p && p.desc}</div></div>`;
+    }).join('');
+    $('powerbar').hidden = !list.length;
+  }
+
+  function hudPacman(v) {
+    $('chips').innerHTML = v.players.map((p) => {
+      const you = (sess.kind === 'client' ? p.idx === sess.myIdx : sess.seatMap && sess.seatMap.host != null && p.idx === sess.seatMap.host) ? ' <em>(toi)</em>' : '';
+      const roleIcon = p.role === 'pacman' ? '🟡' : '👻';
+      const st = p.out ? ' exclu' : '';
+      return `<div class="chip ${p.role === 'pacman' ? 'now' : ''} ${st}" style="--c:${p.color}">
+        <span class="sym">${SYM[p.idx % SYM.length]}</span><span class="nm">${esc(p.name)}${you}</span>
+        <span class="st">${roleIcon}</span><span class="inv">${p.score} pts</span></div>`;
+    }).join('');
+
+    $('goal').textContent = `Pac-Man · ${v.timeLeft ? v.timeLeft : '0'}s restants · ${v.pelletsLeft} gommes`;
+    $('roomBtn').hidden = sess.kind !== 'host';
+    $('forceBtn').hidden = true;
+    $('cheatBtn').hidden = true;
+
+    let txt = '';
+    if (v.phase === 'over') {
+      const w = v.winner != null ? v.players[v.winner] : null;
+      txt = w ? `${esc(w.name)} (${w.role === 'pacman' ? 'Pac-Man' : 'Fantôme'}) a gagné` : 'Match nul';
+    } else {
+      const pac = v.players.find((p) => p.role === 'pacman');
+      txt = pac ? `<b style="--c:${pac.color}">${esc(pac.name)} (Pac-Man)</b> · ${v.pelletsLeft} gommes restantes` : '—';
+    }
+    $('turnText').innerHTML = txt;
+    $('inventory').innerHTML = '';
+    $('powerbar').innerHTML = '';
+
+    if (v.phase === 'over') {
+      $('over').hidden = false;
+      const w = v.winner != null ? v.players[v.winner] : null;
+      $('overTitle').innerHTML = w ? `<span class="sym" style="--c:${w.color}">${SYM[w.idx % SYM.length]}</span> ${esc(w.name)} gagne` : 'Match nul';
+      $('againBtn').hidden = sess.kind !== 'host';
+      $('toLobbyBtn').hidden = sess.kind !== 'host';
+      $('overWait').hidden = sess.kind === 'host';
+    } else $('over').hidden = true;
   }
 
   function runPreview() {
@@ -1383,7 +1555,9 @@
     lastLogic = ts;
     if (sess && sess.game) {
       const g = sess.game;
-      g.update(dt);
+      const isTetris = g instanceof GM.Tetris;
+      if (isTetris) { g.update(dt); }
+      else { g.update(dt); }
       if (g.dirty) {
         sess.view = g.snapshot();
         if (sess.kind === 'host') {
@@ -1429,11 +1603,30 @@
     logic(performance.now());
     if (sess && sess.view && !$('game').hidden) {
       const v = sess.view;
-      hud(v);
-      renderer.draw(displayView(v), {
-        viewer: viewerIdx(v), aimX, canAim: myTurn(v), targeting: !!targeting,
-        selected: targeting ? targeting.picked : null, hoverId, preview,
-      }, dt);
+      const isTetris = (sess.gameId === 'tetris-multi') || (sess.game && sess.game instanceof GM.Tetris);
+      const isPacman = (sess.gameId === 'pacman-battle') || (sess.game && sess.game instanceof GM.Pacman);
+
+      if (isTetris) {
+        hudTetris(v);
+        if (sess.game && sess.game instanceof GM.Tetris) {
+          sess.game.draw(ctxGame(), renderer.W, renderer.H, { viewer: viewerIdx(v) }, v);
+        } else {
+          GM.Tetris.drawSnapshot(ctxGame(), renderer.W, renderer.H, v, { viewer: viewerIdx(v) });
+        }
+      } else if (isPacman) {
+        hudPacman(v);
+        if (sess.game && sess.game instanceof GM.Pacman) {
+          sess.game.draw(ctxGame(), renderer.W, renderer.H, { viewer: viewerIdx(v) }, v);
+        } else {
+          GM.Pacman.drawSnapshot(ctxGame(), renderer.W, renderer.H, v, { viewer: viewerIdx(v) });
+        }
+      } else {
+        hud(v);
+        renderer.draw(displayView(v), {
+          viewer: viewerIdx(v), aimX, canAim: myTurn(v), targeting: !!targeting,
+          selected: targeting ? targeting.picked : null, hoverId, preview,
+        }, dt);
+      }
     }
     requestAnimationFrame(loop);
   }
