@@ -470,6 +470,10 @@
         duration: st.duration || 150,
       };
       sess.game = new GM.Pacman(cfg);
+    } else {
+      $('lobbyMsg').textContent = `Le moteur pour ${g.nom} est en cours de développement (seuls Tetris et Pac-Man sont jouables pour l’instant).`;
+      sess.phase = 'lobby';
+      return;
     }
 
     if (sess.game) {
@@ -477,8 +481,6 @@
       broadcastRoom();
       if (sess.net) sess.net.broadcast({ t: 'start', s: sess.view });
       enterGame();
-    } else {
-      $('lobbyMsg').textContent = 'Ce moteur de jeu n’est pas encore implémenté.';
     }
   }
 
@@ -572,7 +574,80 @@
     }
     sel.value = sess.seats.length;
     sel.onchange = () => { resizeSeats(+sel.value); autofill(); broadcastRoom(); };
-    $('settingsForm').innerHTML = genericSettingsHtml(st) + '<p class="hint">Réglages choisis à la création de la partie.</p>';
+
+    const modeSel = document.createElement('select');
+    modeSel.id = 'genModeSel';
+    modeSel.style.cssText = 'padding:4px 8px;margin-bottom:8px;border-radius:6px;background:#1a1d2b;color:#fff;border:1px solid #444;';
+    g.modes.forEach((m) => {
+      const o = document.createElement('option');
+      o.value = m.v;
+      o.textContent = m.l;
+      if (m.v === st.mode) o.selected = true;
+      modeSel.append(o);
+    });
+    modeSel.onchange = (e) => { st.mode = e.target.value; saveSettings(); broadcastRoom(); };
+
+    let html = '<div style="margin-bottom:8px;"><strong>Mode :</strong></div>';
+    html += modeSel.outerHTML;
+    (g.params || []).forEach((p) => {
+      const cur = st[p.k];
+      if (p.t === 'r') {
+        html += `
+          <div style="margin:6px 0;">
+            <label style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#ddd;">
+              <span>${esc(p.l)}</span>
+              <span id="genVal-${p.k}" style="font-weight:bold;color:#2EC4FF">${cur}${p.unit || ''}</span>
+            </label>
+            <input type="range" min="${p.min}" max="${p.max}" step="${p.step || 1}" value="${cur}" data-param="${p.k}"
+                   style="width:100%;accent-color:#2EC4FF;vertical-align:middle;">
+          </div>`;
+      } else if (p.t === 's') {
+        const opts = p.opts.map((o) => `<option value="${o.v}" ${o.v === cur ? 'selected' : ''}>${esc(o.l)}</option>`).join('');
+        html += `
+          <div style="margin:6px 0;">
+            <label style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#ddd;">
+              <span>${esc(p.l)}</span>
+              <select data-param="${p.k}" style="background:#1a1d2b;color:#fff;border:1px solid #444;border-radius:4px;padding:2px 6px;">
+                ${opts}
+              </select>
+            </label>
+          </div>`;
+      } else if (p.t === 'b') {
+        html += `
+          <div style="margin:6px 0;">
+            <label class="check" style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ddd;">
+              <input type="checkbox" data-param="${p.k}" ${cur ? 'checked' : ''}>
+              <span>${esc(p.l)}</span>
+            </label>
+          </div>`;
+      }
+    });
+    html += '<p class="hint" style="font-size:12px;color:#888;margin-top:8px;">Réglages choisis à la création de la partie.</p>';
+    $('settingsForm').innerHTML = html;
+
+    // Handlers pour chaque paramètre
+    $('settingsForm').querySelectorAll('input[type=range]').forEach((inp) => {
+      inp.oninput = (e) => {
+        const k = e.target.dataset.param;
+        st[k] = parseFloat(e.target.value);
+        document.getElementById(`genVal-${k}`).textContent = st[k] + (pUnit(k) || '');
+        saveSettings();
+        broadcastRoom();
+      };
+    });
+    $('settingsForm').querySelectorAll('select[data-param]').forEach((inp) => {
+      inp.onchange = (e) => { st[e.target.dataset.param] = e.target.value; saveSettings(); broadcastRoom(); };
+    });
+    $('settingsForm').querySelectorAll('input[type=checkbox]').forEach((inp) => {
+      inp.onchange = (e) => { st[e.target.dataset.param] = e.target.checked; saveSettings(); broadcastRoom(); };
+    });
+  }
+
+  function pUnit(k) {
+    const g = GM.GAME_BY_ID[sess.gameId];
+    if (!g) return '';
+    const p = (g.params || []).find((x) => x.k === k);
+    return p ? p.unit || '' : '';
   }
 
   function chanceText(c) {
