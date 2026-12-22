@@ -1,6 +1,6 @@
 # MultiJeux
 
-Vingt-deux jeux multijoueurs dans le navigateur, sans installation ni compte : entre amis, avec des inconnus ou contre des bots.
+Trente-six jeux multijoueurs dans le navigateur, sans installation ni compte : entre amis, avec des inconnus ou contre des bots.
 
 **Jouer :** https://shadoow111.github.io/morpion-gravite/
 
@@ -14,6 +14,10 @@ Les places libres sont jouées par des bots (trois niveaux). Les touches sont af
 ## Les jeux
 
 Morpion sans gravité, Chantier de Briques, Gare aux Chats, Riposte (tir 3D), Chars dans la Brume, Essaim Stellaire, Abysse-7 (rôle caché), Bowling, Docteur Boulon, et aussi : mini-golf, palet, bataille navale mobile, serpents, raquettes, taupes, Le Mot de Trop, couteaux, toupies, Qui se cache ?, fléchettes, Phrases à Trous, Boule Clicker.
+
+Et depuis la deuxième fournée : Grand Prix du Salon (karts), Cave à Pétards, Coup de Peinture, Le Sol est en Lave, Foot de Poche, Patates en Guerre (artillerie), Gribouillis (dessine et devine), Question Express (quiz), Dactylo Turbo, Paires Cachées, Échecs, Retourne-Jetons (reversi), Huit Américain, Cinq Dés.
+
+L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
 
 ## Morpion sans gravité
 
@@ -56,7 +60,7 @@ Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:
 
 - `node tests/simuler.js [jeu…]` : des bots jouent chaque jeu jusqu'au bout.
 - `node tests/visuel.js <dossier> [jeu…]` : une capture par jeu.
-- `node tests/reseau.js prive`, `public` ou `jeux <jeu…>` : deux navigateurs en vrai réseau.
+- `node tests/reseau.js prive`, `public`, `jeux <jeu…>` ou `actions 1|2` : deux navigateurs en vrai réseau.
 
 ## Technique
 

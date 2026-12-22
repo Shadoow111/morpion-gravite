@@ -21,6 +21,8 @@
     num: (v) => typeof v === 'number' && isFinite(v),
     /** Rectangle arrondi, sur tous les navigateurs. */
     rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); },
+    /** Dessine une fois dans une image gardée en mémoire : décors lourds, PC modestes. */
+    bake(w, h, fn) { const cv = document.createElement('canvas'); cv.width = Math.ceil(w); cv.height = Math.ceil(h); fn(cv.getContext('2d')); return cv; },
     circ(c, x, y, r) { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 6.2832); },
     shade(hex, k) { const n = parseInt(hex.slice(1), 16); const f = (v) => U.clamp(Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k), 0, 255); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; },
   });
@@ -90,8 +92,8 @@
     handle(a, i) {
       const p = this.players[i];
       if (!p || !a || typeof a !== 'object' || p.type === 'bot') return;
-      if (a.k !== undefined) { p.k = a.k & 63; return; }
-      if (a.m !== undefined) { if (Array.isArray(a.m) && a.m.length === 2 && a.m.every(U.num)) p.m = a.m; return; }
+      if (a.t === undefined && a.k !== undefined) { p.k = a.k & 63; return; }
+      if (a.t === undefined && a.m !== undefined) { if (Array.isArray(a.m) && a.m.length === 2 && a.m.every(U.num)) p.m = a.m; return; }
       if (p.out && !this.def.ghosts) return;
       if (this.cd > 0 || this.g.over) return;
       try { this.g.input(i, a); } catch (e) { console.warn('Action refusée', e); }

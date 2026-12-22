@@ -34,6 +34,13 @@
       c.querySelector('.ginfo').onclick = () => c.classList.toggle('tip');
       c.onmouseleave = () => c.classList.remove('tip');
     });
+    const cats = $('hubCats');
+    cats.innerHTML = GM.CATS.map(([n, l], i) => `<button type="button" class="${i ? '' : 'on'}" aria-pressed="${!i}">${esc(n)} <small>${l ? l.length : GM.GAMES.length}</small></button>`).join('');
+    [...cats.children].forEach((b, i) => (b.onclick = () => {
+      [...cats.children].forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+      const l = GM.CATS[i][1];
+      grid.querySelectorAll('.gcard').forEach((c) => { c.hidden = !!l && !l.includes(c.dataset.game); });
+    }));
     GM.Dir.onChange = counts;
     counts({});
   }
