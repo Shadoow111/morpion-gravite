@@ -60,6 +60,7 @@ Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:
 
 - `node tests/simuler.js [jeu…]` : des bots jouent chaque jeu jusqu'au bout.
 - `node tests/visuel.js <dossier> [jeu…]` : une capture par jeu.
+- `node tests/fantome.js` : l’hébergeur d’une partie publique disparaît brutalement, les autres se retrouvent.
 - `node tests/reseau.js prive`, `public`, `jeux <jeu…>` ou `actions 1|2` : deux navigateurs en vrai réseau.
 
 ## Technique

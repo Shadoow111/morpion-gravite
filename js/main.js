@@ -121,7 +121,7 @@
     const mySess = sess;
     GM.Net.host({
       code: o.code,
-      onTaken() { if (sess === mySess) setTimeout(() => { if (sess === mySess) tryPublic(o.game, o.n, true); }, 400); },
+      onTaken() { if (sess === mySess) setTimeout(() => { if (sess === mySess) if (o.stuck) tryPublic(o.game, o.n + 1, true); else tryPublic(o.game, o.n, true, true); }, 400); }, // code réservé mais injoignable deux fois de suite : salle fantôme, on passe à la suivante
       onOpen(api) {
         if (sess !== mySess) return api.close();
         sess.net = api;
@@ -185,7 +185,7 @@
    * Chaque jeu a des salles aux codes connus (PUB-JEU-0, 1, 2…). On tente d'entrer ; si la salle n'existe
    * pas, on l'ouvre ; si elle est pleine ou déjà en jeu, on essaie la suivante. */
   const MAX_PUB = 8;
-  function tryPublic(game, n, again) {
+  function tryPublic(game, n, again, stuck) {
     if (!again) readName();
     endSession();
     show('hub');
@@ -203,7 +203,7 @@
       },
       onError(e) {
         if (sess !== mySess || mySess.room) return;
-        if (e && e.type === 'peer-unavailable') openSession({ pub: true, code, game, n });
+        if (e && e.type === 'peer-unavailable') openSession({ pub: true, code, game, n, stuck });
         else openSession({ game });
       },
     });

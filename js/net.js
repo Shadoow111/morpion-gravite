@@ -136,14 +136,15 @@
   function follow(servers) {
     const peer = track(new window.Peer(peerOpts(servers))); let dead = false;
     const again = (d) => { if (dead) return; dead = true; Dir.up = null; peer.destroy(); setTimeout(() => serve(servers), d); };
-    const late = setTimeout(() => again(20000), 15000);
+    // Annuaire muet : son hébergeur vient de disparaître, on tente aussitôt de prendre la place
+    const late = setTimeout(() => again(300), 6000);
     peer.on('open', () => {
       const k = peer.connect(DIR, { reliable: true });
       k.on('open', () => { clearTimeout(late); Dir.up = () => { try { k.send(Dir.me); } catch (e) { /* reconnexion en cours */ } }; Dir.up(); });
       k.on('data', (m) => { if (m && m.c) setCounts(m.c); });
       k.on('close', () => again(500 + Math.random() * 3000)); k.on('error', () => again(4000));
     });
-    peer.on('error', () => again(3000 + Math.random() * 4000));
+    peer.on('error', (e) => { again(e.type === 'peer-unavailable' ? 300 + Math.random() * 900 : 3000 + Math.random() * 4000); });
   }
   Dir.start = () => { if (Net.available()) iceServers().then(serve); };
   /** Annonce mon état : jeu (ou null), et si j'attends encore des joueurs. */
