@@ -7,10 +7,12 @@
   // pendant une session morpion, $('count') désigne donc #countM, $('lobbyTitle') #lobbyMorpionTitle, etc.
   const MORPION_IDS = { lobby: 'lobbyMorpion', lobbyTitle: 'lobbyMorpionTitle', lobbySub: 'lobbyMorpionSub', lobbyLink: 'lobbyMorpionLink', linkInput: 'lobbyMorpionLinkInput', copyLink: 'lobbyMorpionCopyLink' };
   const MORPION_ID = 'gravity-tictactoe';
-  const gameIdOf = () => (sess && (sess.gameId || (sess.room && sess.room.gameId))) || MORPION_ID;
+  const gameIdOf = () => (sess && sess.gameId) || '';
   const isMorpion = () => gameIdOf() === MORPION_ID;
-  const lobbyId = () => (isMorpion() ? 'lobbyMorpion' : 'lobby');
-  const $ = (id) => (isMorpion() && (byId(MORPION_IDS[id] || id + 'M'))) || byId(id);
+  // Une partie publique de morpion s'affiche dans le salon commun : ses réglages ne sont pas modifiables.
+  const morpUI = () => isMorpion() && !sess.pub;
+  const lobbyId = () => (morpUI() ? 'lobbyMorpion' : 'lobby');
+  const $ = (id) => (morpUI() && (byId(MORPION_IDS[id] || id + 'M'))) || byId(id);
   const SYM = ['✕', '◯', '▲', '■', '◆', '★', '✚', '♥'];
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // Pseudo : sans caractères de contrôle, invisibles (largeur nulle) ni de direction (pour qu'on ne puisse pas imiter un autre joueur).
@@ -20,17 +22,8 @@
   const cleanColor = (c, d) => (/^#[0-9a-fA-F]{6}$/.test(c) ? c : d);
 
   /* ================= Profil local ================= */
-  const ME = {
-    name: localStorage.getItem('mg-name') || '',
-    color: cleanColor(localStorage.getItem('mg-color'), GM.COLORS[Math.floor(Math.random() * 6)]),
-    cid: localStorage.getItem('mg-cid') || Math.random().toString(36).slice(2) + Date.now().toString(36),
-  };
-  localStorage.setItem('mg-cid', ME.cid);
-  if (!ME.name) ME.name = 'Joueur ' + Math.floor(100 + Math.random() * 900);
-  function saveMe() {
-    localStorage.setItem('mg-name', ME.name);
-    localStorage.setItem('mg-color', ME.color);
-  }
+  const { ME, saveMe } = GM.Hub;
+  const cleanSkin = (x) => (GM.SKINS.includes(x) ? x : '');
 
   /* ================= Réglages (hôte) ================= */
   const DEFAULTS = {
@@ -59,17 +52,29 @@
 
   function show(id) {
     if (id === 'lobby') id = lobbyId();
-    for (const s of ['hub', 'lobby', 'lobbyMorpion', 'game']) byId(s).hidden = s !== id;
-    document.body.classList.toggle('ingame', id === 'game');
-    $('chat').hidden = id === 'hub' || !sess;
+    if (id !== 'arcade') GM.Arcade.close();
+    for (const s of ['hub', 'lobby', 'lobbyMorpion', 'game', 'arcade']) byId(s).hidden = s !== id;
+    if (id !== 'game') byId(id).scrollTop = 0;
+    document.body.classList.toggle('ingame', id === 'game' || id === 'arcade');
+    document.body.classList.toggle('inarcade', id === 'arcade');
+    if (id === 'hub') renderParty();
+    report();
+    $('chat').hidden = !sess || !(sess.kind === 'host' || sess.room);
     if (id === 'game') { renderer.resize(); renderer.resetView(); } else if (renderer) renderer.clearBoardFx();
   }
   function setMsg(t) { $('setupMsg').textContent = t || ''; }
+
+  /** Annonce à l'annuaire à quel jeu je joue. */
+  function report() {
+    const inGame = !byId('game').hidden || !byId('arcade').hidden;
+    GM.Dir.report(sess && sess.gameId && (sess.pub || inGame) ? sess.gameId : null, !inGame);
+  }
 
   function endSession() {
     if (sess && sess.net) sess.net.close();
     sess = null;
     $('over').hidden = true;
+    GM.Arcade.close();
     closeModal();
     resetChat();
   }
@@ -84,6 +89,11 @@
   /* ================= Accueil ================= */
   function initLanding() {
     GM.Hub.initHub();
+    byId('meName').value = ME.name; byId('meColor').value = ME.color; byId('meSkin').textContent = ME.skin || '🙂';
+    byId('meName').onchange = () => { readName(); sendProfile(); };
+    byId('meColor').onchange = () => { ME.color = byId('meColor').value; saveMe(); sendProfile(); };
+    byId('meSkin').onclick = () => skinPicker(() => { byId('meSkin').textContent = ME.skin || '🙂'; sendProfile(); });
+    byId('createBtn').onclick = () => openSession();
     show('hub');
     $('joinForm').onsubmit = (e) => { e.preventDefault(); joinRoom($('joinCode').value); };
     $('passBtn').onclick = sendPassword;
@@ -93,99 +103,132 @@
   }
 
   /* ================= Hôte ================= */
-  // Création de partie pour le morpion (garde l'ancien salon spécialisé)
-  function createRoom() {
-    ME.name = cleanName($('meName').value, ME.name);
-    saveMe();
+  /** Ouvre une partie dont cet écran est l'hôte. o : { pub, code, game } */
+  function openSession(o) {
+    o = o || {};
+    readName();
     endSession();
     setMsg('');
-    const settings = loadSettings();
     sess = {
-      kind: 'host', phase: 'lobby', net: null, offline: false, code: null, password: '',
-      settings,
-      members: [{ id: 'host', name: ME.name, color: ME.color, isHost: true, manualSpec: false }],
-      seats: [],
-      conns: new Map(), // conn -> memberId
-      pending: new Set(),
-      bans: new Set(),
-      nextId: 1,
-      seatMap: {},
-      game: null, view: null, chat: [],
-      mutedKeys: new Set(),
-      gameId: 'gravity-tictactoe',
-      gameMode: 'ffa',
+      kind: 'host', phase: 'lobby', net: null, offline: false, code: null, password: '', pub: !!o.pub,
+      settings: {},
+      members: [{ id: 'host', name: ME.name, color: ME.color, skin: ME.skin, isHost: true, manualSpec: false }],
+      seats: [], conns: new Map(), pending: new Set(), bans: new Set(), nextId: 1, seatMap: {},
+      game: null, view: null, chat: [], mutedKeys: new Set(), solo: new Set(), cdAt: 0, gameId: null,
     };
-    resizeSeats(settings.count);
-    autofill();
-    initSettingsForm();
-    show('lobby');
-    renderLobby();
-    if (!GM.Net.available()) { sess.offline = true; renderLobby(); return; }
+    if (o.game) chooseGame(o.game); else show('hub');
+    if (!GM.Net.available()) { sess.offline = true; refresh(); return; }
     const mySess = sess;
     GM.Net.host({
+      code: o.code,
+      onTaken() { if (sess === mySess) setTimeout(() => { if (sess === mySess) tryPublic(o.game, o.n, true); }, 400); },
       onOpen(api) {
         if (sess !== mySess) return api.close();
         sess.net = api;
         sess.code = api.code;
-        renderLobby();
+        refresh();
       },
       onError(e) {
         if (sess !== mySess) return;
-        if (!sess.net) { sess.offline = true; renderLobby(); }
-        else toast('Souci de connexion (' + (e.type || 'erreur') + ')');
+        if (!sess.net) { sess.offline = true; refresh(); }
+        else if (e.type !== 'peer-unavailable') console.warn('Réseau :', e.type);
       },
       onData(conn, m) { if (sess === mySess) hostOnData(conn, m); },
       onLeave(conn) { if (sess === mySess) hostOnLeave(conn); },
     });
+  }
+  function readName() { if (byId('meName').value) ME.name = cleanName(byId('meName').value, ME.name); saveMe(); }
+  function refresh() { if (!sess) return; if (!byId('hub').hidden) renderParty(); else if (sess.phase === 'lobby') renderLobby(); }
+
+  /** Clic sur une vignette : l'hôte d'une partie privée choisit le jeu, sinon on part en partie rapide. */
+  function pick(game) {
+    if (sess && sess.kind === 'client') { if (sess.room) setMsg('Seul l’hôte de la partie choisit le jeu.'); return; }
+    if (sess) return chooseGame(game);
+    if (!GM.Net.available()) return openSession({ game });
+    tryPublic(game, 0);
   }
 
-  // Création de partie générique (pour tous les autres jeux)
-  function createGenericRoom(game, mode, settings) {
-    ME.name = cleanName($('meName').value, ME.name);
-    saveMe();
-    endSession();
-    setMsg('');
-    const st = JSON.parse(JSON.stringify(settings));
-    sess = {
-      kind: 'host', phase: 'lobby', net: null, offline: false, code: null, password: '',
-      settings: st,
-      members: [{ id: 'host', name: ME.name, color: ME.color, isHost: true, manualSpec: false }],
-      seats: [],
-      conns: new Map(),
-      pending: new Set(),
-      bans: new Set(),
-      nextId: 1,
-      seatMap: {},
-      game: null, view: null, chat: [],
-      mutedKeys: new Set(),
-      gameId: game.id,
-      gameMode: mode,
-    };
-    // Nombre de places par défaut selon le jeu
-    const defaultCount = Math.min(game.reco, game.max);
-    resizeSeats(defaultCount);
+  function chooseGame(game) {
+    if (!sess || sess.kind !== 'host') return;
+    sess.gameId = game.id;
+    sess.solo = new Set(); sess.cdAt = 0;
+    sess.seats = [];
+    if (game.special === 'morpion') {
+      sess.settings = sess.pub ? JSON.parse(JSON.stringify(DEFAULTS)) : loadSettings();
+      if (sess.pub) resizeSeats(game.max);
+      else { sess.settings.count = Math.min(8, Math.max(sess.settings.count, sess.members.filter((m) => !m.manualSpec).length)); resizeSeats(sess.settings.count); initSettingsForm(); }
+    } else {
+      let saved = {};
+      if (!sess.pub) try { saved = JSON.parse(localStorage.getItem('mg-set-' + game.id) || '{}') || {}; } catch (e) { /* réglages illisibles : valeurs par défaut */ }
+      sess.settings = GM.gameDefaults(game, saved.mode);
+      for (const p of game.params) if (saved[p.k] !== undefined) sess.settings[p.k] = GM.cleanParam(p, saved[p.k]);
+      const mode = GM.modeOf(game, sess.settings);
+      resizeSeats(sess.pub ? game.max : mode.n || Math.min(game.max, Math.max(game.reco, sess.members.filter((m) => !m.manualSpec).length)));
+      if (!sess.pub) buildSettingsForm();
+    }
     autofill();
-    initGenericSettingsForm(game, mode, st);
+    broadcastRoom();
     show('lobby');
     renderLobby();
-    if (!GM.Net.available()) { sess.offline = true; renderLobby(); return; }
+  }
+  /** Retour à la grille avec tout le monde, pour choisir un autre jeu. */
+  function changeGame() {
+    if (!sess || sess.kind !== 'host' || sess.pub) return;
+    if (sess.phase === 'game') { sess.phase = 'lobby'; sess.game = null; sess.view = null; sess.seatMap = {}; }
+    sess.gameId = null;
+    sess.seats = [];
+    show('hub');
+    broadcastRoom();
+  }
+
+  /* ---------- Parties publiques ----------
+   * Chaque jeu a des salles aux codes connus (PUB-JEU-0, 1, 2…). On tente d'entrer ; si la salle n'existe
+   * pas, on l'ouvre ; si elle est pleine ou déjà en jeu, on essaie la suivante. */
+  const MAX_PUB = 8;
+  function tryPublic(game, n, again) {
+    if (!again) readName();
+    endSession();
+    show('hub');
+    if (n >= MAX_PUB) return setMsg('Toutes les parties publiques de ce jeu sont pleines : crée une partie privée.');
+    setMsg(`Recherche d’une partie de ${game.nom}…`);
+    const code = `PUB-${game.id.toUpperCase()}-${n}`;
+    sess = { kind: 'client', pub: true, code, room: null, myId: null, myIdx: -1, view: null, net: null, phase: 'connecting', chat: [], gameId: game.id, next: () => tryPublic(game, n + 1, true) };
     const mySess = sess;
-    GM.Net.host({
-      onOpen(api) {
-        if (sess !== mySess) return api.close();
-        sess.net = api;
-        sess.code = api.code;
-        renderLobby();
+    sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, skin: ME.skin, cid: ME.cid }, {
+      onData(m) { if (sess === mySess && m) clientOnData(m); },
+      onClose() {
+        if (sess !== mySess) return;
+        if (mySess.kicked) return backToMenu(mySess.kicked);
+        if (mySess.room) { tryPublic(game, n, true); setMsg('Le joueur qui hébergeait la partie est parti : on en cherche une autre…'); }
       },
       onError(e) {
-        if (sess !== mySess) return;
-        if (!sess.net) { sess.offline = true; renderLobby(); }
-        else toast('Souci de connexion (' + (e.type || 'erreur') + ')');
+        if (sess !== mySess || mySess.room) return;
+        if (e && e.type === 'peer-unavailable') openSession({ pub: true, code, game, n });
+        else openSession({ game });
       },
-      onData(conn, m) { if (sess === mySess) hostOnData(conn, m); },
-      onLeave(conn) { if (sess === mySess) hostOnLeave(conn); },
     });
+    setTimeout(() => { if (sess === mySess && !mySess.room) mySess.next(); }, 12000);
   }
+  /** Joueurs nécessaires pour que le compte à rebours démarre. */
+  const needed = (g, st) => GM.modeOf(g, st).n || g.reco;
+  function publicTick() {
+    if (!sess || sess.kind !== 'host' || !sess.pub || !sess.gameId) return;
+    const now = Date.now();
+    if (sess.phase === 'game') {
+      const over = isMorpion() ? sess.view && sess.view.phase === 'over' : sess.game && sess.game.g.over;
+      if (over) { sess.endAt = sess.endAt || now + 12000; if (now > sess.endAt) { sess.endAt = 0; hostBackToLobby(); } }
+      return;
+    }
+    const g = GM.GAME_BY_ID[sess.gameId], n = sess.members.length, need = needed(g, sess.settings), full = n >= (GM.modeOf(g, sess.settings).n || g.max);
+    let want = sess.cdAt;
+    if (n < need) want = 0;
+    else if (!sess.cdAt) want = now + (full ? 5000 : 15000);
+    else if (full) want = Math.min(sess.cdAt, now + 5000);
+    if (want !== sess.cdAt) { sess.cdAt = want; broadcastRoom(); }
+    if (n && sess.members.every((m) => sess.solo.has(m.id))) return startGame();
+    if (sess.cdAt && now >= sess.cdAt) startGame();
+  }
+  function wantBots(id) { if (sess.pub && sess.phase === 'lobby') { sess.solo.add(id); broadcastRoom(); } }
 
   const member = (id) => sess.members.find((m) => m.id === id);
   const seatOfMember = (id) => sess.seats.findIndex((s) => s.kind === 'member' && s.id === id);
@@ -216,10 +259,10 @@
   const muteBtn = (m, cls) => `<button type="button" class="mini ${cls || ''}" data-act="mute" data-mid="${m.id}" title="${isMuted(m) ? 'Lui rendre la parole dans le chat' : 'L’empêcher d’écrire dans le chat'}">${isMuted(m) ? '🔊 Rétablir' : '🔇 Muet'}</button>`;
 
   function resizeSeats(count) {
-    const n = count === 1 ? 2 : count;
+    const n = count === 1 && isMorpion() ? 2 : count;
     while (sess.seats.length < n) sess.seats.push({ kind: 'open' });
     while (sess.seats.length > n) sess.seats.pop();
-    if (count === 1) {
+    if (count === 1 && isMorpion()) {
       const s = sess.seats[1];
       if (s.kind !== 'bot') sess.seats[1] = { kind: 'bot' };
     }
@@ -229,23 +272,57 @@
     for (let i = 0; i < sess.seats.length; i++) {
       if (sess.seats[i].kind !== 'open') continue;
       const m = spectators().find((x) => !x.manualSpec);
-      if (!m) return;
-      sess.seats[i] = { kind: 'member', id: m.id };
+      if (!m) break;
+      sess.seats[i] = Object.assign({}, sess.seats[i], { kind: 'member', id: m.id });
     }
+    fixTeams();
+  }
+
+  /* ---------- Équipes ---------- */
+  const curTeams = () => { const g = GM.GAME_BY_ID[gameIdOf()]; return g && !g.special ? GM.teamsOf(g, sess.settings) : null; };
+  /** Donne une équipe valable à chaque place, sans toucher aux choix de l'hôte quand ils tiennent. */
+  function fixTeams() {
+    const T = curTeams(), S = sess.seats;
+    if (!T) { S.forEach((s) => { delete s.team; }); return; }
+    const n = T.map(() => 0);
+    for (const s of S) { if (s.team === undefined || !T[s.team] || (T[s.team].cap && n[s.team] >= T[s.team].cap)) s.team = -1; else n[s.team]++; }
+    S.forEach((s) => {
+      if (s.team >= 0) return;
+      let t = T.findIndex((x, k) => x.cap && n[k] < x.cap);
+      if (t < 0) t = T.map((x, k) => k).filter((k) => !T[k].cap).sort((a, b) => n[a] - n[b])[0];
+      s.team = t; n[t]++;
+    });
+    // Une équipe à places limitées (la souris) n'est jamais vide
+    T.forEach((x, k) => { if (x.cap && !n[k]) { const s = S.find((q) => q.kind === 'member') || S[0]; if (s) s.team = k; } });
+  }
+  function setTeam(i, t) {
+    const T = curTeams(), S = sess.seats, from = S[i] && S[i].team;
+    if (!T || !T[t] || from === undefined || from === t) return;
+    if (T[t].cap && S.filter((s) => s.team === t).length >= T[t].cap) S.find((s) => s.team === t).team = from; // équipe pleine : on échange
+    S[i].team = t;
+    fixTeams();
+    broadcastRoom();
   }
 
   function seatPlayer(s, i) {
-    if (s.kind === 'member') { const m = member(s.id); return { name: m.name, color: m.color }; }
+    if (s.kind === 'member') { const m = member(s.id); return { name: m.name, color: m.color, skin: m.skin || '' }; }
     if (s.kind === 'local') return { name: s.name || `Joueur ${i + 1}`, color: s.color || GM.COLORS[i % 8] };
-    return { name: s.name || `Bot ${i + 1}`, color: s.color || GM.COLORS[i % 8] };
+    return { name: s.name || `Bot ${i + 1}`, color: s.color || freeColor(i), skin: '' };
+  }
+  /** Couleur d'un bot : aucune couleur déjà portée par un joueur, tant qu'il en reste. */
+  function freeColor(i) {
+    const used = sess.members.map((m) => m.color.toLowerCase()), l = GM.COLORS.filter((c) => !used.includes(c.toLowerCase()));
+    const bots = sess.seats.slice(0, i).filter((s) => s.kind === 'bot' || s.kind === 'open').length;
+    return (l.length ? l : GM.COLORS)[bots % (l.length || 8)];
   }
 
   function roomPublic() {
     return {
       code: sess.code, hasPassword: !!sess.password, phase: sess.phase, settings: sess.settings, offline: sess.offline,
-      members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, isHost: !!m.isHost, muted: isMuted(m) })),
-      seats: sess.seats.map((s, i) => Object.assign({ kind: s.kind, id: s.id }, seatPlayer(s, i))),
-      seatMap: sess.seatMap, gameId: sess.gameId, gameMode: sess.gameMode,
+      pub: sess.pub, cd: sess.cdAt ? Math.max(0, sess.cdAt - Date.now()) : 0, solo: [...sess.solo],
+      members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, skin: m.skin || '', isHost: !!m.isHost, muted: isMuted(m) })),
+      seats: sess.seats.map((s, i) => Object.assign({ kind: s.kind, id: s.id, team: s.team }, seatPlayer(s, i))),
+      seatMap: sess.seatMap, gameId: sess.gameId,
     };
   }
 
@@ -254,7 +331,7 @@
       const room = roomPublic();
       for (const [conn, id] of sess.conns) sess.net.send(conn, { t: 'room', room, you: id });
     }
-    if (sess.phase === 'lobby') renderLobby();
+    refresh();
     hudSig = '';
   }
 
@@ -264,6 +341,7 @@
       if (sess.conns.has(conn)) return;
       const cid = String(m.cid || '').slice(0, 64);
       if (cid && sess.bans.has(cid)) { sess.net.send(conn, { t: 'kicked', ban: true }); setTimeout(() => conn.close(), 300); return; }
+      if (sess.pub && (sess.phase === 'game' || sess.members.length >= sess.seats.length)) { sess.net.send(conn, { t: 'busy' }); setTimeout(() => conn.close(), 300); return; }
       if (sess.members.length >= MAX_MEMBERS) { sess.net.send(conn, { t: 'full' }); setTimeout(() => conn.close(), 300); return; }
       if (sess.password) {
         const given = typeof m.password === 'string' ? m.password : '';
@@ -285,13 +363,14 @@
       sess.pending.delete(conn);
       const id = 'm' + sess.nextId++;
       const nm = uniqueName(cleanName(m.name, 'Invité'), null);
-      sess.members.push({ id, cid, conn, name: nm, color: uniqueColor(cleanColor(m.color, GM.COLORS[sess.members.length % 8]), null), manualSpec: false });
+      sess.members.push({ id, cid, conn, name: nm, color: uniqueColor(cleanColor(m.color, GM.COLORS[sess.members.length % 8]), null), skin: cleanSkin(m.skin), manualSpec: false });
       sess.conns.set(conn, id);
       if (sess.phase === 'lobby') autofill();
       broadcastRoom();
       if (sess.chat.length) sess.net.send(conn, { t: 'chatlog', list: sess.chat });
       if (isMuted(member(id))) sess.net.send(conn, { t: 'muted', on: true });
-      if (sess.phase === 'game' && sess.view) sess.net.send(conn, { t: 'snap', s: sess.view });
+      if (sess.phase === 'game' && !isMorpion()) sess.net.send(conn, arcadeStart());
+      else if (sess.phase === 'game' && sess.view) sess.net.send(conn, { t: 'snap', s: sess.view });
       if (sess.phase === 'game') sess.game.say(`${member(id).name} regarde la partie`);
       return;
     }
@@ -301,8 +380,11 @@
       const mm = member(id);
       mm.name = uniqueName(cleanName(m.name, mm.name), id);
       mm.color = uniqueColor(cleanColor(m.color, mm.color), id);
+      mm.skin = cleanSkin(m.skin);
       broadcastRoom();
-    } else if (m.t === 'act' && sess.game && m.a) {
+    } else if (m.t === 'solo') wantBots(id);
+    else if (m.t === 'adm') adminApply(m, sess.seatMap[id]);
+    else if (m.t === 'act' && sess.game && m.a) {
       const idx = sess.seatMap[id];
       if (idx == null) return;
       if (m.a.type === 'cheat') hostCheat(m.a, idx, conn);
@@ -328,7 +410,8 @@
     if (!m) return;
     sess.members = sess.members.filter((x) => x.id !== id);
     const si = seatOfMember(id);
-    if (si >= 0) sess.seats[si] = { kind: 'open' };
+    if (si >= 0) sess.seats[si] = { kind: 'open', team: sess.seats[si].team };
+    sess.solo.delete(id);
     if (sess.phase === 'lobby') autofill();
     if (sess.game && sess.seatMap[id] != null) {
       const idx = sess.seatMap[id];
@@ -336,7 +419,7 @@
       if (drop) sess.game.removePlayer(idx, why);
       else {
         const p = sess.game.players[idx];
-        p.type = 'bot';
+        if (sess.game.toBot) sess.game.toBot(idx); else p.type = 'bot';
         sess.game.say(`${m.name} ${why}, un bot prend sa place`);
         sess.game.botAt = performance.now() + 800;
       }
@@ -376,15 +459,15 @@
     if (!m) return;
     const from = seatOfMember(id);
     if (target === 'spec') {
-      if (from >= 0) sess.seats[from] = { kind: 'open' };
+      if (from >= 0) sess.seats[from] = { kind: 'open', team: sess.seats[from].team };
       m.manualSpec = true;
     } else {
       const to = target;
       if (to === from || !sess.seats[to]) return;
       const occupant = sess.seats[to];
-      sess.seats[to] = { kind: 'member', id };
+      sess.seats[to] = { kind: 'member', id, team: occupant.team };
       m.manualSpec = false;
-      if (from >= 0) sess.seats[from] = occupant.kind === 'member' ? occupant : { kind: 'open' };
+      if (from >= 0) sess.seats[from] = Object.assign({}, occupant.kind === 'member' ? occupant : { kind: 'open' }, { team: sess.seats[from].team });
       else if (occupant.kind === 'member') member(occupant.id).manualSpec = true;
     }
     broadcastRoom();
@@ -398,6 +481,15 @@
 
   function startGame() {
     if (!sess || sess.kind !== 'host') return;
+    if (!sess.gameId) return;
+    if (sess.pub) {
+      // Seuls les présents jouent ; des bots complètent si on a renoncé à attendre
+      const g = GM.GAME_BY_ID[sess.gameId], n = Math.max(sess.members.length, needed(g, sess.settings));
+      resizeSeats(GM.modeOf(g, sess.settings).n || Math.min(n, g.max));
+      autofill();
+      if (isMorpion()) { const r = GM.RECO[sess.seats.length]; Object.assign(sess.settings, { count: sess.seats.length, cols: r.cols, rows: r.rows, winCount: r.win }); }
+      sess.solo = new Set(); sess.cdAt = 0; sess.endAt = 0;
+    }
     if (!isMorpion()) { return startGenericGame(); }
     const st = sess.settings;
     const num = (v, lo, hi, d) => { v = parseInt(v, 10); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
@@ -427,64 +519,43 @@
     enterGame();
   }
 
-  /** Lance un jeu générique (Tetris, Pac-Man, …) défini dans GM.GAMES. */
+  /** Lance un jeu du catalogue avec le moteur commun (js/arcade.js). */
   function startGenericGame() {
-    if (!sess || sess.kind !== 'host') return;
-    const st = sess.settings;
-    const g = GM.GAME_BY_ID[sess.gameId];
-    if (!g) { $('lobbyMsg').textContent = 'Jeu inconnu : ' + sess.gameId; return; }
-    const num = (v, lo, hi, d) => { v = parseInt(v, 10); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+    const st = sess.settings, g = GM.GAME_BY_ID[sess.gameId], def = GM.ENG[sess.gameId];
+    if (!g || !def) { $('lobbyMsg').textContent = 'Jeu introuvable, recharge la page.'; return; }
+    fixTeams();
+    const cfg = GM.gameConfig(g, st);
+    if (cfg.teams && sess.seats.length > 1 && new Set(sess.seats.map((s) => s.team)).size < 2) { $('lobbyMsg').textContent = 'Il faut au moins un joueur dans deux équipes différentes.'; return; }
     sess.seatMap = {};
-    const order = sess.seats.map((_, i) => i);
-    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    const order = GM.U.shuffle(sess.seats.map((_, i) => i));
     const players = order.map((si, k) => {
-      const s = sess.seats[si], p = seatPlayer(s, si);
-      if (s.kind === 'member') {
-        sess.seatMap[s.id] = k;
-        return { name: p.name, color: p.color, sym: si, type: s.id === 'host' ? 'human' : 'online' };
-      }
-      if (s.kind === 'local') return { name: p.name, color: p.color, sym: si, type: 'human' };
-      return { name: s.kind === 'open' ? `Bot ${si + 1}` : p.name, color: p.color, sym: si, type: 'bot' };
+      const s = sess.seats[si], p = seatPlayer(s, si), o = { name: p.name, color: p.color, skin: p.skin, sym: si % 8, team: s.team || 0, type: 'bot' };
+      if (s.kind === 'member') { sess.seatMap[s.id] = k; o.type = s.id === 'host' ? 'human' : 'online'; }
+      return o;
     });
-
     sess.phase = 'game';
-    if (sess.gameId === 'tetris-multi') {
-      const cfg = {
-        players,
-        fallSpeed: st.fallSpeed || 1,
-        cols: num(st.cols, 8, 14, 10),
-        rows: num(st.rows, 14, 26, 20),
-        antiTower: st.antiTower !== false,
-        bonusOn: st.bonusOn !== false,
-        bonusRate: Math.max(0, Math.min(1, +st.bonusRate || 0.3)),
-        maxPieces: num(st.maxPieces, 10, 60, 25),
-      };
-      sess.game = new GM.Tetris(cfg);
-    } else if (sess.gameId === 'pacman-battle') {
-      const cfg = {
-        players,
-        pacSpeed: st.pacSpeed || 1.1,
-        ghostSpeed: st.ghostSpeed || 0.95,
-        powerDur: st.powerDur || 6,
-        mapSize: st.mapSize || 'moyenne',
-        duration: st.duration || 150,
-      };
-      sess.game = new GM.Pacman(cfg);
-    } else {
-      $('lobbyMsg').textContent = `Le moteur pour ${g.nom} est en cours de développement (seuls Tetris et Pac-Man sont jouables pour l’instant).`;
-      sess.phase = 'lobby';
-      return;
-    }
-
-    if (sess.game) {
-      sess.view = sess.game.snapshot();
-      broadcastRoom();
-      if (sess.net) sess.net.broadcast({ t: 'start', s: sess.view, gameId: sess.gameId });
-      enterGame();
-    } else {
-      $('lobbyMsg').textContent = `Le moteur pour ${g.nom} est en cours de développement (seuls Tetris et Pac-Man sont jouables pour l’instant).`;
-      sess.phase = 'lobby';
-    }
+    sess.view = null;
+    sess.game = new GM.ArcadeHost(def, cfg, players);
+    broadcastRoom();
+    if (sess.net) sess.net.broadcast(arcadeStart());
+    enterArcade(cfg, sess.game.publicPlayers());
+  }
+  const arcadeStart = () => ({ t: 'astart', g: sess.gameId, cfg: sess.game.cfg, pl: sess.game.publicPlayers() });
+  function enterArcade(cfg, players) {
+    closeModal();
+    const host = sess.kind === 'host', my = sess, me = myPlayerIdx();
+    show('arcade');
+    GM.Arcade.open({
+      def: GM.ENG[sess.gameId], cfg, players, me,
+      send: (a) => { if (sess !== my) return; if (host) { if (my.game) my.game.handle(a, me); } else my.net.send({ t: 'act', a }); },
+      local: host ? () => my.game && my.game.snapshot(me) : null,
+    });
+    byId('aAgain').hidden = byId('aLobby').hidden = !host || sess.pub;
+    byId('aChange').hidden = !host || sess.pub;
+    byId('aWait').hidden = host && !sess.pub;
+    byId('aWait').textContent = sess.pub ? 'Retour au salon dans quelques secondes…' : 'En attente de l’hôte…';
+    byId('aRoom').hidden = !host || sess.pub;
+    byId('aAdmin').hidden = !sess.admin;
   }
 
   function hostBackToLobby() {
@@ -493,6 +564,7 @@
     sess.game = null;
     sess.view = null;
     sess.seatMap = {};
+    if (sess.pub) resizeSeats(GM.GAME_BY_ID[sess.gameId].max);
     autofill();
     broadcastRoom();
     show('lobby');
@@ -500,7 +572,7 @@
   }
 
   /* ---------- Formulaire de réglages (hôte) ---------- */
-  function saveSettings() { localStorage.setItem('mg-settings', JSON.stringify(sess.settings)); }
+  function saveSettings() { if (!sess.pub) localStorage.setItem(isMorpion() ? 'mg-settings' : 'mg-set-' + sess.gameId, JSON.stringify(sess.settings)); }
 
   function initSettingsForm() {
     const st = sess.settings;
@@ -555,102 +627,95 @@
     renderToggles();
   }
 
-  function genericSettingsHtml(st) {
-    const g = GM.GAMES.find((x) => x.id === gameIdOf());
-    if (!g) return '';
-    const mode = (g.modes.find((m) => m.v === st.mode) || g.modes[0] || {}).l || '';
-    const val = (p) => (p.t === 'b' ? (st[p.k] ? 'oui' : 'non') : p.t === 's' ? ((p.opts.find((o) => o.v === st[p.k]) || {}).l || st[p.k]) : `${st[p.k]}${p.unit ? ' ' + p.unit : ''}`);
-    return `<p><b>Jeu</b> ${esc(g.nom)}</p>${mode ? `<p><b>Mode</b> ${esc(mode)}</p>` : ''}` +
-      (g.params || []).map((p) => `<p><b>${esc(p.l)}</b> ${esc(val(p))}</p>`).join('');
+  /* ---------- Réglages des jeux du catalogue ---------- */
+  const visible = (g, st) => g.params.filter((p) => !p.only || p.only === GM.modeOf(g, st).v);
+  const shown_ = (p, v) => (p.t === 'b' ? (v ? 'oui' : 'non') : p.t === 's' ? (p.opts.find((o) => o.v === v) || {}).l || v : `${Math.round(v * 100) / 100}${p.unit}`);
+  const tip = (t) => (t ? `<span class="itip" tabindex="0" aria-label="${esc(t)}">i<span>${esc(t)}</span></span>` : '');
+  function paramsHtml(g, st) {
+    return visible(g, st).map((p) => {
+      const v = st[p.k];
+      if (p.t === 'r') return `<div class="prm"><label>${esc(p.l)} ${tip(p.help)}<output>${esc(shown_(p, v))}</output><input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${v}" data-p="${p.k}"></label></div>`;
+      if (p.t === 's') return `<div class="prm sel"><label>${esc(p.l)} ${tip(p.help)}<select data-p="${p.k}">${p.opts.map((o) => `<option value="${o.v}" ${o.v === v ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select></label></div>`;
+      return `<div class="prm"><label class="check"><input type="checkbox" data-p="${p.k}" ${v ? 'checked' : ''}> ${esc(p.l)} ${tip(p.help)}</label></div>`;
+    }).join('');
+  }
+  function bindParams(box, g, set) {
+    box.querySelectorAll('[data-p]').forEach((el) => {
+      const p = g.params.find((x) => x.k === el.dataset.p), val = () => GM.cleanParam(p, p.t === 'b' ? el.checked : el.value);
+      if (p.t === 'r') el.oninput = () => { el.closest('label').querySelector('output').textContent = shown_(p, val()); };
+      el.onchange = () => set(p.k, val());
+    });
+  }
+  function buildSettingsForm() {
+    const g = GM.GAME_BY_ID[sess.gameId], st = sess.settings, mode = GM.modeOf(g, st), sel = byId('count'), box = byId('settingsForm');
+    sel.innerHTML = '';
+    for (let i = mode.n || g.min; i <= (mode.n || g.max); i++) sel.append(new Option(`${i} place${i > 1 ? 's' : ''}`, i));
+    sel.value = sess.seats.length;
+    sel.disabled = !!mode.n;
+    sel.onchange = () => { resizeSeats(+sel.value); autofill(); broadcastRoom(); };
+    box.innerHTML = (g.modes.length > 1 ? `<div class="modes gmodes">${g.modes.map((m) => `<button type="button" class="mode ${m === mode ? 'on' : ''}" data-m="${m.v}">${esc(m.l)}</button>`).join('')}</div>` : `<p class="hint">Mode : ${esc(mode.l)}</p>`) +
+      paramsHtml(g, st) + `<div class="prm sel"><label>Mot de passe de la partie<input id="roomPass" maxlength="32" placeholder="Aucun" autocomplete="off" value="${esc(sess.password)}"></label></div><button type="button" class="link" id="gReset">Remettre les réglages par défaut</button>`;
+    box.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { st.mode = b.dataset.m; afterMode(); }));
+    bindParams(box, g, (k, v) => { st[k] = v; if (k === 'nTeams') fixTeams(); saveSettings(); broadcastRoom(); });
+    byId('roomPass').onchange = (e) => { sess.password = e.target.value.trim(); broadcastRoom(); };
+    byId('gReset').onclick = () => { sess.settings = GM.gameDefaults(g, st.mode); afterMode(); };
+  }
+  function afterMode() {
+    const g = GM.GAME_BY_ID[sess.gameId], m = GM.modeOf(g, sess.settings);
+    if (m.n) resizeSeats(m.n);
+    sess.seats.forEach((s) => { delete s.team; });
+    autofill(); saveSettings(); buildSettingsForm(); broadcastRoom();
   }
   function renderGenericSettingsView(st) {
-    $('settingsView').innerHTML = genericSettingsHtml(st) + '<p class="hint">Seul l’hôte peut modifier les réglages.</p>';
-  }
-  function initGenericSettingsForm(game, mode, st) {
-    const sel = $('count');
-    sel.innerHTML = '';
-    for (let i = game.min; i <= game.max; i++) {
-      const o = document.createElement('option');
-      o.value = i;
-      o.textContent = `${i} joueur${i > 1 ? 's' : ''}`;
-      sel.append(o);
-    }
-    sel.value = sess.seats.length;
-    sel.onchange = () => { resizeSeats(+sel.value); autofill(); broadcastRoom(); };
-
-    const modeSel = document.createElement('select');
-    modeSel.id = 'genModeSel';
-    modeSel.style.cssText = 'padding:4px 8px;margin-bottom:8px;border-radius:6px;background:#1a1d2b;color:#fff;border:1px solid #444;';
-    game.modes.forEach((m) => {
-      const o = document.createElement('option');
-      o.value = m.v;
-      o.textContent = m.l;
-      if (m.v === st.mode) o.selected = true;
-      modeSel.append(o);
-    });
-    modeSel.onchange = (e) => { st.mode = e.target.value; saveSettings(); broadcastRoom(); };
-
-    let html = '<div style="margin-bottom:8px;"><strong>Mode :</strong></div>';
-    html += modeSel.outerHTML;
-    (game.params || []).forEach((p) => {
-      const cur = st[p.k];
-      if (p.t === 'r') {
-        html += `
-          <div style="margin:6px 0;">
-            <label style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#ddd;">
-              <span>${esc(p.l)}</span>
-              <span id="genVal-${p.k}" style="font-weight:bold;color:#2EC4FF">${cur}${p.unit || ''}</span>
-            </label>
-            <input type="range" min="${p.min}" max="${p.max}" step="${p.step || 1}" value="${cur}" data-param="${p.k}"
-                   style="width:100%;accent-color:#2EC4FF;vertical-align:middle;">
-          </div>`;
-      } else if (p.t === 's') {
-        const opts = p.opts.map((o) => `<option value="${o.v}" ${o.v === cur ? 'selected' : ''}>${esc(o.l)}</option>`).join('');
-        html += `
-          <div style="margin:6px 0;">
-            <label style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#ddd;">
-              <span>${esc(p.l)}</span>
-              <select data-param="${p.k}" style="background:#1a1d2b;color:#fff;border:1px solid #444;border-radius:4px;padding:2px 6px;">
-                ${opts}
-              </select>
-            </label>
-          </div>`;
-      } else if (p.t === 'b') {
-        html += `
-          <div style="margin:6px 0;">
-            <label class="check" style="display:flex;align-items:center;gap:8px;font-size:13px;color:#ddd;">
-              <input type="checkbox" data-param="${p.k}" ${cur ? 'checked' : ''}>
-              <span>${esc(p.l)}</span>
-            </label>
-          </div>`;
-      }
-    });
-    html += '<p class="hint" style="font-size:12px;color:#888;margin-top:8px;">Réglages choisis à la création de la partie.</p>';
-    $('settingsForm').innerHTML = html;
-
-    // Handlers pour chaque paramètre
-    $('settingsForm').querySelectorAll('input[type=range]').forEach((inp) => {
-      inp.oninput = (e) => {
-        const k = e.target.dataset.param;
-        st[k] = parseFloat(e.target.value);
-        document.getElementById(`genVal-${k}`).textContent = st[k] + (pUnit(k) || '');
-        saveSettings();
-        broadcastRoom();
-      };
-    });
-    $('settingsForm').querySelectorAll('select[data-param]').forEach((inp) => {
-      inp.onchange = (e) => { st[e.target.dataset.param] = e.target.value; saveSettings(); broadcastRoom(); };
-    });
-    $('settingsForm').querySelectorAll('input[type=checkbox]').forEach((inp) => {
-      inp.onchange = (e) => { st[e.target.dataset.param] = e.target.checked; saveSettings(); broadcastRoom(); };
-    });
+    const g = GM.GAME_BY_ID[gameIdOf()];
+    if (!g) return;
+    byId('settingsView').innerHTML = `<p><b>Mode</b> ${esc(GM.modeOf(g, st).l)}</p>` + visible(g, st).map((p) => `<p><b>${esc(p.l)}</b> ${esc(shown_(p, GM.cleanParam(p, st[p.k])))}</p>`).join('') +
+      `<p class="hint">${sess.pub ? 'Partie publique : réglages par défaut.' : 'Seul l’hôte peut modifier les réglages.'}</p>`;
   }
 
-  function pUnit(k) {
+  /* ---------- Panneau admin (↑ ↑ ↓ ↓ ← → ← →) ---------- */
+  function adminSend(m) { if (sess.kind === 'host') adminApply(m, myPlayerIdx()); else sess.net.send(Object.assign({ t: 'adm' }, m)); }
+  /** Côté hôte : réglage borné, ou triche prévue par le jeu, et rien d'autre. */
+  function adminApply(m, idx) {
     const g = GM.GAME_BY_ID[sess.gameId];
-    if (!g) return '';
-    const p = (g.params || []).find((x) => x.k === k);
-    return p ? p.unit || '' : '';
+    if (!g || g.special) return;
+    const p = g.params.find((x) => x.k === m.k);
+    if (p) {
+      sess.settings[p.k] = GM.cleanParam(p, m.v);
+      if (p.k === 'nTeams') fixTeams();
+      if (sess.game && !['cols', 'rows', 'grid', 'mapSize', 'map', 'world', 'size', 'objects', 'tolerance', 'nTeams'].includes(p.k)) sess.game.cfg[p.k] = p.k === 'botLevel' ? sess.settings[p.k] : sess.settings[p.k];
+      if (sess.game) sess.game.cfg.bot = { easy: 0, normal: 1, hard: 2 }[sess.settings.botLevel];
+      if (!sess.pub && sess.phase === 'lobby') buildSettingsForm();
+      broadcastRoom();
+    } else if (sess.game && idx != null && sess.game.players[idx] && ((sess.game.def || {}).cheats || []).some((c) => c[0] === m.c)) sess.game.players[idx].cheat[m.c] = !!m.on;
+  }
+  function adminPanel() {
+    const g = GM.GAME_BY_ID[gameIdOf()];
+    if (!g) return;
+    if (g.special) { toast('Au morpion, prends le pseudo « admin » pour ouvrir la triche.'); return; }
+    const st = Object.assign(GM.gameDefaults(g), sess.kind === 'host' ? sess.settings : sess.room && sess.room.settings), cheats = byId('arcade').hidden ? [] : GM.ENG[g.id].cheats || [];
+    openModal(`<h3>Panneau admin</h3>${cheats.map(([k, l]) => `<label class="check"><input type="checkbox" data-c="${k}" ${sess.cheat && sess.cheat[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}<p class="hint">Les réglages s’appliquent tout de suite quand c’est possible, sinon à la prochaine manche.</p><div class="admp">${paramsHtml(g, st)}</div><div class="actions"><button type="button" class="big" id="admOk">Fermer</button></div>`);
+    bindParams(byId('modalCard'), g, (k, v) => adminSend({ k, v }));
+    byId('modalCard').querySelectorAll('[data-c]').forEach((el) => (el.onchange = () => { (sess.cheat = sess.cheat || {})[el.dataset.c] = el.checked; adminSend({ c: el.dataset.c, on: el.checked }); }));
+    byId('admOk').onclick = closeModal;
+  }
+  const CODE = 'UUDDLRLR';
+  let typed = '';
+  function initAdmin() {
+    addEventListener('keydown', (e) => {
+      if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName) || e.repeat) return;
+      const k = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R' }[e.key];
+      typed = k ? (typed + k).slice(-8) : '';
+      if (typed !== CODE || !sess || !sess.gameId) return;
+      typed = '';
+      sess.admin = true;
+      byId('aAdmin').hidden = false;
+      if (byId('arcade').hidden) return adminPanel();
+      sess.cheat = {};
+      const l = GM.ENG[sess.gameId].cheats || [];
+      for (const [c] of l) { sess.cheat[c] = true; adminSend({ c, on: true }); }
+      GM.Arcade.toast(l.length ? 'Triche activée ! Bouton 🛠 pour régler' : 'Mode admin : bouton 🛠 pour les réglages');
+    });
   }
 
   function chanceText(c) {
@@ -690,27 +755,44 @@
     const me = myMemberId();
     const hostM = room.members.find((m) => m.isHost);
 
-    $('lobbyTitle').textContent = room.code ? `Partie ${room.code}` : isHost && !room.offline ? 'Création de la partie…' : 'Partie sur cet écran';
+    const game = GM.GAME_BY_ID[gameIdOf()], generic = !morpUI();
+    if (generic && game) {
+      byId('lobby').style.setProperty('--gbg', game.bg);
+      byId('lobbyGame').innerHTML = `<div class="lg-art">${GM.Hub.art(game)}</div><div><b>${esc(game.nom)}</b><p>${esc(game.desc)}</p></div>`;
+      byId('lobbyKeys').innerHTML = game.special ? esc(game.controls) : GM.keyText(GM.ENG[game.id].keys || '');
+    }
+    byId('lobbyChange').hidden = byId('lobbyChangeM').hidden = !isHost || !!sess.pub;
+    byId('lobbySolo').hidden = !sess.pub || (room.solo || []).includes(me);
+    if (sess.pub && !isHost) sess.cdAt = room.cd ? sess.cdAt || Date.now() + room.cd : 0;
+    $('lobbyTitle').textContent = sess.pub ? 'Partie publique' : room.code ? `Partie ${room.code}` : isHost && !room.offline ? 'Création de la partie…' : 'Partie sur cet écran';
     const sub = [];
     if (!isHost && hostM) sub.push(`Hôte : ${hostM.name}`);
     if (room.hasPassword) sub.push('Protégée par mot de passe');
     if (room.offline) sub.push('Hors ligne : seuls cet écran et les bots peuvent jouer');
+    if (sess.pub) sub.push('Ouverte à tous, réglages par défaut');
     $('lobbySub').textContent = sub.join(' · ');
-    if (isHost && room.code) {
+    if (isHost && room.code && !sess.pub) {
       $('linkInput').textContent = location.origin + location.pathname + '?join=' + room.code;
       $('lobbyLink').hidden = false;
     } else $('lobbyLink').hidden = true;
 
-    $('count').hidden = !isHost;
-    $('settingsForm').hidden = !isHost;
-    $('settingsView').hidden = isHost;
-    $('lobbyStart').hidden = !isHost;
-    if (!isHost) renderSettingsView(room.settings);
+    const edit = isHost && !sess.pub;
+    $('count').hidden = !edit;
+    if (edit && generic) $('count').value = room.seats.length;
+    $('settingsForm').hidden = !edit;
+    $('settingsView').hidden = edit;
+    $('lobbyStart').hidden = !edit;
+    if (!edit) renderSettingsView(room.settings);
 
     // Places
     const ol = $('seatList');
     ol.innerHTML = '';
-    room.seats.forEach((s, i) => {
+    const T = curTeams2(room);
+    const list = room.seats.map((s, i) => [s, i]).filter(([s]) => !sess.pub || s.kind === 'member');
+    if (T) list.sort((a, b) => a[0].team - b[0].team);
+    let lastT = -1;
+    list.forEach(([s, i]) => {
+      if (T) while (lastT < s.team) teamHead(ol, T, ++lastT, room, edit);
       const li = document.createElement('li');
       li.className = 'seat ' + s.kind;
       li.style.setProperty('--c', s.color);
@@ -719,18 +801,19 @@
       if (s.kind === 'member') {
         const m = room.members.find((x) => x.id === s.id) || {};
         body = `<span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${m.muted ? '<span class="badge" title="Muet dans le chat">🔇</span>' : ''}${s.id === me ? '<span class="badge you">toi</span>' : ''}`;
-        if (isHost) body += memberTools(s.id, m.isHost, true);
+        if (edit) body += memberTools(s.id, m.isHost, true);
       } else if (isHost && s.kind === 'local') {
         body = `<input class="seat-name" maxlength="16" value="${esc(s.name)}" aria-label="Nom de la place ${i + 1}">` +
           `<input type="color" class="seat-color" value="${s.color}" aria-label="Couleur de la place ${i + 1}">` + seatKindSelect(i, s.kind);
       } else {
-        const label = s.kind === 'open' ? 'Place libre' : s.kind === 'bot' ? `🤖 ${esc(s.name)}` : `${esc(s.name)} <span class="badge">écran de l’hôte</span>`;
-        body = `<span class="nm">${label}</span>` + (isHost ? seatKindSelect(i, s.kind) : '');
+        const label = s.kind === 'open' ? 'Place libre (bot)' : s.kind === 'bot' ? `🤖 ${esc(s.name)}` : `${esc(s.name)} <span class="badge">écran de l’hôte</span>`;
+        body = `<span class="nm">${label}</span>` + (edit ? seatKindSelect(i, s.kind) : '');
       }
-      li.innerHTML = `<span class="sym" aria-hidden="true">${SYM[i]}</span>${body}`;
-      if (isHost && s.kind === 'member') { li.draggable = true; li.dataset.member = s.id; }
+      li.innerHTML = `<span class="sym" aria-hidden="true">${generic ? (s.kind === 'member' ? esc(s.skin || '🙂') : '🤖') : SYM[i]}</span>${body}` + (T && edit ? `<select class="seat-team" data-seat="${i}" aria-label="Équipe">${T.map((t, k) => `<option value="${k}" ${k === s.team ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>` : '');
+      if (edit && (s.kind === 'member' || T)) { li.draggable = true; li.dataset.member = s.kind === 'member' ? s.id : '#' + i; }
       ol.append(li);
     });
+    if (T) while (lastT < T.length - 1) teamHead(ol, T, ++lastT, room, edit);
 
     // Spectateurs
     const ul = $('specList');
@@ -741,33 +824,94 @@
       const li = document.createElement('li');
       li.className = 'spec';
       li.style.setProperty('--c', m.color);
-      li.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${m.muted ? '<span class="badge" title="Muet dans le chat">🔇</span>' : ''}${m.id === me ? '<span class="badge you">toi</span>' : ''}` +
-        (isHost ? memberTools(m.id, m.isHost, false) : '');
-      if (isHost) { li.draggable = true; li.dataset.member = m.id; }
+      li.innerHTML = `<span class="dot" aria-hidden="true">${esc(m.skin || '')}</span><span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${m.muted ? '<span class="badge" title="Muet dans le chat">🔇</span>' : ''}${m.id === me ? '<span class="badge you">toi</span>' : ''}` +
+        (edit ? memberTools(m.id, m.isHost, false) : '');
+      if (edit) { li.draggable = true; li.dataset.member = m.id; }
       ul.append(li);
     }
     if (!specs.length) ul.innerHTML = '<li class="spec empty">Personne pour l’instant</li>';
-    $('specHint').textContent = isHost ? 'Glisse un nom vers une place ou vers les spectateurs pour changer d’équipe.' : 'Les spectateurs regardent la partie sans jouer.';
+    $('specHint').textContent = edit ? 'Glisse un nom vers une place ou vers les spectateurs pour changer d’équipe.' : 'Les spectateurs regardent la partie sans jouer.';
 
     // Moi
     const mine = room.members.find((m) => m.id === me);
     if (mine && document.activeElement !== $('lobbyName')) { $('lobbyName').value = mine.name; $('lobbyColor').value = mine.color; }
+    if (mine) $('lobbySkin').textContent = mine.skin || '🙂';
 
     // Message
     let msg = '';
-    if (isHost) {
+    if (sess.pub) {
+      const need = needed(game, room.settings), n = room.members.length;
+      msg = sess.cdAt ? 'Départ dans <b id="cdOut"></b>' : `${n} joueur${n > 1 ? 's' : ''} sur ${need} nécessaires : la partie démarrera toute seule.`;
+      if ((room.solo || []).length && !sess.cdAt) msg += ` ${room.solo.length}/${n} veulent jouer avec des bots.`;
+    } else if (isHost) {
       const open = room.seats.filter((s) => s.kind === 'open').length;
       msg = open ? `${open} place(s) libre(s) : elles seront jouées par des bots si tu lances maintenant.` : 'Toutes les places sont prises.';
     } else {
       const mySeat = room.seats.findIndex((s) => s.kind === 'member' && s.id === me);
-      msg = mySeat >= 0 ? `Tu joues avec ${SYM[mySeat]}. L’hôte va lancer la partie.` : 'Tu es spectateur. L’hôte peut te donner une place.';
+      msg = mySeat >= 0 ? 'Tu as une place. L’hôte va lancer la partie.' : 'Tu es spectateur. L’hôte peut te donner une place.';
     }
-    $('lobbyMsg').textContent = msg;
+    if (msg.includes('<b id')) { $('lobbyMsg').innerHTML = msg; showCd(); } else $('lobbyMsg').textContent = msg;
     bindLobbyControls();
+  }
+  /** Équipes telles que les voit cet écran (recalculées, jamais reprises telles quelles du réseau). */
+  function curTeams2(room) {
+    const g = GM.GAME_BY_ID[gameIdOf()];
+    if (!g || g.special) return null;
+    const T = GM.teamsOf(g, GM.gameConfig(g, room.settings || {}));
+    if (T) for (const s of room.seats) s.team = Math.max(0, Math.min(T.length - 1, s.team | 0));
+    return T;
+  }
+  function teamHead(ol, T, t, room, edit) {
+    const li = document.createElement('li');
+    li.className = 'team';
+    li.style.setProperty('--c', T[t].c);
+    li.dataset.team = t;
+    const n = room.seats.filter((s) => s.team === t).length;
+    li.innerHTML = `<b>${esc(T[t].n)}</b> <small>${n}${T[t].cap ? '/' + T[t].cap : ''}${edit && !n ? ' · glisse un joueur ici' : ''}</small>`;
+    ol.append(li);
+  }
+  function showCd() { const o = byId('cdOut'); if (o && sess && sess.cdAt) o.textContent = `${Math.max(0, Math.ceil((sess.cdAt - Date.now()) / 1000))} s`; }
+
+  /* ---------- Partie privée affichée sur l'accueil ---------- */
+  function renderParty() {
+    const box = byId('party'), on = !!sess && !sess.pub && (sess.kind === 'host' || !!sess.room);
+    byId('entry').hidden = on;
+    box.hidden = !on;
+    byId('hub').classList.toggle('inparty', on);
+    byId('hubTag').textContent = !on ? 'Clique sur un jeu pour rejoindre une partie publique, ou crée la tienne pour jouer entre amis.'
+      : sess.kind === 'host' ? 'Choisis un jeu pour ta partie : tu pourras le régler avant de lancer.' : 'L’hôte choisit le jeu, tu le suivras automatiquement.';
+    if (!on) return;
+    const room = currentRoom(), host = sess.kind === 'host', me = myMemberId();
+    box.innerHTML = `<div class="p-head"><h2>${room.code ? `Partie <span>${esc(room.code)}</span>` : room.offline ? 'Partie hors ligne' : 'Création…'}</h2>
+      ${room.code ? '<button type="button" id="pCopy" class="dark">Copier le lien</button>' : ''}${host ? `<label class="p-pass">Mot de passe <input id="pPass" maxlength="32" placeholder="Aucun" autocomplete="off" value="${esc(sess.password)}"></label>` : ''}<button type="button" id="pQuit" class="ghost">Quitter la partie</button></div>
+      <ul class="p-list">${room.members.map((m) => `<li style="--c:${cleanColor(m.color, '#888888')}"><span class="dot">${esc(m.skin || '')}</span><span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${m.id === me ? '<span class="badge you">toi</span>' : ''}${host ? `<button type="button" class="mini" data-act="spec" data-id="${m.id}">${member(m.id).manualSpec ? '→ Joueur' : '→ Spectateur'}</button>` + (m.isHost ? '' : muteBtn(member(m.id)) + `<button type="button" class="mini warn" data-act="kick" data-id="${m.id}">Exclure</button><button type="button" class="mini danger" data-act="ban" data-id="${m.id}">Bannir</button>`) : ''}</li>`).join('')}</ul>`;
+    byId('pQuit').onclick = () => backToMenu();
+    if (byId('pCopy')) byId('pCopy').onclick = () => copyText(location.origin + location.pathname + '?join=' + room.code, byId('pCopy'));
+    if (byId('pPass')) byId('pPass').onchange = (e) => { sess.password = e.target.value.trim(); };
+    box.querySelectorAll('.mini').forEach((b) => (b.onclick = () => {
+      const id = b.dataset.id, a = b.dataset.act;
+      if (a === 'mute') toggleMute(b.dataset.mid); else if (a === 'spec') { member(id).manualSpec = !member(id).manualSpec; renderParty(); } else kick(id, a === 'ban');
+    }));
+  }
+  function copyText(url, btn) {
+    const old = btn.textContent, done = () => { btn.textContent = 'Lien copié'; setTimeout(() => { btn.textContent = old; }, 1800); };
+    // Secours sans presse-papiers moderne : champ temporaire puis copie classique.
+    const fallback = () => { const t = document.createElement('textarea'); t.value = url; document.body.append(t); t.select(); if (document.execCommand('copy')) done(); t.remove(); };
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(done, fallback);
+  }
+  /** Choix de l'avatar et de la couleur. */
+  function skinPicker(apply) {
+    openModal(`<h3>Ton avatar</h3><div class="skins">${GM.SKINS.map((k) => `<button type="button" data-k="${k}" class="${k === ME.skin ? 'on' : ''}">${k || '🙂'}</button>`).join('')}</div>`);
+    byId('modalCard').querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { ME.skin = b.dataset.k; saveMe(); closeModal(); apply(); }));
+  }
+  function sendProfile() {
+    if (!sess) return;
+    if (sess.kind === 'host') { const m = member('host'); m.name = uniqueName(ME.name, 'host'); m.color = ME.color; m.skin = ME.skin; broadcastRoom(); }
+    else sess.net.send({ t: 'profile', name: ME.name, color: ME.color, skin: ME.skin });
   }
 
   function seatKindSelect(i, kind) {
-    const opts = [['open', 'Place libre'], ['bot', 'Bot'], ['local', 'Sur mon écran']];
+    const opts = [['open', 'Place libre'], ['bot', 'Bot']].concat(isMorpion() ? [['local', 'Sur mon écran']] : []);
     return `<select class="seat-kind" data-seat="${i}" aria-label="Type de la place ${i + 1}">${opts.map(([v, l]) => `<option value="${v}" ${kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   }
   function memberTools(id, isHost, seated) {
@@ -797,13 +941,14 @@
       ME.name = cleanName($('lobbyName').value, ME.name);
       ME.color = $('lobbyColor').value;
       saveMe();
-      if (isHost) { const m = member('host'); m.name = ME.name; m.color = ME.color; broadcastRoom(); }
-      else sess.net.send({ t: 'profile', name: ME.name, color: ME.color });
+      sendProfile();
     };
-    if (!isHost) return;
+    $('lobbySkin').onclick = () => skinPicker(sendProfile);
+    if (!isHost || sess.pub) return;
+    $('lobby').querySelectorAll('.seat-team').forEach((sel) => (sel.onchange = () => setTeam(+sel.dataset.seat, +sel.value)));
     $('lobby').querySelectorAll('.seat-kind').forEach((sel) => (sel.onchange = () => {
       const i = +sel.dataset.seat, k = sel.value;
-      sess.seats[i] = k === 'local' ? { kind: 'local', name: `Joueur ${i + 1}`, color: GM.COLORS[i % 8] } : { kind: k };
+      sess.seats[i] = Object.assign(k === 'local' ? { kind: 'local', name: `Joueur ${i + 1}`, color: GM.COLORS[i % 8] } : { kind: k }, { team: sess.seats[i].team });
       if (k === 'open') autofill();
       broadcastRoom();
     }));
@@ -836,10 +981,21 @@
     const zone = (el, target) => {
       el.ondragover = (e) => { e.preventDefault(); el.classList.add('over'); };
       el.ondragleave = () => el.classList.remove('over');
-      el.ondrop = (e) => { e.preventDefault(); el.classList.remove('over'); const id = e.dataTransfer.getData('text/plain'); if (id) moveMember(id, target()); };
+      el.ondrop = (e) => { e.preventDefault(); el.classList.remove('over'); const id = e.dataTransfer.getData('text/plain'); if (id) dropOn(id, target()); };
     };
     $('seatList').querySelectorAll('.seat').forEach((li) => zone(li, () => +li.dataset.seat));
+    $('seatList').querySelectorAll('.team').forEach((li) => zone(li, () => 'T' + li.dataset.team));
     zone($('specList'), () => 'spec');
+  }
+
+  /** Dépose un membre (ou un bot, « #place ») sur une place, une équipe (« T0 ») ou les spectateurs. */
+  function dropOn(id, target) {
+    const T = curTeams(), team = T ? (typeof target === 'number' ? sess.seats[target].team : /^T\d$/.test(target) ? +target.slice(1) : null) : null;
+    if (id[0] === '#') { if (team !== null) setTeam(+id.slice(1), team); return; }
+    if (!T || target === 'spec') { if (typeof target === 'number' || target === 'spec') moveMember(id, target); return; }
+    let i = seatOfMember(id);
+    if (i < 0) { i = sess.seats.findIndex((s) => s.kind !== 'member' && s.team === team); if (i < 0) i = firstFreeSeat(); if (i < 0) return toast('Aucune place libre.'); moveMember(id, i); }
+    setTeam(i, team);
   }
 
   /* ================= Invité ================= */
@@ -851,16 +1007,15 @@
     const now = Date.now();
     if (now - (joinRoom.last || 0) < 2000) return setMsg('Patiente un instant avant de réessayer.');
     joinRoom.last = now;
-    ME.name = cleanName($('meName').value, ME.name);
-    saveMe();
+    readName();
     if (!GM.Net.available()) return setMsg('Le module en ligne n’a pas pu se charger. Vérifie ta connexion internet puis recharge la page.');
     endSession();
     setMsg('Connexion à la partie ' + code + '…');
     $('passBox').hidden = true;
-    sess = { kind: 'client', code, room: null, myId: null, myIdx: -1, view: null, net: null, phase: 'connecting', chat: [] };
+    sess = { kind: 'client', code, gameId: null, room: null, myId: null, myIdx: -1, view: null, net: null, phase: 'connecting', chat: [] };
     const mySess = sess;
     let opened = false;
-    sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, cid: ME.cid }, {
+    sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, skin: ME.skin, cid: ME.cid }, {
       onOpen() { opened = true; },
       onData(m) { if (sess === mySess && m) clientOnData(m); },
       onClose() { if (sess === mySess) backToMenu(sess.kicked ? sess.kicked : 'La connexion avec l’hôte est coupée.'); },
@@ -881,7 +1036,7 @@
 
   function sendPassword() {
     if (!sess || sess.kind !== 'client') return;
-    sess.net.send({ t: 'hello', name: ME.name, color: ME.color, cid: ME.cid, password: $('joinPass').value });
+    sess.net.send({ t: 'hello', name: ME.name, color: ME.color, skin: ME.skin, cid: ME.cid, password: $('joinPass').value });
     setMsg('Vérification…');
   }
 
@@ -894,14 +1049,17 @@
     return o;
   }
 
+  const cleanPlayers = (l) => l.slice(0, 40).map((p) => ({ name: cleanName(p && p.name, '?'), color: cleanColor(p && p.color, '#888888'), skin: cleanSkin(p && p.skin), team: Math.max(0, Math.min(9, (p && p.team) | 0)), type: p && p.type === 'bot' ? 'bot' : 'online', out: !!(p && p.out) }));
+
   function clientOnData(m) {
     if (!m || typeof m !== 'object') return;
     if (m.room) safeColors(m.room);
     if (m.s) safeColors(m.s);
+    if (m.t === 'busy') { if (sess.next) sess.next(); return; }
     if (m.t === 'full') { backToMenu('Cette partie est pleine.'); return; }
     if (m.t === 'toomany') { backToMenu('Trop d’essais de mot de passe. Réessaie dans une minute.'); return; }
     if (m.t === 'needpass') {
-      show('menu');
+      show('hub');
       $('passBox').hidden = false;
       $('joinPass').focus();
       setMsg(m.wrong ? 'Mot de passe incorrect.' : 'Cette partie est protégée par un mot de passe.');
@@ -910,23 +1068,33 @@
       backToMenu(sess.kicked);
     } else if (m.t === 'room') {
       const first = !sess.room;
+      if (!m.room || !Array.isArray(m.room.members) || !Array.isArray(m.room.seats)) return;
+      for (const l of [m.room.members, m.room.seats]) for (const p of l) if (p) p.skin = cleanSkin(p.skin);
+      if (!sess.pub && sess.room && sess.room.gameId !== m.room.gameId) sess.cdAt = 0;
       sess.room = m.room;
       sess.myId = m.you;
       sess.myIdx = m.room.seatMap && m.room.seatMap[m.you] != null ? m.room.seatMap[m.you] : -1;
-      sess.gameId = m.room.gameId || sess.gameId;
-      sess.gameMode = m.room.gameMode || sess.gameMode;
+      sess.gameId = GM.GAME_BY_ID[m.room.gameId] ? m.room.gameId : null;
       hudSig = '';
-      if (first) { setMsg(''); history.replaceState(null, '', location.pathname + '?join=' + sess.code); }
+      if (first) setMsg('');
+      if (first && !sess.pub) { history.replaceState(null, '', location.pathname + '?join=' + sess.code); }
       if (m.room.phase === 'lobby') {
         sess.view = null;
+        if (!sess.gameId) { show('hub'); return; }
         if ($('lobby').hidden) show('lobby');
         renderLobby();
-      } else if (sess.view && $('game').hidden) enterGame();
+      } else if (isMorpion() && sess.view && $('game').hidden) enterGame();
     } else if (m.t === 'start') {
       sess.view = m.s;
-      sess.gameId = m.gameId || sess.gameId;
       enterGame();
-    } else if (m.t === 'snap') {
+    } else if (m.t === 'astart') {
+      const g = GM.GAME_BY_ID[m.g];
+      if (!g || !GM.ENG[m.g] || !Array.isArray(m.pl)) return;
+      sess.gameId = m.g; sess.view = null;
+      enterArcade(GM.gameConfig(g, m.cfg || {}), cleanPlayers(m.pl));
+    } else if (m.t === 'as') GM.Arcade.push(m.s);
+    else if (m.t === 'pl' && Array.isArray(m.l)) GM.Arcade.players(cleanPlayers(m.l));
+    else if (m.t === 'snap') {
       const wasNone = !sess.view;
       noteSnap(m.s);
       sess.view = m.s;
@@ -953,7 +1121,7 @@
     lastViewer = -1;
     if (v) {
       if (sess.kind === 'host') {
-        lastViewer = sess.seatMap.host != null ? sess.seatMap.host : v.players.findIndex((p) => p.type === 'human' || p.role === 'pacman');
+        lastViewer = sess.seatMap.host != null ? sess.seatMap.host : v.players.findIndex((p) => p.type === 'human');
       } else lastViewer = sess.myIdx;
     }
   }
@@ -1040,7 +1208,7 @@
       rows.push(`<li style="--c:${m.color}"><span class="dot"></span><span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span><span class="tag">spectateur</span>${tools}</li>`);
     }
     openModal(`<h3>Participants</h3><ul class="specs room-list">${rows.join('')}</ul>
-      <p class="hint">Un joueur exclu quitte la partie : ses pions restent sur le plateau et son tour est sauté.</p>
+      <p class="hint">Un joueur exclu quitte la partie en cours, qui continue sans lui.</p>
       <div class="actions"><button type="button" class="ghost" id="mLobby">Arrêter et revenir au salon</button><button type="button" class="ghost" id="mClose">Fermer</button></div>`);
     $('mClose').onclick = closeModal;
     $('mLobby').onclick = () => { closeModal(); hostBackToLobby(); };
@@ -1082,6 +1250,7 @@
       $('chatBadge').textContent = chatUnread > 9 ? '9+' : chatUnread;
       $('chatBadge').hidden = false;
       if (!$('game').hidden) toast(`💬 ${m.name} : ${text.slice(0, 60)}`);
+      else if (!byId('arcade').hidden) GM.Arcade.toast(`💬 ${m.name} : ${text.slice(0, 60)}`);
     }
   }
   /** Côté hôte : ajoute et diffuse un message. */
@@ -1227,18 +1396,16 @@
     $('forceBtn').onclick = () => { if (sess && sess.kind === 'host' && sess.game) sess.game.forceEnd(); };
     byId('lobbyBack').onclick = byId('lobbyBackM').onclick = leave;
     byId('lobbyStart').onclick = byId('lobbyStartM').onclick = startGame;
-    byId('copyLink').onclick = byId('lobbyMorpionCopyLink').onclick = () => {
-      const i = $('linkInput');
-      const url = i.textContent;
-      const done = () => ($('copyLink').textContent = 'Lien copié');
-      // Secours sans presse-papiers moderne : on sélectionne le texte du lien puis on copie.
-      const fallback = () => {
-        const r = document.createRange(); r.selectNodeContents(i);
-        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
-        if (document.execCommand('copy')) done();
-      };
-      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(done, fallback);
-    };
+    byId('lobbyChange').onclick = byId('lobbyChangeM').onclick = byId('aChange').onclick = changeGame;
+    byId('lobbySolo').onclick = () => { if (!sess) return; if (sess.kind === 'host') wantBots('host'); else sess.net.send({ t: 'solo' }); };
+    byId('aAgain').onclick = startGame;
+    byId('aLobby').onclick = hostBackToLobby;
+    byId('aRoom').onclick = openRoomPanel;
+    byId('aAdmin').onclick = adminPanel;
+    byId('aQuit').onclick = byId('aQuit2').onclick = leave;
+    byId('aMute').onclick = () => { GM.muted = !GM.muted; localStorage.setItem('mg-muted', GM.muted ? '1' : '0'); byId('aMute').textContent = $('muteBtn').textContent = GM.muted ? '🔇' : '🔊'; };
+    byId('aMute').textContent = GM.muted ? '🔇' : '🔊';
+    byId('copyLink').onclick = byId('lobbyMorpionCopyLink').onclick = () => copyText($('linkInput').textContent, $('copyLink'));
 
     // Clavier : Échap, simulation
     window.addEventListener('keydown', (e) => {
@@ -1246,131 +1413,12 @@
       const inField = /INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName);
       if ($('game').hidden) return;
       if (!inField && (e.key === 's' || e.key === 'S')) runPreview();
-      if (sess && sess.game && sess.game instanceof GM.Tetris) {
-        const g = sess.game;
-        const v = sess.view;
-        const cur = v && v.players[v.turn];
-        if (!cur || cur.type !== 'human' || v.phase !== 'aim') return;
-        const mine = (sess.kind === 'client' ? sess.myIdx === v.turn : sess.seatMap.host === v.turn);
-        if (!mine) return;
-        if (e.key === 'ArrowLeft') { e.preventDefault(); act({ type: 'move', dx: -1 }); }
-        else if (e.key === 'ArrowRight') { e.preventDefault(); act({ type: 'move', dx: 1 }); }
-        else if (e.key === 'ArrowUp' || e.key === ' ') { e.preventDefault(); act({ type: 'rotate' }); }
-        else if (e.key === 'ArrowDown') { e.preventDefault(); act({ type: 'step' }); }
-        else if (e.key === 'Enter') { e.preventDefault(); act({ type: 'drop' }); }
-      }
-
-      if (sess && sess.game && sess.game instanceof GM.Pacman) {
-        const g = sess.game;
-        const v = sess.view;
-        const pac = v.players.find((p) => p.role === 'pacman');
-        const isPac = pac && ((sess.kind === 'client' ? sess.myIdx === pac.idx : sess.seatMap && sess.seatMap.host != null && pac.idx === sess.seatMap.host));
-        if (!pac || pac.type !== 'human' || !isPac || v.phase !== 'play') return;
-        const dirFromKey = { ArrowLeft: { vx: -1, vy: 0 }, ArrowRight: { vx: 1, vy: 0 }, ArrowUp: { vx: 0, vy: -1 }, ArrowDown: { vx: 0, vy: 1 } };
-        const dir = dirFromKey[e.key];
-        if (dir) { e.preventDefault(); act({ type: 'dir', ...dir }); }
-      }
     });
     window.addEventListener('resize', () => renderer.resize());
   }
 
   function snapAim(x) {
     return preview && Math.abs(x - preview.aim) < 0.18 ? preview.aim : x;
-  }
-
-  /* ---------- Rendu Tetris ---------- */
-  function ctxGame() { return $('board').getContext('2d'); }
-
-  function hudTetris(v) {
-    if (!v || !v.players) return;
-    // Chips (joueurs)
-    $('chips').innerHTML = v.players.map((p, i) => {
-      const st = [];
-      if (p.type === 'bot') st.push('🤖');
-      if (p.out) st.push('exclu');
-      const you = (sess.kind === 'client' ? i === sess.myIdx : sess.seatMap.host === i) ? ' <em>(toi)</em>' : '';
-      return `<div class="chip ${i === v.turn ? 'now' : ''} ${p.out ? 'out' : ''}" style="--c:${p.color}">
-        <span class="sym">${SYM[p.sym != null ? p.sym : i]}</span><span class="nm">${esc(p.name)}${you}</span>
-        <span class="st">${st.join('')}</span><span class="inv">${p.inv.map((id) => `<span title="${esc(GM.POWER[id] && GM.POWER[id].name || id)}">${GM.POWER[id] && GM.POWER[id].icon || '?'}</span>`).join('')}</span></div>`;
-    }).join('');
-
-    const nSpec = 0;
-    $('goal').textContent = `Tetris · ${v.players.length} joueur${v.players.length > 1 ? 's' : ''}` + (nSpec ? ` · ${nSpec} spectateur${nSpec > 1 ? 's' : ''}` : '');
-    $('roomBtn').hidden = sess.kind !== 'host';
-    $('forceBtn').hidden = sess.kind !== 'host' || v.phase === 'over';
-    $('cheatBtn').hidden = true;
-    $('forceBtn').title = v.phase === 'over' ? 'Partie terminée' : 'Passer le tour de ce joueur';
-
-    const cur = v.players[v.turn];
-    let txt = '';
-    if (v.phase === 'over') txt = v.winner != null ? `${esc(v.players[v.winner].name)} a gagné` : 'Match nul';
-    else if (cur) txt = `<b style="--c:${cur.color}">À toi, ${esc(cur.name)}</b> · pièce suivante : ${v.next || '?'}`;
-    $('turnText').innerHTML = txt;
-
-    // Inventaire / pouvoirs du joueur en cours
-    const me = v.players[v.turn];
-    if (!me) $('inventory').innerHTML = '';
-    else if (!me.inv.length) $('inventory').innerHTML = '<span class="empty">Aucun pouvoir</span>';
-    else {
-      $('inventory').innerHTML = me.inv.map((id, k) => `<button type="button" class="inv-btn" data-id="${id}" data-k="${k}" title="${esc(GM.POWER[id] && GM.POWER[id].desc || id)}">
-        <span>${GM.POWER[id] && GM.POWER[id].icon || '?'}</span>${GM.POWER[id] && GM.POWER[id].name || id}</button>`).join('');
-      $('inventory').querySelectorAll('.inv-btn').forEach((b) => (b.onclick = () => { act({ type: 'power', id: b.dataset.id }); }));
-    }
-
-    // Fin de partie
-    if (v.phase === 'over') {
-      $('over').hidden = false;
-      $('overTitle').innerHTML = v.winner != null ? `<span class="sym" style="--c:${v.players[v.winner].color}">${SYM[v.players[v.winner].sym]}</span> ${esc(v.players[v.winner].name)} gagne` : 'Match nul';
-      $('againBtn').hidden = sess.kind !== 'host';
-      $('toLobbyBtn').hidden = sess.kind !== 'host';
-      $('overWait').hidden = sess.kind === 'host';
-    } else $('over').hidden = true;
-
-    // Barre des pouvoirs (liste disponible)
-    const list = v.powersOn ? v.powers : [];
-    $('powerbar').innerHTML = list.map((id) => {
-      const p = GM.POWER[id];
-      return `<div class="pw" tabindex="0"><span>${p && p.icon}</span><div class="tip" role="tooltip"><b>${p && p.name}</b>${p && p.desc}</div></div>`;
-    }).join('');
-    $('powerbar').hidden = !list.length;
-  }
-
-  function hudPacman(v) {
-    if (!v || !v.players) return;
-    $('chips').innerHTML = v.players.map((p) => {
-      const you = (sess.kind === 'client' ? p.idx === sess.myIdx : sess.seatMap && sess.seatMap.host != null && p.idx === sess.seatMap.host) ? ' <em>(toi)</em>' : '';
-      const roleIcon = p.role === 'pacman' ? '🟡' : '👻';
-      const st = p.out ? ' exclu' : '';
-      return `<div class="chip ${p.role === 'pacman' ? 'now' : ''} ${st}" style="--c:${p.color}">
-        <span class="sym">${SYM[p.idx % SYM.length]}</span><span class="nm">${esc(p.name)}${you}</span>
-        <span class="st">${roleIcon}</span><span class="inv">${p.score} pts</span></div>`;
-    }).join('');
-
-    $('goal').textContent = `Pac-Man · ${v.timeLeft ? v.timeLeft : '0'}s restants · ${v.pelletsLeft} gommes`;
-    $('roomBtn').hidden = sess.kind !== 'host';
-    $('forceBtn').hidden = true;
-    $('cheatBtn').hidden = true;
-
-    let txt = '';
-    if (v.phase === 'over') {
-      const w = v.winner != null ? v.players[v.winner] : null;
-      txt = w ? `${esc(w.name)} (${w.role === 'pacman' ? 'Pac-Man' : 'Fantôme'}) a gagné` : 'Match nul';
-    } else {
-      const pac = v.players.find((p) => p.role === 'pacman');
-      txt = pac ? `<b style="--c:${pac.color}">${esc(pac.name)} (Pac-Man)</b> · ${v.pelletsLeft} gommes restantes` : '—';
-    }
-    $('turnText').innerHTML = txt;
-    $('inventory').innerHTML = '';
-    $('powerbar').innerHTML = '';
-
-    if (v.phase === 'over') {
-      $('over').hidden = false;
-      const w = v.winner != null ? v.players[v.winner] : null;
-      $('overTitle').innerHTML = w ? `<span class="sym" style="--c:${w.color}">${SYM[w.idx % SYM.length]}</span> ${esc(w.name)} gagne` : 'Match nul';
-      $('againBtn').hidden = sess.kind !== 'host';
-      $('toLobbyBtn').hidden = sess.kind !== 'host';
-      $('overWait').hidden = sess.kind === 'host';
-    } else $('over').hidden = true;
   }
 
   function runPreview() {
@@ -1528,6 +1576,7 @@
 
   /* ---------- Toasts ---------- */
   function toast(text) {
+    if (!byId('arcade').hidden) return GM.Arcade.toast(text);
     const t = document.createElement('div');
     t.className = 'toast';
     t.textContent = text;
@@ -1633,14 +1682,29 @@
   let last = performance.now();
   let lastSend = 0;
   let lastLogic = performance.now();
+  /** Fait avancer un jeu du catalogue et envoie à chaque invité ce que lui seul a le droit de voir. */
+  function arcadeTick(g, dt, ts) {
+    g.update(dt);
+    if (!sess.net) return;
+    if (sess.plv !== g.plv) { sess.plv = g.plv; const l = g.publicPlayers(); GM.Arcade.players(l); sess.net.broadcast({ t: 'pl', l }); }
+    if (ts - lastSend < 1000 / (g.def.hz || 25)) return;
+    lastSend = ts;
+    let common = null;
+    for (const [conn, id] of sess.conns) {
+      const dc = conn.dataChannel;
+      if (dc && dc.bufferedAmount > 150000) continue; // réseau saturé : on saute une image plutôt que d'accumuler du retard
+      const i = sess.seatMap[id] == null ? -1 : sess.seatMap[id];
+      sess.net.send(conn, { t: 'as', s: g.def.perPlayer ? g.snapshot(i) : (common = common || g.snapshot(-1)) });
+    }
+  }
+
   function logic(ts) {
     const dt = Math.min(0.1, Math.max(0, (ts - lastLogic) / 1000));
     lastLogic = ts;
     if (sess && sess.game) {
       const g = sess.game;
-      const isTetris = g instanceof GM.Tetris;
-      if (isTetris) { g.update(dt); }
-      else { g.update(dt); }
+      if (g instanceof GM.ArcadeHost) { arcadeTick(g, dt, ts); return; }
+      g.update(dt);
       if (g.dirty) {
         sess.view = g.snapshot();
         if (sess.kind === 'host') {
@@ -1686,31 +1750,13 @@
     logic(performance.now());
     if (sess && sess.view && !$('game').hidden) {
       const v = sess.view;
-      const isTetris = (sess.gameId === 'tetris-multi') || (sess.game && sess.game instanceof GM.Tetris);
-      const isPacman = (sess.gameId === 'pacman-battle') || (sess.game && sess.game instanceof GM.Pacman);
-
-      if (isTetris) {
-        hudTetris(v);
-        if (sess.game && sess.game instanceof GM.Tetris) {
-          sess.game.draw(ctxGame(), renderer.W, renderer.H, { viewer: viewerIdx(v) }, v);
-        } else {
-          GM.Tetris.drawSnapshot(ctxGame(), renderer.W, renderer.H, v, { viewer: viewerIdx(v) });
-        }
-      } else if (isPacman) {
-        hudPacman(v);
-        if (sess.game && sess.game instanceof GM.Pacman) {
-          sess.game.draw(ctxGame(), renderer.W, renderer.H, { viewer: viewerIdx(v) }, v);
-        } else {
-          GM.Pacman.drawSnapshot(ctxGame(), renderer.W, renderer.H, v, { viewer: viewerIdx(v) });
-        }
-      } else {
-        hud(v);
-        renderer.draw(displayView(v), {
-          viewer: viewerIdx(v), aimX, canAim: myTurn(v), targeting: !!targeting,
-          selected: targeting ? targeting.picked : null, hoverId, preview,
-        }, dt);
-      }
+      hud(v);
+      renderer.draw(displayView(v), {
+        viewer: viewerIdx(v), aimX, canAim: myTurn(v), targeting: !!targeting,
+        selected: targeting ? targeting.picked : null, hoverId, preview,
+      }, dt);
     }
+    if (!byId('arcade').hidden) try { GM.Arcade.frame(dt); } catch (e) { if (!loop.err) { loop.err = true; console.error('Affichage du jeu :', e); } }
     requestAnimationFrame(loop);
   }
 
@@ -1728,7 +1774,7 @@
   }
 
   // Points d'entrée utilisés par le hub (hub.js)
-  GM.App = { createRoom, createGenericRoom, closeModal };
+  GM.App = { pick, openModal, closeModal };
 
   window.addEventListener('DOMContentLoaded', () => {
     startBackgroundClock();
@@ -1736,6 +1782,10 @@
     initLanding();
     initInputs();
     initChat();
+    initAdmin();
+    GM.Arcade.init();
+    GM.Dir.start();
+    setInterval(() => { publicTick(); showCd(); }, 250);
     requestAnimationFrame(loop);
   });
 })();

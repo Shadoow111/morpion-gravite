@@ -1,0 +1,342 @@
+/* Moteur commun des jeux : simulation chez l'hôte, instantanés réseau, lissage chez les invités,
+   touches réglables, sons, scores, fin de partie. Chaque jeu (js/jeux/*.js) ne fournit que ses règles et son dessin. */
+(function () {
+  'use strict';
+  const GM = (window.GM = window.GM || {});
+
+  /* ================= Outils partagés ================= */
+  const U = (GM.U = {
+    clamp: (v, a, b) => (v < a ? a : v > b ? b : v),
+    r1: (v) => Math.round(v * 10) / 10,
+    r2: (v) => Math.round(v * 100) / 100,
+    rnd: (a, b) => a + Math.random() * (b - a),
+    int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+    pick: (l) => l[Math.floor(Math.random() * l.length)],
+    shuffle(l) { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; },
+    /** Écart d'angle le plus court de a vers b. */
+    dang(a, b) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; },
+    esc: (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    /** Générateur pseudo-aléatoire à graine : hôte et invités fabriquent le même décor. */
+    seeded(s) { return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; },
+    num: (v) => typeof v === 'number' && isFinite(v),
+    /** Rectangle arrondi, sur tous les navigateurs. */
+    rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); },
+    circ(c, x, y, r) { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 6.2832); },
+    shade(hex, k) { const n = parseInt(hex.slice(1), 16); const f = (v) => U.clamp(Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k), 0, 255); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; },
+  });
+  // Touches enfoncées, sous forme de bits
+  const K = (GM.K = { U: 1, D: 2, L: 4, R: 8, F: 16, E: 32 });
+  U.dir = (k) => { let x = (k & K.R ? 1 : 0) - (k & K.L ? 1 : 0), y = (k & K.D ? 1 : 0) - (k & K.U ? 1 : 0); if (x && y) { x *= 0.7071; y *= 0.7071; } return [x, y]; };
+  U.bits = (x, y) => (x < -0.35 ? K.L : x > 0.35 ? K.R : 0) | (y < -0.35 ? K.U : y > 0.35 ? K.D : 0);
+
+  GM.ENG = {};
+  GM.engine = (id, def) => { def.id = id; GM.ENG[id] = def; };
+
+  /** Base de toutes les règles de jeu (tourne chez l'hôte, sans aucun accès à la page). */
+  GM.Base = class {
+    constructor(cfg, P) { this.cfg = cfg; this.P = P; this.teams = cfg.teams || null; this.sc = P.map(() => 0); this.t = 0; this.info = ''; this.over = null; this.turn = -1; this.events = []; this.msgs = []; }
+    say(t) { this.msgs.push(t); }
+    ev(s, x, y, d) { this.events.push({ s, x: U.r1(x || 0), y: U.r1(y || 0), d }); }
+    bot(i) { return this.P[i].type === 'bot'; }
+    ally(a, b) { return a === b || !!(this.teams && this.P[a].team === this.P[b].team); }
+    active() { return this.P.map((_, i) => i).filter((i) => !this.P[i].out); }
+    teamSum(t) { return this.P.reduce((s, p, i) => s + (p.team === t ? this.sc[i] : 0), 0); }
+    /** Meilleur score atteint (équipe ou joueur). */
+    best() { return this.teams ? Math.max(...this.teams.map((_, t) => this.teamSum(t))) : Math.max(...this.sc); }
+    nextTurn(from) { const n = this.P.length; for (let k = 1; k <= n; k++) { const j = (from + k) % n; if (!this.P[j].out) return j; } return -1; }
+    /** Termine : titre imposé, ou calculé d'après les scores. */
+    finish(title, low) {
+      if (this.over) return;
+      const s = low ? -1 : 1;
+      const r = this.P.map((_, i) => i).sort((a, b) => (this.P[a].out ? 1 : 0) - (this.P[b].out ? 1 : 0) || s * (this.sc[b] - this.sc[a]));
+      if (!title) {
+        if (this.teams) {
+          const l = this.teams.map((t, i) => [t.n, this.teamSum(i)]).sort((a, b) => s * (b[1] - a[1]));
+          title = l.length > 1 && l[0][1] === l[1][1] ? 'Égalité' : `${l[0][0]} : victoire !`;
+        } else title = r.length > 1 && this.sc[r[0]] === this.sc[r[1]] && !this.P[r[1]].out ? 'Égalité' : `${this.P[r[0]].name} gagne !`;
+      }
+      this.over = { t: title, r };
+      this.ev('win');
+    }
+    input() {} step() {} view() { return {}; } drop() {}
+  };
+
+  /* ================= Côté hôte ================= */
+  const STEP = 1 / 60;
+  GM.ArcadeHost = class {
+    constructor(def, cfg, players) {
+      this.def = def; this.cfg = cfg;
+      this.players = players;
+      for (const p of players) { p.k = 0; p.m = null; p.cheat = {}; p.out = false; }
+      this.g = def.create(cfg, players);
+      this.cd = def.nocount ? 0 : 3; this.acc = 0; this.clock = 0; this.seq = 0; this.fx = []; this.ms = []; this.plv = 1;
+    }
+    update(dt) {
+      this.clock += dt;
+      if (this.cd > 0) this.cd = Math.max(0, this.cd - dt);
+      else {
+        this.acc = Math.min(this.acc + dt, 0.12);
+        while (this.acc >= STEP) { this.acc -= STEP; if (this.g.over) break; this.g.t += STEP; this.g.step(STEP); }
+      }
+      this.flush();
+    }
+    flush() {
+      for (const e of this.g.events) { e.q = ++this.seq; e.at = this.clock; this.fx.push(e); }
+      for (const t of this.g.msgs) this.ms.push({ q: ++this.seq, t, at: this.clock });
+      this.g.events.length = 0; this.g.msgs.length = 0;
+      this.fx = this.fx.filter((e) => this.clock - e.at < 0.6).slice(-40);
+      this.ms = this.ms.filter((e) => this.clock - e.at < 2);
+    }
+    handle(a, i) {
+      const p = this.players[i];
+      if (!p || !a || typeof a !== 'object' || p.type === 'bot') return;
+      if (a.k !== undefined) { p.k = a.k & 63; return; }
+      if (a.m !== undefined) { if (Array.isArray(a.m) && a.m.length === 2 && a.m.every(U.num)) p.m = a.m; return; }
+      if (p.out && !this.def.ghosts) return;
+      if (this.cd > 0 || this.g.over) return;
+      try { this.g.input(i, a); } catch (e) { console.warn('Action refusée', e); }
+    }
+    say(t) { this.g.say(t); }
+    removePlayer(i, why) { const p = this.players[i]; if (!p || p.out) return; p.out = true; p.k = 0; this.plv++; this.g.say(`${p.name} ${why || 'quitte la partie'}`); this.g.drop(i); const l = this.g.active(); if (l.length < 2 && this.players.length > 1 && !this.g.over) this.g.finish(); }
+    toBot(i) { this.players[i].type = 'bot'; this.players[i].k = 0; this.plv++; }
+    publicPlayers() { return this.players.map((p) => ({ name: p.name, color: p.color, skin: p.skin, team: p.team, type: p.type, out: p.out })); }
+    snapshot(i) {
+      const g = this.g;
+      return { q: this.seq, g: g.view(i), sc: g.sc, inf: g.info, tu: g.turn, ov: g.over, cd: Math.ceil(this.cd), fx: this.fx, ms: this.ms, out: this.players.map((p) => (p.out ? 1 : 0)) };
+    }
+  };
+
+  /* ================= Sons (synthèse, aucun fichier) ================= */
+  let AC = null;
+  const SND = {
+    hit: [220, 90, 0.09, 'square', 0.08], shot: [620, 120, 0.09, 'sawtooth', 0.05], boom: [120, 30, 0.35, 'sawtooth', 0.14], pick: [520, 1040, 0.12, 'triangle', 0.12],
+    tick: [900, 900, 0.03, 'square', 0.04], win: [440, 1320, 0.6, 'triangle', 0.15], bad: [180, 70, 0.3, 'square', 0.1], pop: [380, 760, 0.07, 'sine', 0.16], tock: [300, 240, 0.05, 'triangle', 0.18], splash: [900, 200, 0.3, 'sine', 0.1], jump: [260, 520, 0.12, 'sine', 0.08],
+  };
+  function sfx(n) {
+    const d = SND[n];
+    if (!d || GM.muted || !(window.AudioContext || window.webkitAudioContext)) return;
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === 'suspended') { AC.resume(); return; }
+      const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+      o.type = d[3]; o.frequency.setValueAtTime(d[0], t); o.frequency.exponentialRampToValueAtTime(d[1], t + d[2]);
+      g.gain.setValueAtTime(d[4], t); g.gain.exponentialRampToValueAtTime(0.0001, t + d[2]);
+      o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d[2]);
+    } catch (e) { /* son facultatif */ }
+  }
+  GM.sfx = sfx;
+
+  /* ================= Touches réglables ================= */
+  // e.code désigne l'emplacement physique : ZQSD sur un clavier français = WASD sur un clavier anglais.
+  const DEFKEYS = { U: 'KeyW', D: 'KeyS', L: 'KeyA', R: 'KeyD', F: 'Space', E: 'KeyE' };
+  const FIXED = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R' };
+  const KNAME = { U: 'Haut / avancer', D: 'Bas / reculer', L: 'Gauche', R: 'Droite', F: 'Action / tir', E: 'Pouvoir / utiliser' };
+  let binds = Object.assign({}, DEFKEYS);
+  try { const s = JSON.parse(localStorage.getItem('mg-keys') || '{}'); for (const k in DEFKEYS) if (typeof s[k] === 'string') binds[k] = s[k]; } catch (e) { /* réglage illisible : touches par défaut */ }
+  let layout = null;
+  if (typeof navigator !== 'undefined' && navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then((m) => { layout = m; }).catch(() => {});
+  const FR = { KeyW: 'Z', KeyA: 'Q', KeyQ: 'A', KeyZ: 'W', Semicolon: 'M' };
+  const label = (code) => (code === 'Space' ? 'Espace' : (layout && layout.get(code) ? layout.get(code).toUpperCase() : FR[code] || code.replace(/^(Key|Digit)/, '')));
+  /** « {MOVE} » et « {F} »… dans un texte d'aide deviennent les touches réelles. */
+  const keyText = (s) => U.esc(s).replace(/\{MOVE\}/g, `<kbd>${['U', 'L', 'D', 'R'].map((k) => U.esc(label(binds[k]))).join('')}</kbd> ou <kbd>flèches</kbd>`).replace(/\{([UDLRFE])\}/g, (_, k) => `<kbd>${U.esc(label(binds[k]))}</kbd>`).replace(/\[([^\]]+)\]/g, '<kbd>$1</kbd>');
+  GM.keyText = keyText;
+
+  /* ================= Côté affichage (hôte et invités) ================= */
+  const $ = (id) => document.getElementById(id);
+  let S = null; // partie affichée
+  let bits = 0, sentBits = 0, sentM = '', mAt = 0;
+
+  /**
+   * o : { def, cfg, players, me, send(action), local() → instantané direct chez l'hôte ou null }
+   */
+  function open(o) {
+    close();
+    const def = o.def, root = $('arcade');
+    root.className = `screen g-${def.id} hud-${def.hud || 'top'}`;
+    const th = def.theme || {};
+    for (const k of ['bg', 'fg', 'ac', 'panel', 'font', 'rad']) root.style.setProperty('--' + k, th[k] || '');
+    if (th.gfont && !$('gf-' + def.id)) { const l = document.createElement('link'); l.id = 'gf-' + def.id; l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${th.gfont}&display=swap`; document.head.append(l); }
+    $('aui').innerHTML = ''; $('aui').className = ''; $('ainfo').innerHTML = ''; $('ahud').innerHTML = ''; $('aover').hidden = true; $('acount').hidden = true; $('atoasts').innerHTML = '';
+    S = Object.assign({ last: null, prev: null, at: 0, gap: 50, q: null, sig: '', ov: false }, o);
+    bits = sentBits = 0; sentM = '';
+    const cv = $('acv');
+    cv.hidden = !!def.dom;
+    cv.style.cursor = def.cursor || 'default';
+    const C = (S.C = {
+      me: o.me, P: o.players, cfg: o.cfg, ui: $('aui'), cv, W: 0, H: 0, cam: { s: 1, x: 0, y: 0 }, mx: 0, my: 0, down: false,
+      send: (a) => { if (S && o.me >= 0) S.send(a); }, sfx, keyText, get bits() { return bits; },
+      /** Cadre le monde w × h dans l'écran, en laissant la place aux panneaux. */
+      fit(ctx, w, h) {
+        const p = def.pad || ({ top: [64, 12, 44, 12], left: [14, 14, 44, 210], right: [14, 210, 44, 14], bottom: [14, 14, 96, 14] })[def.hud || 'top'];
+        const small = C.W < 760, q = small ? [70, 6, 60, 6] : p;
+        const s = Math.min((C.W - q[1] - q[3]) / w, (C.H - q[0] - q[2]) / h);
+        C.cam = { s, x: q[3] + (C.W - q[1] - q[3] - w * s) / 2, y: q[0] + (C.H - q[0] - q[2] - h * s) / 2 };
+        ctx.translate(C.cam.x, C.cam.y); ctx.scale(s, s);
+      },
+      world: (px, py) => [(px - C.cam.x) / C.cam.s, (py - C.cam.y) / C.cam.s],
+      name: (i) => (o.players[i] ? o.players[i].name : '?'),
+    });
+    S.inst = def.client(C);
+    const sk = def.keys || '';
+    $('akeys').innerHTML = keyText(sk);
+    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    $('apad').hidden = !(touch && def.pads);
+    if (def.pads) $('apad').querySelector('.pad-act').hidden = !/[FE]/.test(def.pads);
+    resize();
+    cv.focus && cv.focus();
+  }
+  function close() {
+    if (S && S.inst && S.inst.close) S.inst.close();
+    if (S && document.pointerLockElement) document.exitPointerLock();
+    S = null;
+  }
+  /* PC sans carte graphique : si l'affichage rame plus de deux secondes, on baisse la finesse du dessin. */
+  let scale = 1, lastAt = 0, slow = 0, seen = 0;
+  function adapt() {
+    const t = performance.now(), d = t - lastAt; lastAt = t;
+    if (d > 400 || S.def.dom) { slow = seen = 0; return; } // onglet caché ou interface sans dessin
+    slow += d; seen++;
+    if (slow < 2000) return;
+    if (slow / seen > 30 && scale > 0.5) { scale = Math.max(0.5, scale - 0.2); resize(); }
+    slow = seen = 0;
+  }
+  function resize() {
+    if (!S) return;
+    const cv = $('acv'), d = Math.min(window.devicePixelRatio || 1, 1.5) * scale;
+    S.C.W = innerWidth; S.C.H = innerHeight; S.dpr = d;
+    cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d);
+    if (S.inst.resize) S.inst.resize(innerWidth, innerHeight);
+  }
+
+  /** Nouvel instantané reçu (invité). */
+  function push(s) {
+    if (!S || !s || !s.g) return;
+    const t = performance.now();
+    S.prev = S.last; S.last = s;
+    if (S.at) S.gap = U.clamp(S.gap * 0.8 + (t - S.at) * 0.2, 16, 200);
+    S.at = t;
+  }
+  function blended() {
+    const L = S.last, A = S.prev;
+    if (!A || !S.def.lerp) return L;
+    const k = Math.min(1, (performance.now() - S.at) / S.gap);
+    if (k >= 1) return L;
+    const g = Object.assign({}, L.g);
+    for (const key of S.def.lerp) {
+      const now = L.g[key], old = A.g[key];
+      if (!now || !old) continue;
+      const mix = (n, o) => {
+        if (!o || Math.abs(n.x - o.x) + Math.abs(n.y - o.y) > (S.def.jump || 120)) return n;
+        const c = Object.assign({}, n);
+        c.x = o.x + (n.x - o.x) * k; c.y = o.y + (n.y - o.y) * k;
+        if (n.z !== undefined && o.z !== undefined) c.z = o.z + (n.z - o.z) * k;
+        if (n.a !== undefined && o.a !== undefined) c.a = o.a + U.dang(o.a, n.a) * k;
+        if (n.b && o.b && n.b.length === o.b.length && typeof n.b !== 'string') c.b = n.b.map((v, j) => o.b[j] + (v - o.b[j]) * k);
+        return c;
+      };
+      if (Array.isArray(now)) { const m = new Map(old.map((e) => [e.i, e])); g[key] = now.map((e) => mix(e, m.get(e.i))); } else g[key] = mix(now, old);
+    }
+    return Object.assign({}, L, { g });
+  }
+
+  function frame(dt) {
+    if (!S) return;
+    const s = S.local ? S.local() : S.last ? blended() : null;
+    if (!s) return;
+    adapt();
+    const I = S.inst, C = S.C;
+    C.snap = s; C.v = s.g;
+    if (S.q === null) S.q = s.q; // on ne rejoue pas les sons d'avant l'arrivée
+    let q = S.q;
+    for (const e of s.fx || []) if (e.q > S.q) { q = Math.max(q, e.q); sfx(e.s); if (I.fx) I.fx(e); }
+    for (const m of s.ms || []) if (m.q > S.q) { q = Math.max(q, m.q); toast(m.t); }
+    S.q = q;
+    // Entrées
+    if (C.me >= 0 && !(s.out || [])[C.me]) {
+      if (bits !== sentBits) { sentBits = bits; S.send({ k: bits }); }
+      const now = performance.now();
+      if (I.mouse && now - mAt > 33) { const m = I.mouse(); if (m) { const t = m.join(); if (t !== sentM) { sentM = t; mAt = now; S.send({ m }); } } }
+    }
+    if (!S.def.dom) {
+      const ctx = C.cv.getContext('2d');
+      ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+      if (S.def.clear) ctx.clearRect(0, 0, C.W, C.H);
+      ctx.save(); I.draw(ctx, C.W, C.H, s.g, dt, s); ctx.restore();
+    } else I.draw(null, C.W, C.H, s.g, dt, s);
+    hud(s);
+  }
+
+  function hud(s) {
+    const o = S, def = S.def;
+    const sig = JSON.stringify([s.sc, s.inf, s.tu, s.out, s.cd, !!s.ov, o.plv]);
+    if (sig === S.sig) return;
+    S.sig = sig;
+    const P = o.players, teams = o.cfg.teams;
+    const chip = (i) => { const p = P[i]; return `<div class="ac${i === s.tu ? ' now' : ''}${s.out[i] ? ' out' : ''}${i === o.me ? ' me' : ''}" style="--c:${p.color}"><i>${U.esc(p.skin || '')}</i><span>${U.esc(p.name)}${p.type === 'bot' ? ' 🤖' : ''}</span>${def.noscore ? '' : `<b>${U.esc(def.score ? def.score(s.sc[i]) : s.sc[i])}</b>`}</div>`; };
+    if (teams) $('ahud').innerHTML = teams.map((t, k) => `<div class="at" style="--c:${t.c}"><h4>${U.esc(t.n)}${def.noscore ? '' : ` <b>${P.reduce((a, p, i) => a + (p.team === k ? s.sc[i] : 0), 0)}</b>`}</h4>${P.map((p, i) => (p.team === k ? chip(i) : '')).join('')}</div>`).join('');
+    else { const ord = P.map((_, i) => i); if (!def.fixedOrder) ord.sort((a, b) => (def.low ? s.sc[a] - s.sc[b] : s.sc[b] - s.sc[a])); $('ahud').innerHTML = ord.map(chip).join(''); }
+    $('ainfo').textContent = s.inf || '';
+    $('ainfo').hidden = !s.inf;
+    $('acount').hidden = !s.cd; $('acount').textContent = s.cd || '';
+    if (s.cd) sfx('tick');
+    if (s.ov && !S.ov) {
+      S.ov = true;
+      if (document.pointerLockElement) document.exitPointerLock();
+      $('aoverT').textContent = s.ov.t;
+      $('aoverR').innerHTML = s.ov.r.slice(0, 10).map((i) => `<li style="--c:${P[i].color}"><i>${U.esc(P[i].skin || '')}</i><span>${U.esc(P[i].name)}</span>${def.noscore ? '' : `<b>${U.esc(def.score ? def.score(s.sc[i]) : s.sc[i])}</b>`}</li>`).join('');
+      setTimeout(() => { if (S === o) $('aover').hidden = false; }, 900);
+    }
+  }
+  function toast(t) {
+    const d = document.createElement('div'); d.className = 'atoast'; d.textContent = t; $('atoasts').append(d);
+    setTimeout(() => d.classList.add('out'), 2600); setTimeout(() => d.remove(), 3000);
+    while ($('atoasts').children.length > 4) $('atoasts').firstChild.remove();
+  }
+
+  /* ---------- Entrées ---------- */
+  const typing = () => { const a = document.activeElement; return !!a && /INPUT|SELECT|TEXTAREA/.test(a.tagName); };
+  function keyPanel() {
+    GM.App.openModal(`<h3>Touches</h3><p class="hint">Clique sur une action puis appuie sur la touche voulue. Les flèches marchent toujours.</p><div class="keylist">${Object.keys(KNAME).map((k) => `<button type="button" data-k="${k}"><span>${KNAME[k]}</span><kbd>${U.esc(label(binds[k]))}</kbd></button>`).join('')}</div><div class="actions"><button type="button" class="ghost" id="kReset">Par défaut</button><button type="button" class="big" id="kOk">Reprendre</button></div>`);
+    const save = () => { localStorage.setItem('mg-keys', JSON.stringify(binds)); if (S) $('akeys').innerHTML = keyText(S.def.keys || ''); };
+    const back = () => GM.App.closeModal();
+    $('kOk').onclick = back;
+    $('kReset').onclick = () => { binds = Object.assign({}, DEFKEYS); save(); keyPanel(); };
+    document.querySelectorAll('.keylist button').forEach((b) => (b.onclick = () => {
+      b.querySelector('kbd').textContent = '…';
+      addEventListener('keydown', (e) => {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (e.code !== 'Escape' && !FIXED[e.code]) { const old = Object.keys(binds).find((k) => binds[k] === e.code); if (old) binds[old] = binds[b.dataset.k]; binds[b.dataset.k] = e.code; save(); }
+        keyPanel();
+      }, { capture: true, once: true });
+    }));
+  }
+  const which = (code) => Object.keys(binds).find((k) => binds[k] === code) || FIXED[code];
+  function init() {
+    addEventListener('resize', resize);
+    addEventListener('blur', () => { bits = 0; });
+    addEventListener('keydown', (e) => {
+      if (!S || typing()) return;
+      if (e.key === 'Escape') { if ($('modal').hidden) keyPanel(); else GM.App.closeModal(); return; }
+      if (!$('modal').hidden) return;
+      const k = which(e.code);
+      if (k) { bits |= K[k]; if (S.def.pads || !S.def.dom) e.preventDefault(); }
+      if (!e.repeat || k === 'L' || k === 'R') if (S.inst.key && S.inst.key(k || e.code, e)) e.preventDefault();
+    });
+    addEventListener('keyup', (e) => { const k = which(e.code); if (k) bits &= ~K[k]; if (S && S.inst.keyup) S.inst.keyup(k || e.code); });
+    const cv = $('acv');
+    const pos = (e) => { const r = cv.getBoundingClientRect(); S.C.mx = e.clientX - r.left; S.C.my = e.clientY - r.top; };
+    cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    cv.addEventListener('pointerdown', (e) => { if (!S) return; if (document.activeElement && document.activeElement !== cv) document.activeElement.blur(); pos(e); S.C.down = true; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* pointeur déjà relâché */ } if (S.inst.press) S.inst.press(...S.C.world(S.C.mx, S.C.my), e.button, e); });
+    cv.addEventListener('pointermove', (e) => { if (!S) return; pos(e); if (S.inst.moved) S.inst.moved(...S.C.world(S.C.mx, S.C.my), e); });
+    const up = (e) => { if (!S || !S.C.down) return; pos(e); S.C.down = false; if (S.inst.release) S.inst.release(...S.C.world(S.C.mx, S.C.my), e.button); };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    $('apad').querySelectorAll('[data-b]').forEach((b) => {
+      const n = +b.dataset.b, name = Object.keys(K).find((k) => K[k] === n);
+      b.onpointerdown = (e) => { e.preventDefault(); bits |= n; if (S && S.inst.key) S.inst.key(name, e); };
+      b.onpointerup = b.onpointerleave = b.onpointercancel = () => { bits &= ~n; };
+    });
+    $('akeysBtn').onclick = keyPanel;
+  }
+
+  GM.Arcade = { open, close, push, frame, init, resize, toast, players(l) { if (S) { l.forEach((p, i) => { if (S.players[i]) Object.assign(S.players[i], p); }); S.plv = (S.plv || 0) + 1; } }, get state() { return S; } };
+})();

@@ -1,23 +1,23 @@
-# Morpion Gravité
+# MultiJeux
 
-Un morpion sans colonnes : les pions tombent dans une cuve, roulent et s'empilent librement, seuls les bords du plateau les retiennent. Le premier joueur qui fait se toucher **5 de ses pions** (réglable) gagne.
+Vingt-deux jeux multijoueurs dans le navigateur, sans installation ni compte : entre amis, avec des inconnus ou contre des bots.
 
 **Jouer :** https://shadoow111.github.io/morpion-gravite/
 
-## Parties et salon
+## Deux façons de jouer
 
-En ouvrant le jeu, on choisit de **créer une partie** ou d'en **rejoindre** une avec son code. Le créateur reçoit un lien à partager : l'ouvrir fait entrer directement dans sa partie.
+- **Partie rapide** : clique sur un jeu. On rejoint la salle publique (ou on l'ouvre), et la partie démarre seule après un compte à rebours dès qu'il y a assez de monde. Réglages par défaut, non modifiables. Le compteur d'une vignette montre les joueurs en attente sur le nombre de places.
+- **Partie privée** : « Créer une partie », puis partage le lien ou le code (mot de passe facultatif). L'hôte clique sur un jeu, règle la partie, glisse les pseudos d'une équipe à l'autre ou vers les spectateurs, puis lance. Tout le monde le suit d'un jeu à l'autre. Il peut rendre muet, exclure ou bannir.
 
-- L'hôte est le seul à régler la partie (plateau, victoire, pouvoirs, nombre de joueurs).
-- Le nombre de joueurs ajoute ou retire des places. Les places se remplissent dans l'ordre d'arrivée ; ceux qui arrivent quand tout est pris deviennent spectateurs et regardent sans pouvoir jouer.
-- L'hôte fait passer quelqu'un de joueur à spectateur et inversement (glisser-déposer ou boutons), et peut exclure ou bannir.
-- Pendant la partie, l'hôte peut aussi exclure un joueur en cliquant sur sa pastille (ou via le bouton Salon) : ses pions restent, son tour est sauté.
-- L'ordre de passage est tiré au sort au lancement de chaque partie, puis reste le même tour après tour.
-- Un chat texte (bulle 💬) relie tous les participants, joueurs comme spectateurs. Le pseudo de l'hôte est souligné.
-- Une place peut aussi être jouée par un bot ou par quelqu'un sur l'écran de l'hôte.
-- Mot de passe facultatif (aucun par défaut), demandé avant d'entrer.
+Les places libres sont jouées par des bots (trois niveaux). Les touches sont affichées en jeu ; Échap permet de les changer.
 
-## Ce qu'il y a dedans
+## Les jeux
+
+Morpion sans gravité, Chantier de Briques, Gare aux Chats, Riposte (tir 3D), Chars dans la Brume, Essaim Stellaire, Abysse-7 (rôle caché), Bowling, Docteur Boulon, et aussi : mini-golf, palet, bataille navale mobile, serpents, raquettes, taupes, Le Mot de Trop, couteaux, toupies, Qui se cache ?, fléchettes, Phrases à Trous, Boule Clicker.
+
+## Morpion sans gravité
+
+Les pions tombent dans une cuve, roulent et s'empilent librement. Le premier qui fait se toucher **5 de ses pions** (réglable) gagne.
 
 - De 1 joueur (contre un bot) à 8 joueurs, humains ou bots, sur le même écran ou **en ligne** (lien d'invitation, connexion pair-à-pair).
 - Plateau réglable (8 × 6 par défaut, bien plus grand si on veut : les pions rétrécissent à l'écran), avec des tailles et un nombre de pions conseillés selon le nombre de joueurs.
@@ -45,14 +45,19 @@ En ouvrant le jeu, on choisit de **créer une partie** ou d'en **rejoindre** une
 | 🌑 Ténèbres | Les autres ne voient que la lueur des pions pendant un tour |
 | 🎨 Daltonien | Un joueur voit tous les pions avec une couleur et un logo au hasard pendant un tour |
 
-## Panneau de triche (tests)
+## Panneau admin et triche
 
-Un joueur dont le pseudo est exactement **admin** voit en partie un bouton **🛠 Triche** : se donner un pouvoir, jouer à la place d'un autre joueur ou d'un bot, changer les réglages en direct (gravité, adhérence, victoire, boîtes, pouvoirs), forcer la fin du tour, faire apparaître une boîte, et deux farces. Le badge 🛠 à côté d'un pseudo montre à tout le monde qui y a accès. L'hôte vérifie le pseudo avant d'appliquer chaque action.
+- Dans tous les jeux sauf le morpion, le code **↑ ↑ ↓ ↓ ← → ← →** ouvre le panneau admin 🛠 : réglages modifiables même en partie rapide, et triches (viser tout seul et voir à travers les murs dans Riposte, vision totale dans les Chars).
+- Morpion : un joueur dont le pseudo est exactement **admin** voit en partie un bouton **🛠 Triche** : se donner un pouvoir, jouer à la place d'un autre joueur ou d'un bot, changer les réglages en direct (gravité, adhérence, victoire, boîtes, pouvoirs), forcer la fin du tour, faire apparaître une boîte, et deux farces. Le badge 🛠 à côté d'un pseudo montre à tout le monde qui y a accès. L'hôte vérifie le pseudo avant d'appliquer chaque action.
 
-## Lancer en local
+## Lancer et tester en local
 
-Aucune installation : ouvre `index.html` dans un navigateur, ou sers le dossier (`python -m http.server`). Le jeu en ligne a besoin d'une connexion internet (PeerJS).
+Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:8123. Le jeu en ligne a besoin d'internet (PeerJS).
+
+- `node tests/simuler.js [jeu…]` : des bots jouent chaque jeu jusqu'au bout.
+- `node tests/visuel.js <dossier> [jeu…]` : une capture par jeu.
+- `node tests/reseau.js prive`, `public` ou `jeux <jeu…>` : deux navigateurs en vrai réseau.
 
 ## Technique
 
-HTML, CSS et JavaScript sans dépendance de build. Moteur physique maison (cercles, impulsions, frottement), déterministe pour que le pion fantôme tombe exactement où le vrai tombera. En ligne, l'hôte fait tourner la partie et envoie l'état aux invités.
+HTML, CSS et JavaScript sans compilation. L'hôte fait tourner la partie et n'envoie à chacun que ce qu'il a le droit de voir ; si l'hôte part, la partie s'arrête. Moteur commun dans `js/arcade.js`, un fichier par jeu dans `js/jeux/`, catalogue et réglages dans `js/games-list.js`, réseau et annuaire des joueurs dans `js/net.js`.

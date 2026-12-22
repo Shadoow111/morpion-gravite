@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#2D44D0">
-  <title>MultiJeux – Centre de jeux entre amis</title>
-  <meta name="description" content="Morpion à gravité, de 1 à 8 joueurs, en local ou en ligne, avec des pouvoirs.">
+  <title>MultiJeux : 22 jeux entre amis</title>
+  <meta name="description" content="Vingt-deux jeux multijoueurs gratuits dans le navigateur : adresse, tir, réflexion, soirée. Entre amis, avec des inconnus ou contre des bots.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23FF4D6D'/><path d='M30 30L70 70M70 30L30 70' stroke='white' stroke-width='12' stroke-linecap='round'/></svg>">
   <!-- CSP : seuls ce site, PeerJS (unpkg + serveur 0.peerjs.com), Google Fonts et l'intégration YouTube de la farce sont autorisés. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://*.metered.live; frame-src https://www.youtube.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -14,44 +14,37 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/jeux.css">
 </head>
 <body>
 
-<!-- HUB : grille de jeux -->
+<!-- ACCUEIL : profil, partie privée, grille des jeux -->
 <div id="hub" class="screen">
   <header class="hub-head">
-    <h1>MultiJeux</h1>
-    <p class="hub-tagline">Choisis un jeu, rejoins ou crée une partie, et joue entre amis.</p>
-  </header>
-  <main class="hub-grid" id="hubGrid" role="list"></main>
-  <aside class="hub-side">
-    <div class="profile">
-      <label for="meName">Ton pseudo</label>
-      <div class="row tight">
-        <input type="color" id="meColor" aria-label="Ta couleur">
-        <input id="meName" maxlength="16" autocomplete="nickname">
+    <div class="hub-title"><h1>MultiJeux</h1><p id="hubTag"></p></div>
+    <div class="hub-me">
+      <button type="button" id="meSkin" class="skinbtn" aria-label="Choisir ton avatar"></button>
+      <input id="meName" maxlength="16" autocomplete="nickname" aria-label="Ton pseudo">
+      <input type="color" id="meColor" aria-label="Ta couleur">
+    </div>
+    <div id="entry">
+      <button type="button" id="createBtn" class="big">Créer une partie privée</button>
+      <form id="joinForm" autocomplete="off">
+        <input id="joinCode" maxlength="5" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="Code" aria-label="Code de la partie">
+        <button type="submit" class="dark">Rejoindre</button>
+      </form>
+      <div id="passBox" hidden>
+        <input id="joinPass" type="password" maxlength="32" placeholder="Mot de passe" aria-label="Mot de passe de la partie">
+        <button type="button" id="passBtn" class="dark">Entrer</button>
       </div>
     </div>
-    <p class="hint">Ton pseudo et ta couleur seront utilisés dans tous les salons.</p>
-    <form id="joinForm" class="join" autocomplete="off">
-      <label for="joinCode">Code de la partie</label>
-      <div class="row tight">
-        <input id="joinCode" maxlength="5" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="ABCDE">
-        <button type="submit" class="dark">Rejoindre</button>
-      </div>
-      <div id="passBox" hidden>
-        <label for="joinPass">Mot de passe</label>
-        <div class="row tight">
-          <input id="joinPass" type="password" maxlength="32">
-          <button type="button" id="passBtn" class="dark">Entrer</button>
-        </div>
-      </div>
-    </form>
-    <p id="setupMsg" class="msg" role="status"></p>
-  </aside>
+  </header>
+  <p id="setupMsg" class="msg" role="status"></p>
+  <section id="party" hidden aria-label="Ta partie"></section>
+  <main class="hub-grid" id="hubGrid" role="list"></main>
 </div>
 
-<!-- SALON GÉNÉRIQUE (utilisé pour tous les jeux sauf morpion qui garde son salon) -->
+<!-- SALON COMMUN À TOUS LES JEUX (le morpion privé garde le sien, plus bas) -->
 <div id="lobby" class="screen" hidden>
   <header class="lobby-head">
     <div>
@@ -63,38 +56,36 @@
       <button id="copyLink" type="button">Copier le lien</button>
     </div>
   </header>
-
+  <section id="lobbyGame"></section>
+  <p class="lobby-keys"><b>Touches</b> <span id="lobbyKeys"></span></p>
   <div class="lobby-grid">
     <section class="panel" aria-labelledby="hPlayers">
-      <div class="panel-head">
-        <h3 id="hPlayers">Joueurs</h3>
-        <select id="count" aria-label="Nombre de joueurs" hidden></select>
-      </div>
+      <div class="panel-head"><h3 id="hPlayers">Joueurs</h3><select id="count" aria-label="Nombre de places" hidden></select></div>
       <ol id="seatList" class="seats"></ol>
       <div class="me-row">
         <span>Toi :</span>
-        <input type="color" id="lobbyColor" aria-label="Ta couleur">
+        <button type="button" id="lobbySkin" class="skinbtn" aria-label="Choisir ton avatar"></button>
         <input id="lobbyName" maxlength="16" aria-label="Ton pseudo">
+        <input type="color" id="lobbyColor" aria-label="Ta couleur">
       </div>
     </section>
-
     <section class="panel" aria-labelledby="hSpec">
       <div class="panel-head"><h3 id="hSpec">Spectateurs</h3></div>
       <ul id="specList" class="specs"></ul>
       <p class="hint" id="specHint"></p>
     </section>
-
     <section class="panel settings" aria-labelledby="hSettings">
       <div class="panel-head"><h3 id="hSettings">Réglages</h3></div>
       <div id="settingsForm"></div>
       <div id="settingsView" class="settings-view" hidden></div>
     </section>
   </div>
-
   <footer class="lobby-foot">
     <p id="lobbyMsg" class="msg" role="status"></p>
     <div class="actions">
-      <button id="lobbyBack" class="ghost" type="button">Quitter le salon</button>
+      <button id="lobbyBack" class="ghost" type="button">Quitter</button>
+      <button id="lobbyChange" class="ghost" type="button" hidden>Changer de jeu</button>
+      <button id="lobbySolo" class="big" type="button" hidden>Jouer tout de suite avec des bots</button>
       <button id="lobbyStart" class="big" type="button">Lancer la partie</button>
     </div>
   </footer>
@@ -122,6 +113,7 @@
       <ol id="seatListM" class="seats"></ol>
       <div class="me-row">
         <span>Toi :</span>
+        <button type="button" id="lobbySkinM" class="skinbtn" aria-label="Choisir ton avatar"></button>
         <input type="color" id="lobbyColorM" aria-label="Ta couleur">
         <input id="lobbyNameM" maxlength="16" aria-label="Ton pseudo">
       </div>
@@ -202,6 +194,7 @@
     <p id="lobbyMsgM" class="msg" role="status"></p>
     <div class="actions">
       <button id="lobbyBackM" class="ghost" type="button">Quitter le salon</button>
+      <button id="lobbyChangeM" class="ghost" type="button" hidden>Changer de jeu</button>
       <button id="lobbyStartM" class="big" type="button">Lancer la partie</button>
     </div>
   </footer>
@@ -244,6 +237,33 @@
   </footer>
 </div>
 
+<!-- JEUX DU CATALOGUE : chaque jeu habille cet écran (variables CSS + classe g-<jeu>) -->
+<div id="arcade" class="screen" hidden>
+  <canvas id="acv" tabindex="-1"></canvas>
+  <div id="aui"></div>
+  <div id="ahud" aria-label="Scores"></div>
+  <div id="ainfo" role="status" hidden></div>
+  <p id="akeys"></p>
+  <div id="apad" hidden>
+    <div class="pad-dir"><button type="button" data-b="1" aria-label="Haut">▲</button><button type="button" data-b="4" aria-label="Gauche">◀</button><button type="button" data-b="8" aria-label="Droite">▶</button><button type="button" data-b="2" aria-label="Bas">▼</button></div>
+    <div class="pad-act"><button type="button" data-b="32" aria-label="Pouvoir">E</button><button type="button" data-b="16" aria-label="Action">●</button></div>
+  </div>
+  <div id="atools">
+    <button type="button" id="aAdmin" hidden title="Panneau admin">🛠</button>
+    <button type="button" id="aMute" title="Son" aria-label="Son">🔊</button>
+    <button type="button" id="akeysBtn" title="Touches (Échap)" aria-label="Touches">⌨</button>
+    <button type="button" id="aRoom" title="Participants" hidden>Joueurs</button>
+    <button type="button" id="aQuit">Quitter</button>
+  </div>
+  <div id="atoasts" aria-live="polite"></div>
+  <div id="acount" hidden></div>
+  <div id="aover" hidden><div class="aover-card">
+    <h2 id="aoverT"></h2><ol id="aoverR"></ol>
+    <div class="actions"><button type="button" id="aAgain" class="big">Rejouer</button><button type="button" id="aLobby" class="ghost">Réglages</button><button type="button" id="aChange" class="ghost">Changer de jeu</button><button type="button" id="aQuit2" class="ghost">Quitter</button></div>
+    <p id="aWait" hidden></p>
+  </div></div>
+</div>
+
 <!-- Chat -->
 <div id="chat" hidden>
   <div id="chatPanel" hidden>
@@ -266,13 +286,33 @@
 <script src="js/physics.js" defer></script>
 <script src="js/powers.js" defer></script>
 <script src="js/game.js" defer></script>
-<script src="js/tetris.js" defer></script>
-<script src="js/pacman.js" defer></script>
+<script src="js/arcade.js" defer></script>
 <script src="js/games-list.js" defer></script>
-<script src="js/hub.js" defer></script>
+<script src="js/jeux/abysse.js" defer></script>
+<script src="js/jeux/boule.js" defer></script>
+<script src="js/jeux/boulon.js" defer></script>
+<script src="js/jeux/bowling.js" defer></script>
+<script src="js/jeux/briques.js" defer></script>
+<script src="js/jeux/chars.js" defer></script>
+<script src="js/jeux/couteaux.js" defer></script>
+<script src="js/jeux/essaim.js" defer></script>
+<script src="js/jeux/flechettes.js" defer></script>
+<script src="js/jeux/golf.js" defer></script>
+<script src="js/jeux/hockey.js" defer></script>
+<script src="js/jeux/intrus.js" defer></script>
+<script src="js/jeux/navale.js" defer></script>
+<script src="js/jeux/phrases.js" defer></script>
+<script src="js/jeux/quicache.js" defer></script>
+<script src="js/jeux/raquettes.js" defer></script>
+<script src="js/jeux/riposte.js" defer></script>
+<script src="js/jeux/serpents.js" defer></script>
+<script src="js/jeux/souris.js" defer></script>
+<script src="js/jeux/taupes.js" defer></script>
+<script src="js/jeux/toupies.js" defer></script>
 <script src="js/render.js" defer></script>
 <script src="js/turn-config.js" defer></script>
 <script src="js/net.js" defer></script>
+<script src="js/hub.js" defer></script>
 <script src="js/extras.js" defer></script>
 <script src="js/main.js" defer></script>
 </body>
