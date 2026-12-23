@@ -4,6 +4,8 @@ Trente-six jeux multijoueurs dans le navigateur, sans installation ni compte : e
 
 **Jouer :** https://shadoow111.github.io/morpion-gravite/
 
+**Appli Android :** [multijeux.apk](https://shadoow111.github.io/morpion-gravite/app/multijeux.apk) (Android 8 ou plus). Elle affiche le site en plein écran : chaque mise à jour du site arrive toute seule dans l'appli.
+
 ## Deux façons de jouer
 
 - **Partie rapide** : clique sur un jeu. On rejoint la salle publique (ou on l'ouvre), et la partie démarre seule après un compte à rebours dès qu'il y a assez de monde. Réglages par défaut, non modifiables. Le compteur d'une vignette montre les joueurs en attente sur le nombre de places.
@@ -68,6 +70,10 @@ Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:
 - `node tests/visuel.js <dossier> [jeu…]` : une capture par jeu.
 - `node tests/fantome.js` : l’hébergeur d’une partie publique disparaît brutalement, les autres se retrouvent.
 - `node tests/reseau.js prive`, `public`, `jeux <jeu…>` ou `actions 1|2` : deux navigateurs en vrai réseau.
+
+## Appli Android
+
+`android/construire.sh <version>` fabrique et signe `app/multijeux.apk` et écrit `app/version.txt`, que l'appli consulte pour proposer une nouvelle enveloppe. À relancer seulement si le dossier `android/` change. Essai dans un émulateur : `gh workflow run essai-appli.yml`.
 
 ## Technique
 
