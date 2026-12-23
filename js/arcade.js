@@ -177,7 +177,8 @@
   /* ================= Côté affichage (hôte et invités) ================= */
   const $ = (id) => document.getElementById(id);
   let S = null; // partie affichée
-  const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; // téléphone ou tablette
+  const TOUCH = (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches)
+    || (typeof navigator === 'object' && navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent)); // téléphone ou tablette, même s'il annonce aussi une souris ou un stylet
   let bits = 0, sentBits = 0, sentM = '', mAt = 0;
 
   /**
