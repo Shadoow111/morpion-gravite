@@ -222,6 +222,20 @@
   GM.modeOf = (g, st) => g.modes.find((m) => m.v === st.mode) || g.modes[0];
   GM.teamsOf = (g, st) => { const t = GM.modeOf(g, st).teams; return !t ? null : Array.isArray(t) ? t.map((x) => (x.capK ? Object.assign({}, x, { cap: st[x.capK] || 1 }) : x)) : TEAMS.slice(0, t === 'n' ? st.nTeams || 2 : t); };
   GM.gameConfig = (g, st) => { const c = { mode: GM.modeOf(g, st).v }; for (const p of g.params) c[p.k] = GM.cleanParam(p, st[p.k]); c.bot = { easy: 0, normal: 1, hard: 2 }[c.botLevel]; c.teams = GM.teamsOf(g, c); return c; };
+  /** Camps d'une partie publique. voeux : camp voulu par chaque joueur (-1 : au hasard) ; des bots s'ajoutent (max places) pour contenter tout le monde.
+   *  Renvoie une équipe par place (joueurs d'abord, puis bots) et les joueurs dont le vœu a perdu au tirage. */
+  GM.camps = (T, voeux, need, max) => {
+    const U = GM.U, v = voeux.map((x) => (Number.isInteger(x) && T[x] ? x : -1)), libres = T.filter((x) => !x.cap).length, limite = T.some((x) => x.cap), perdus = [];
+    const c = (t) => v.filter((x) => x === t).length, perdre = (t) => { const i = U.pick(v.map((x, k) => k).filter((k) => v[k] === t)); v[i] = -1; perdus.push(i); };
+    T.forEach((x, t) => { const m = x.capK ? Math.floor(max / 2) : x.cap || (limite ? max - 1 : Math.ceil(max / libres)); while (c(t) > m) perdre(t); });
+    // assez de places pour que chaque camp ait quelqu'un, et que les équipes restent équilibrées
+    const vides = () => T.filter((x, t) => !c(t)).length, pris = () => v.filter((x) => x >= 0).length;
+    let n = Math.max(v.length, need, pris() + vides()); T.forEach((x, t) => { n = Math.max(n, x.capK ? 2 * c(t) : x.cap ? 0 : limite ? 0 : c(t) * libres); });
+    n = Math.min(n, max); while (pris() + vides() > n) perdre(T.map((x, t) => t).sort((a, b) => c(b) - c(a))[0]);
+    while (v.length < n) v.push(-1);
+    for (const i of U.shuffle(v.map((x, k) => k).filter((k) => v[k] < 0))) { const l = T.map((x, t) => t), q = l.filter((t) => T[t].cap && c(t) < (T[t].capK ? 1 : T[t].cap)); v[i] = q.length ? q[0] : l.filter((t) => !T[t].cap).sort((a, b) => c(a) - c(b))[0]; }
+    return { eq: v, perdus };
+  };
   /** Équipe d'office de la place i : les équipes à places limitées d'abord, puis à tour de rôle. */
   GM.autoTeam = (teams, n, i) => { let k = i; for (let t = 0; t < teams.length; t++) if (teams[t].cap) { const c = Math.max(1, Math.min(teams[t].cap, n - 1)); if (k < c) return t; k -= c; } const o = teams.map((t, j) => j).filter((j) => !teams[j].cap); return o[k % o.length]; };
 })();

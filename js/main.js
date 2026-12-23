@@ -239,6 +239,19 @@
     if (n && sess.members.every((m) => sess.solo.has(m.id))) return startGame();
     if (sess.cdAt && now >= sess.cdAt) startGame();
   }
+  /** Partie publique : chacun a pu choisir son camp dans le salon ; les autres et les bots se répartissent autour. */
+  function repartirCamps(g) {
+    sess.campMsg = '';
+    if (g.special) return;
+    for (const p of g.params) if (p.eq && GM.modeOf(g, sess.settings).teams instanceof Array) sess.settings[p.k] = p.def;
+    const T = curTeams(), fixe = GM.modeOf(g, sess.settings).n;
+    if (!T) return;
+    const ms = sess.members.slice(0, fixe || g.max), r = GM.camps(T, ms.map((m) => m.camp), fixe || needed(g, sess.settings), fixe || g.max);
+    sess.seats = r.eq.map((team, i) => (ms[i] ? { kind: 'member', id: ms[i].id, team } : { kind: 'open', team }));
+    T.forEach((x, t) => { if (x.capK) sess.settings[x.capK] = r.eq.filter((e) => e === t).length; });
+    if (r.perdus.length) sess.campMsg = `Camp trop demandé, tirage au sort : ${r.perdus.map((i) => `${ms[i].name} joue « ${T[r.eq[i]].n} »`).join(', ')}`;
+  }
+  function choisirCamp(id, t) { const m = member(id), T = curTeams(); if (!m || !T || !sess.pub || sess.phase !== 'lobby' || !(t === -1 || (Number.isInteger(t) && T[t]))) return; m.camp = t; broadcastRoom(); }
   function wantBots(id) { if (sess.pub && sess.phase === 'lobby') { sess.solo.add(id); broadcastRoom(); } }
 
   const member = (id) => sess.members.find((m) => m.id === id);
@@ -298,7 +311,8 @@
     if (!T) { S.forEach((s) => { delete s.team; }); return; }
     const n = T.map(() => 0), lim = T.map((x) => (x.cap ? Math.max(1, Math.min(x.cap, S.length - 1)) : 0)); // il reste toujours quelqu'un en face
     for (const s of S) { if (s.team === undefined || !T[s.team] || (lim[s.team] && n[s.team] >= lim[s.team])) s.team = -1; else n[s.team]++; }
-    S.forEach((s) => {
+    // ordre tiré au sort : ce n'est pas toujours le premier arrivé qui prend le rôle à part (chercheur, souris…)
+    GM.U.shuffle(S.slice()).forEach((s) => {
       if (s.team >= 0) return;
       let t = T.findIndex((x, k) => n[k] < lim[k]);
       if (t < 0) t = T.map((x, k) => k).filter((k) => !T[k].cap).sort((a, b) => n[a] - n[b])[0];
@@ -340,7 +354,7 @@
     return {
       code: sess.code, hasPassword: !!sess.password, phase: sess.phase, settings: sess.settings, offline: sess.offline,
       pub: sess.pub, cd: sess.cdAt ? Math.max(0, sess.cdAt - Date.now()) : 0, solo: [...sess.solo],
-      members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, skin: m.skin || '', isHost: !!m.isHost, muted: isMuted(m) })),
+      members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, skin: m.skin || '', isHost: !!m.isHost, muted: isMuted(m), camp: m.camp >= 0 ? m.camp : -1 })),
       seats: sess.seats.map((s, i) => Object.assign({ kind: s.kind, id: s.id, team: s.team, lv: s.lv }, seatPlayer(s, i))),
       seatMap: sess.seatMap, gameId: sess.gameId,
     };
@@ -403,6 +417,7 @@
       mm.skin = cleanSkin(m.skin);
       broadcastRoom();
     } else if (m.t === 'solo') wantBots(id);
+    else if (m.t === 'camp') choisirCamp(id, m.v);
     else if (m.t === 'adm') adminApply(m, sess.seatMap[id]);
     else if (m.t === 'act' && sess.game && m.a) {
       const idx = sess.seatMap[id];
@@ -507,6 +522,7 @@
       const g = GM.GAME_BY_ID[sess.gameId], n = Math.max(sess.members.length, needed(g, sess.settings));
       resizeSeats(GM.modeOf(g, sess.settings).n || Math.min(n, g.max));
       autofill();
+      repartirCamps(g);
       if (isMorpion()) { const r = GM.RECO[sess.seats.length]; Object.assign(sess.settings, { count: sess.seats.length, cols: r.cols, rows: r.rows, winCount: r.win }); }
       sess.solo = new Set(); sess.cdAt = 0; sess.endAt = 0;
     }
@@ -558,6 +574,7 @@
     sess.game = new GM.ArcadeHost(def, cfg, players);
     sess.gameNo = (sess.gameNo || 0) + 1;
     broadcastRoom();
+    if (sess.campMsg) { sess.game.say(sess.campMsg); sess.campMsg = ''; }
     if (sess.net) sess.net.broadcast(arcadeStart());
     enterArcade(cfg, sess.game.publicPlayers());
   }
@@ -586,7 +603,7 @@
     sess.game = null;
     sess.view = null;
     sess.seatMap = {};
-    if (sess.pub) resizeSeats(GM.GAME_BY_ID[sess.gameId].max);
+    if (sess.pub) { const g = GM.GAME_BY_ID[sess.gameId]; resizeSeats(g.max); for (const p of g.params) if (p.k === 'nbCherche') sess.settings[p.k] = p.def; }
     autofill();
     broadcastRoom();
     show('lobby');
@@ -819,6 +836,16 @@
     ol.innerHTML = '';
     const T = curTeams2(room);
     const list = room.seats.map((s, i) => [s, i]).filter(([s]) => !sess.pub || s.kind === 'member');
+    // Partie publique : on range les joueurs par camp voulu, « Au hasard » en dernier
+    const auChoix = !!(T && sess.pub), voeu = (id) => { const m = room.members.find((x) => x.id === id), c = m ? m.camp : -1; return Number.isInteger(c) && T[c] ? c : -1; };
+    byId('campBox').hidden = !auChoix;
+    if (auChoix) {
+      for (const [s] of list) { const c = voeu(s.id); s.team = c < 0 ? T.length : c; }
+      T.push({ n: 'Au hasard', c: '#C7CDEE', hasard: true });
+      const mien = voeu(me);
+      byId('campBox').innerHTML = `<b>Choisis ton camp</b><div class="modes gmodes">${T.map((x, t) => { const v = x.hasard ? -1 : t; return `<button type="button" class="mode ${v === mien ? 'on' : ''}" aria-pressed="${v === mien}" data-camp="${v}">${esc(x.n)}</button>`; }).join('')}</div>`;
+      byId('campBox').querySelectorAll('[data-camp]').forEach((b) => (b.onclick = () => { const v = +b.dataset.camp; if (sess.kind === 'host') choisirCamp('host', v); else sess.net.send({ t: 'camp', v }); }));
+    }
     if (T) list.sort((a, b) => a[0].team - b[0].team);
     let lastT = -1;
     list.forEach(([s, i]) => {
@@ -896,7 +923,7 @@
     li.className = 'team';
     li.style.setProperty('--c', T[t].c);
     li.dataset.team = t;
-    const n = room.seats.filter((s) => s.team === t).length;
+    const n = room.seats.filter((s) => s.team === t && (!sess.pub || s.kind === 'member')).length;
     li.innerHTML = `<b>${esc(T[t].n)}</b> <small>${n}${T[t].cap && !T[t].capK ? '/' + T[t].cap : ''}${edit && !n ? ' · glisse un joueur ici' : ''}</small>`;
     ol.append(li);
   }

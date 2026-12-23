@@ -54,6 +54,7 @@
 kbd { font: inherit; font-weight: 700; font-size: 0.9em; border: 1.5px solid currentColor; border-bottom-width: 3px; border-radius: 6px; padding: 0 6px; white-space: nowrap; }
 .team { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; padding: 6px 12px; border-radius: 10px; background: var(--c); color: #14183a; font-size: 18px; }
 .seat .sym { font-size: 16px; } .seat-team { max-width: 104px; }
+#campBox > b { display: block; margin-bottom: 6px; } #campBox .modes { margin-bottom: 8px; }
 .gmodes { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 .prm { padding: 7px 0; border-bottom: 1px solid var(--line); font-weight: 600; }
 .prm label { display: block; } .prm.sel label { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .prm label.check { display: flex; }

@@ -1,4 +1,4 @@
-/* Deux navigateurs en vrai réseau : node tests/reseau.js <prive|public|jeux> [jeu…]  (serveur local sur le port 8123) */
+/* Deux navigateurs en vrai réseau : node tests/reseau.js <prive|public|camps|jeux> [jeu…]  (serveur local sur le port 8123) */
 const { chromium } = require('/home/shadoow/projets/tiktok/node_modules/playwright'), what = process.argv[2], games = process.argv.slice(3);
 const ok = (c, t) => { console.log((c ? 'ok   ' : 'RATÉ ') + t); if (!c) process.exitCode = 1; };
 (async () => {
@@ -18,6 +18,15 @@ const ok = (c, t) => { console.log((c ? 'ok   ' : 'RATÉ ') + t); if (!c) proces
       const C = await open('Cléo'); await C.waitForTimeout(1500); await C.click(`[data-game="${g}"] .gplay`); ok(await wait(C, () => !document.getElementById('lobby').hidden), 'C ouvre une autre salle, la première étant en jeu');
       await C.click('#lobbySolo'); ok(await vis(C, 'arcade'), 'C joue tout de suite avec des bots');
       await A.close(); ok(await wait(B, () => !document.getElementById('lobby').hidden), 'l’hôte part : B est replacé dans un salon');
+    } else if (what === 'camps') {
+      // chacun choisit son camp dans une partie publique, sans hôte : node tests/reseau.js camps <jeu> <camp de A> <camp de B>
+      const [g = 'cache', ca = '1', cb = '1'] = games, camp = (p, n) => p.evaluate((x) => { const s = GM.Arcade.state; return s.C.P[s.C.me].team === x; }, +n), enJeu = (p) => wait(p, () => GM.Arcade.state && GM.Arcade.state.C.me >= 0 && !document.getElementById("arcade").hidden);
+      const A = await open('Ana'); await A.waitForTimeout(1200); await A.click(`[data-game="${g}"] .gplay`); ok(await vis(A, 'campBox'), `${g} : A peut choisir`);
+      const B = await open('Ben'); await B.waitForTimeout(1200); await B.click(`[data-game="${g}"] .gplay`); ok(await vis(B, 'campBox'), `${g} : B (invité) peut choisir`);
+      ok(await wait(A, () => /Ben/.test(document.getElementById('seatList').textContent)), 'dans la même salle');
+      await A.click(`[data-camp="${ca}"]`); await B.click(`[data-camp="${cb}"]`); ok(await wait(A, (c) => { let t = -1; for (const li of document.querySelectorAll('#seatList li')) { if (li.classList.contains('team')) t++; else if (/Ben/.test(li.textContent)) return t === +c; } return false; }, cb), 'A voit le camp choisi par B');
+      await B.screenshot({ path: `/tmp/camps-${g}.png` }); await A.click('#lobbySolo'); await B.click('#lobbySolo'); ok(await enJeu(A) && await enJeu(B), 'partie lancée'); const ra = await camp(A, ca), rb = await camp(B, cb);
+      if (g === 'souris' && ca === '0' && cb === '0') ok(ra !== rb, 'souris demandée deux fois : une seule l’obtient'); else ok(ra && rb, `camps respectés (A ${ca}, B ${cb})`);
     } else {
       const A = await open('Ana'); await A.waitForTimeout(800); await A.click('#createBtn'); ok(await wait(A, () => document.querySelector('#party h2 span')), 'partie privée créée');
       const code = await A.textContent('#party h2 span'); if (what === 'prive') { await A.fill('#pPass', 'secret'); await A.press('#pPass', 'Enter'); }
