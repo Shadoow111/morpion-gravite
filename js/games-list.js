@@ -9,11 +9,11 @@
   const B = (k, l, def, help) => ({ k, l, t: 'b', def: !!def, help: help || '' });
   /** Réglage limité à certains modes. */
   const O = (p, only) => Object.assign(p, { only });
-  /** n : nombre de places imposé. teams : 2, 'n' (réglable) ou une liste d'équipes (cap = places max.). */
+  /** n : nombre de places imposé. teams : 2, 'n' (réglable) ou une liste d'équipes (cap = places max., capK = réglage qui les fixe). */
   const M = (v, l, o) => Object.assign({ v, l }, o);
   const FFA = M('ffa', 'Chacun pour soi'), T2 = M('teams', 'Équipe contre équipe', { teams: 2 }), TN = M('teams', 'Équipe contre équipe', { teams: 'n' });
   const DUEL = [M('duel', '1 contre 1', { teams: 2, n: 2 }), M('double', '2 contre 2', { teams: 2, n: 4 })];
-  const NT = Object.assign(R('nTeams', 'Nombre d’équipes', 2, 4, 2, 1, '', 'Rouge, bleu, vert, jaune. Glisse ensuite les joueurs et les bots d’une équipe à l’autre.'), { only: 'teams' });
+  const NT = Object.assign(R('nTeams', 'Nombre d’équipes', 2, 4, 2, 1, '', 'Rouge, bleu, vert, jaune. Glisse ensuite les joueurs et les bots d’une équipe à l’autre.'), { only: 'teams', eq: true });
   const TEAMS = [{ n: 'Rouge', c: '#ff5d5d' }, { n: 'Bleu', c: '#3aa0ff' }, { n: 'Vert', c: '#4cc38a' }, { n: 'Jaune', c: '#f5c93d' }];
 
   GM.GAMES = [
@@ -181,10 +181,10 @@
       desc: 'La patate passe au contact. Cours la refiler avant qu’elle n’éclate : le dernier debout l’emporte.',
       art: '<path d="M0 0h160v90H0z" fill="#141033"/><circle cx="42" cy="56" r="17" fill="#3aa0ff"/><circle cx="120" cy="58" r="17" fill="#4cc38a"/><ellipse cx="82" cy="40" rx="22" ry="17" fill="#b98145" stroke="#5a3825" stroke-width="3"/><path d="M96 28q10-16 20-6" fill="none" stroke="#ddd" stroke-width="3"/><circle cx="116" cy="23" r="7" fill="#ffd23f"/><g fill="#fff"><circle cx="37" cy="52" r="4"/><circle cx="48" cy="52" r="4"/><circle cx="115" cy="54" r="4"/><circle cx="126" cy="54" r="4"/></g>',
       params: [R('rounds', 'Manches', 1, 10, 3, 1), R('fuse', 'Durée moyenne de la mèche', 5, 40, 14, 1, ' s')] },
-    { id: 'cache', nom: 'Cache-Objets', min: 2, max: 12, reco: 4, bg: '#5a3825', modes: [M('chasse', 'Chercheurs contre objets', { teams: [{ n: 'Chercheurs', c: '#ff7b54', cap: 1 }, { n: 'Objets', c: '#4ea8de' }] })],
+    { id: 'cache', nom: 'Cache-Objets', min: 2, max: 12, reco: 4, bg: '#5a3825', modes: [M('chasse', 'Chercheurs contre objets', { teams: [{ n: 'Chercheurs', c: '#ff7b54', capK: 'nbCherche' }, { n: 'Objets', c: '#4ea8de' }] })],
       desc: 'Bibliothèque, restaurant, école ou entrepôt : les uns se déguisent en chaise, en livre ou en escabeau, les autres les traquent. Vue de dessus ou en 3D.',
       art: '<path d="M0 0h160v90H0z" fill="#5a3825"/><path d="M0 68h160v22H0z" fill="#c99a66"/><path d="M14 36h34v34H14z" fill="#b07d48"/><path d="M14 48h34v7H14z" fill="#7a4f2a"/><path d="M64 70l4-20h16l4 20z" fill="#c8663c"/><circle cx="76" cy="40" r="17" fill="#3f8f4f"/><g fill="#fff"><circle cx="70" cy="38" r="4"/><circle cx="83" cy="38" r="4"/></g><g fill="#222"><circle cx="71" cy="39" r="2"/><circle cx="84" cy="39" r="2"/></g><circle cx="126" cy="38" r="17" fill="none" stroke="#ffd97d" stroke-width="6"/><path d="M137 51l13 17" stroke="#ffd97d" stroke-width="7" stroke-linecap="round"/>',
-      params: [S('vue', 'Vue', [['2d', '2D (de dessus)'], ['3d', '3D']], '2d'), MAP('map', 'Carte', [['bibliotheque', 'La Bibliothèque'], ['restaurant', 'Le Restaurant'], ['ecole', 'L’École'], ['entrepot', 'L’Entrepôt']]), B('variante', 'Objets variables', true, 'D’une partie à l’autre, des objets disparaissent, apparaissent ou bougent un peu.'), R('vitObj', 'Vitesse des objets (chercheur = 1)', 0.2, 1, 0.5, 0.05, '×'), R('hideTime', 'Temps pour se cacher', 5, 60, 15, 5, ' s'), R('duration', 'Temps de recherche', 45, 300, 120, 15, ' s'), B('renfort', 'Les objets trouvés deviennent chercheurs', true)] },
+      params: [S('vue', 'Vue', [['2d', '2D (de dessus)'], ['3d', '3D']], '2d'), MAP('map', 'Carte', [['bibliotheque', 'La Bibliothèque'], ['restaurant', 'Le Restaurant'], ['ecole', 'L’École'], ['entrepot', 'L’Entrepôt']]), B('variante', 'Objets variables', true, 'D’une partie à l’autre, des objets disparaissent, apparaissent ou bougent un peu.'), Object.assign(R('nbCherche', 'Nombre de chercheurs', 1, 11, 1, 1, '', 'Dès le début de la partie. Il reste toujours au moins un objet. Tu peux aussi glisser les joueurs et les bots d’une équipe à l’autre.'), { eq: true }), R('vitObj', 'Vitesse des objets (chercheur = 1)', 0.2, 1, 0.5, 0.05, '×'), R('hideTime', 'Temps pour se cacher', 5, 60, 15, 5, ' s'), R('duration', 'Temps de recherche', 45, 300, 120, 15, ' s'), B('renfort', 'Les objets trouvés deviennent chercheurs', true)] },
     { id: 'cuisine', nom: 'Cuisine en Folie', min: 1, max: 6, reco: 3, bg: '#8ecae6', modes: [M('coop', 'Coopération')],
       desc: 'Toute la brigade dans la même cuisine : découper, cuire, assembler et servir les commandes avant qu’elles ne s’envolent.',
       art: '<path d="M0 0h160v90H0z" fill="#8ecae6"/><path d="M0 62h160v28H0z" fill="#b08968"/><path d="M26 52a28 9 0 0 0 56 0z" fill="#fff"/><path d="M34 52q20-22 40 0z" fill="#e0a458"/><path d="M36 48h36" stroke="#7a4a2b" stroke-width="7"/><circle cx="122" cy="46" r="22" fill="#343a40"/><circle cx="122" cy="46" r="13" fill="#c9576b"/><g fill="#fff"><circle cx="88" cy="20" r="9"/><circle cx="100" cy="15" r="11"/><circle cx="112" cy="20" r="9"/><path d="M87 20h26v12H87z"/></g>',
@@ -220,8 +220,8 @@
   /** Valeur sûre d'un réglage : bornée, ou celle par défaut. */
   GM.cleanParam = (p, v) => (p.t === 'r' ? (isFinite(v) && v !== null && v !== '' ? Math.max(p.min, Math.min(p.max, +v)) : p.def) : p.t === 'b' ? (v === undefined ? p.def : !!v) : p.opts.some((o) => o.v === v) ? v : p.def);
   GM.modeOf = (g, st) => g.modes.find((m) => m.v === st.mode) || g.modes[0];
-  GM.teamsOf = (g, st) => { const t = GM.modeOf(g, st).teams; return !t ? null : Array.isArray(t) ? t : TEAMS.slice(0, t === 'n' ? st.nTeams || 2 : t); };
+  GM.teamsOf = (g, st) => { const t = GM.modeOf(g, st).teams; return !t ? null : Array.isArray(t) ? t.map((x) => (x.capK ? Object.assign({}, x, { cap: st[x.capK] || 1 }) : x)) : TEAMS.slice(0, t === 'n' ? st.nTeams || 2 : t); };
   GM.gameConfig = (g, st) => { const c = { mode: GM.modeOf(g, st).v }; for (const p of g.params) c[p.k] = GM.cleanParam(p, st[p.k]); c.bot = { easy: 0, normal: 1, hard: 2 }[c.botLevel]; c.teams = GM.teamsOf(g, c); return c; };
   /** Équipe d'office de la place i : les équipes à places limitées d'abord, puis à tour de rôle. */
-  GM.autoTeam = (teams, n, i) => { let k = i; for (let t = 0; t < teams.length; t++) if (teams[t].cap) { if (k < teams[t].cap) return t; k -= teams[t].cap; } const o = teams.map((t, j) => j).filter((j) => !teams[j].cap); return o[k % o.length]; };
+  GM.autoTeam = (teams, n, i) => { let k = i; for (let t = 0; t < teams.length; t++) if (teams[t].cap) { const c = Math.max(1, Math.min(teams[t].cap, n - 1)); if (k < c) return t; k -= c; } const o = teams.map((t, j) => j).filter((j) => !teams[j].cap); return o[k % o.length]; };
 })();

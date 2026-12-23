@@ -296,25 +296,31 @@
   function fixTeams(neuf) {
     const T = curTeams(), S = sess.seats;
     if (!T) { S.forEach((s) => { delete s.team; }); return; }
-    const n = T.map(() => 0);
-    for (const s of S) { if (s.team === undefined || !T[s.team] || (T[s.team].cap && n[s.team] >= T[s.team].cap)) s.team = -1; else n[s.team]++; }
+    const n = T.map(() => 0), lim = T.map((x) => (x.cap ? Math.max(1, Math.min(x.cap, S.length - 1)) : 0)); // il reste toujours quelqu'un en face
+    for (const s of S) { if (s.team === undefined || !T[s.team] || (lim[s.team] && n[s.team] >= lim[s.team])) s.team = -1; else n[s.team]++; }
     S.forEach((s) => {
       if (s.team >= 0) return;
-      let t = T.findIndex((x, k) => x.cap && n[k] < x.cap);
+      let t = T.findIndex((x, k) => n[k] < lim[k]);
       if (t < 0) t = T.map((x, k) => k).filter((k) => !T[k].cap).sort((a, b) => n[a] - n[b])[0];
       s.team = t; n[t]++;
     });
     // Équipe ajoutée et encore vide : on y envoie un joueur de la plus grosse équipe, l'hôte ajuste ensuite
     if (neuf) T.forEach((x, k) => { if (x.cap || n[k]) return; const g = n.indexOf(Math.max(...n)), l = S.filter((q) => q.team === g), s = l.filter((q) => q.kind !== 'member').pop() || l[l.length - 1]; if (n[g] > 1 && !T[g].cap && s) { s.team = k; n[g]--; n[k]++; } });
+    // Équipe agrandie par son réglage : on la complète, les bots d'abord
+    if (neuf) T.forEach((x, k) => { while (x.capK && n[k] < lim[k]) { const l = S.filter((q) => !T[q.team].cap), s = l.filter((q) => q.kind !== 'member').pop() || l[l.length - 1]; if (l.length < 2) break; n[s.team]--; s.team = k; n[k]++; } });
     // Une équipe à places limitées (la souris) n'est jamais vide
     T.forEach((x, k) => { if (x.cap && !n[k]) { const s = S.find((q) => q.kind === 'member') || S[0]; if (s) s.team = k; } });
   }
   function setTeam(i, t) {
     const T = curTeams(), S = sess.seats, from = S[i] && S[i].team;
     if (!T || !T[t] || from === undefined || from === t) return;
-    if (T[t].cap && S.filter((s) => s.team === t).length >= T[t].cap) S.find((s) => s.team === t).team = from; // équipe pleine : on échange
+    const nb = (k) => S.filter((s) => s.team === k).length, libre = T[t].capK && nb(from) > 1; // nombre réglable : on agrandit l'équipe
+    if (T[t].cap && !libre && nb(t) >= T[t].cap) S.find((s) => s.team === t).team = from; // équipe pleine : on échange
     S[i].team = t;
+    const regle = [t, from].map((k) => T[k].capK && [T[k].capK, Math.max(1, nb(k))]).find(Boolean);
+    if (regle) sess.settings[regle[0]] = regle[1];
     fixTeams();
+    if (regle) { saveSettings(); buildSettingsForm(); }
     broadcastRoom();
   }
 
@@ -672,7 +678,7 @@
     box.innerHTML = (g.modes.length > 1 ? `<div class="modes gmodes">${g.modes.map((m) => `<button type="button" class="mode ${m === mode ? 'on' : ''}" data-m="${m.v}">${esc(m.l)}</button>`).join('')}</div>` : `<p class="hint">Mode : ${esc(mode.l)}</p>`) +
       paramsHtml(g, st) + `<div class="prm sel"><label>Mot de passe de la partie<input id="roomPass" maxlength="32" placeholder="Aucun" autocomplete="off" value="${esc(sess.password)}"></label></div><button type="button" class="link" id="gReset">Remettre les réglages par défaut</button>`;
     box.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { st.mode = b.dataset.m; afterMode(); }));
-    bindParams(box, g, (k, v) => { st[k] = v; if (k === 'nTeams') fixTeams(true); saveSettings(); broadcastRoom(); });
+    bindParams(box, g, (k, v) => { st[k] = v; if (g.params.find((p) => p.k === k).eq) fixTeams(true); saveSettings(); broadcastRoom(); });
     byId('roomPass').onchange = (e) => { sess.password = e.target.value.trim(); broadcastRoom(); };
     byId('gReset').onclick = () => { sess.settings = GM.gameDefaults(g, st.mode); afterMode(); };
   }
@@ -698,8 +704,8 @@
     const p = g.params.find((x) => x.k === m.k);
     if (p) {
       const v = sess.settings[p.k] = GM.cleanParam(p, m.v);
-      if (p.k === 'nTeams') fixTeams(true);
-      if (sess.game && p.k !== 'nTeams') {
+      if (p.eq) fixTeams(true);
+      if (sess.game && !p.eq) {
         const cfg = sess.game.cfg;
         if (sess.game.live(p.k, v)) { if (sess.net) sess.net.broadcast(arcadeStart()); enterArcade(cfg, sess.game.publicPlayers(), true); }
         else if (sess.net) sess.net.broadcast({ t: 'acfg', cfg });
@@ -891,7 +897,7 @@
     li.style.setProperty('--c', T[t].c);
     li.dataset.team = t;
     const n = room.seats.filter((s) => s.team === t).length;
-    li.innerHTML = `<b>${esc(T[t].n)}</b> <small>${n}${T[t].cap ? '/' + T[t].cap : ''}${edit && !n ? ' · glisse un joueur ici' : ''}</small>`;
+    li.innerHTML = `<b>${esc(T[t].n)}</b> <small>${n}${T[t].cap && !T[t].capK ? '/' + T[t].cap : ''}${edit && !n ? ' · glisse un joueur ici' : ''}</small>`;
     ol.append(li);
   }
   function showCd() { const o = byId('cdOut'); if (o && sess && sess.cdAt) o.textContent = `${Math.max(0, Math.ceil((sess.cdAt - Date.now()) / 1000))} s`; }
