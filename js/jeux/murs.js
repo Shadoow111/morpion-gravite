@@ -57,15 +57,15 @@
   }
 
   class G extends GM.Base {
-    constructor(c, P) { super(c, P); const n = (this.n = +c.taille); this.s = { m: new Array((n - 1) * (n - 1)).fill(0), p: [n * (n - 1) + (n >> 1), n >> 1], r: [c.murs, c.murs] }; this.w = []; this.nb = 0; this.lm = null; this.turn = 0; this.new(); }
-    new() { this.mv = pas(this.n, this.s.m, this.s.p, this.turn); this.sc = this.s.r.slice(); this.tm = this.cfg.turnTime; this.bt = U.rnd(0.8, 1.7); }
-    fin(w) { this.sc = [w === 0 ? 1 : 0, w === 1 ? 1 : 0]; this.finish(`${this.P[w].name} a traversé l’arène !`); }
+    constructor(c, P) { super(c, P); const n = (this.n = +c.taille); this.s = { m: new Array((n - 1) * (n - 1)).fill(0), p: [n * (n - 1) + (n >> 1), n >> 1], r: [c.murs, c.murs] }; this.w = []; this.nb = 0; this.lm = null; this.turn = U.int(0, 1); this.say(`Tirage au sort : ${P[this.turn].name} commence`); this.new(); }
+    new() { this.mv = pas(this.n, this.s.m, this.s.p, this.turn); this.tm = this.cfg.turnTime; this.bt = U.rnd(0.8, 1.7); }
+    fin(w) { this.sc = [w === 0 ? 1 : 0, w === 1 ? 1 : 0]; this.finish(`${this.P[w].name} gagne !`); }
     play(c) {
       const w = this.turn, n = this.n, [t, k] = c;
       if (t ? !this.s.r[w] || refus(n, this.s.m, this.s.p, k, t) : !this.mv.includes(k)) return;
       this.s = jouer(this.s, w, c); this.lm = c; this.nb++; if (t) { this.w.push([k, t, w]); this.ev('hit'); } else { this.ev('tock'); if (but(n, this.s, w)) return this.fin(w); }
       if (this.nb >= 400) {
-        const d = [0, 1].map((i) => dist(n, this.s.m, i)[this.s.p[i]]); this.sc = [d[0] < d[1] ? 1 : 0, d[1] < d[0] ? 1 : 0]; this.say('400 coups : le pion le plus proche du but gagne'); return this.finish();
+        const d = [0, 1].map((i) => dist(n, this.s.m, i)[this.s.p[i]]); this.say('400 coups : le pion le plus proche du but gagne'); return this.fin(d[0] === d[1] ? 1 - w : d[0] < d[1] ? 0 : 1); // à distance égale, celui qui allait jouer
       }
       this.turn = 1 - w; this.new();
       // cas rarissime : entouré de murs et de l'autre pion, plus aucun pas possible
@@ -83,7 +83,7 @@
   }
 
   GM.engine('murs', {
-    create: (c, P) => new G(c, P), nocount: true, fixedOrder: true, hud: 'right', pad: [12, 210, 66, 14], cursor: 'pointer', hz: 8, draw: true, board: ['taille', 'murs'], freshScore: true, pads: 'FE', tlabel: { F: 'Poser', E: 'Pivoter' },
+    create: (c, P) => new G(c, P), nocount: true, noscore: true, fixedOrder: true, hud: 'right', pad: [12, 210, 66, 14], cursor: 'pointer', hz: 8, draw: true, board: ['taille', 'murs'], freshScore: true, pads: 'FE', tlabel: { F: 'Poser', E: 'Pivoter' },
     keys: 'Clique sur une case éclairée pour avancer, entre deux cases pour poser un mur. {E} : pivoter, {F} : poser',
     theme: { bg: '#2b1b33', fg: '#ffeeda', ac: '#ffb35c', panel: 'rgba(58,36,62,.94)', font: "'Bitter',serif", gfont: 'Bitter:wght@600;800', rad: '6px' },
     client(C) {
