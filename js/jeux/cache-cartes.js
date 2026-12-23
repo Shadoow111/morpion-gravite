@@ -1,54 +1,14 @@
-/* Cartes de Cache-Objets : un seul plan pour la 2D et la 3D. « d » = gros meubles fixes, « l » = objets copiables, « plus » = places parfois occupées. */
+/* Cartes de Cache-Objets : un seul plan pour la 2D et la 3D (dessin des meubles : cache-voxels.js). « d » = gros meubles fixes, « l » = objets copiables, « plus » = places parfois occupées. */
 (function () {
   'use strict';
   const { GM } = window, U = GM.U;
   const T = { caisse: 0, chaise: 1, plante: 2, tonneau: 3, lampe: 4, pile: 5, tabouret: 6, escabeau: 7, livre: 8, table: 9, globe: 10, carton: 11, poubelle: 12, chariot: 13 };
   const NOMS = ['Caisse', 'Chaise', 'Plante', 'Tonneau', 'Lampe', 'Pile de livres', 'Tabouret', 'Escabeau', 'Livre tombé', 'Table ronde', 'Globe', 'Carton', 'Poubelle', 'Chariot'];
   /** Encombrement au sol ; un livre tombé s'enjambe. */
-  const RAYON = [0.5, 0.36, 0.36, 0.4, 0.3, 0.34, 0.28, 0.4, 0.3, 0.62, 0.34, 0.4, 0.3, 0.5], PASSE = [8], ROND = [2, 3, 4, 6, 9, 10, 12];
-  const pieds = (e, h, col, z = 0) => [[e, e], [-e, e], [e, -e], [-e, -e]].map(([x, y]) => [x, y, z, 0.08, 0.08, h, col]);
-  /* Boîtes [x, y, z, largeur, profondeur, hauteur, couleur], centrées en x et y. */
-  const MOD = [
-    [[0, 0, 0, 0.9, 0.9, 0.85, '#b07d48'], [0, 0, 0.32, 0.96, 0.96, 0.14, '#7a4f2a'], [0, 0, 0.85, 0.7, 0.12, 0.03, '#7a4f2a']],
-    [...pieds(0.22, 0.45, '#6b3029'), [0, 0, 0.45, 0.58, 0.58, 0.09, '#b5533f'], [-0.25, 0, 0.54, 0.09, 0.58, 0.6, '#8f3b2f']],
-    [[0, 0, 0, 0.45, 0.45, 0.4, '#c8663c'], [0, 0, 0.4, 0.75, 0.75, 0.35, '#3f8f4f'], [0.05, 0.05, 0.75, 0.5, 0.5, 0.35, '#57a85f'], [-0.05, 0, 1.1, 0.25, 0.25, 0.22, '#6fc16f']],
-    [[0, 0, 0, 0.72, 0.72, 1.1, '#8d5b3a'], [0, 0, 0.18, 0.8, 0.8, 0.1, '#4a4e58'], [0, 0, 0.82, 0.8, 0.8, 0.1, '#4a4e58'], [0, 0, 1.1, 0.6, 0.6, 0.03, '#a87048']],
-    [[0, 0, 0, 0.45, 0.45, 0.08, '#3d405b'], [0, 0, 0.08, 0.08, 0.08, 1.15, '#3d405b'], [0, 0, 1.2, 0.6, 0.6, 0.4, '#ffd97d']],
-    [[0, 0, 0, 0.66, 0.5, 0.16, '#3a6ea5'], [0.03, 0, 0.16, 0.6, 0.46, 0.14, '#e8d8b0'], [-0.02, 0.02, 0.3, 0.54, 0.44, 0.16, '#9b2f4a'], [0, 0, 0.46, 0.46, 0.36, 0.12, '#4f8a6a']],
-    [...pieds(0.15, 0.55, '#4a4e58'), [0, 0, 0.55, 0.5, 0.5, 0.12, '#d9a441']],
-    [[-0.3, 0.24, 0, 0.07, 0.07, 1.25, '#9aa3ad'], [-0.3, -0.24, 0, 0.07, 0.07, 1.25, '#9aa3ad'], [0.32, 0, 0.3, 0.2, 0.5, 0.07, '#e07a3f'], [0.12, 0, 0.62, 0.2, 0.5, 0.07, '#e07a3f'], [-0.08, 0, 0.94, 0.2, 0.5, 0.07, '#e07a3f'], [-0.28, 0, 1.25, 0.24, 0.55, 0.07, '#c4612b'], [0.32, 0.24, 0, 0.07, 0.07, 0.3, '#9aa3ad'], [0.32, -0.24, 0, 0.07, 0.07, 0.3, '#9aa3ad']],
-    [[0, 0, 0, 0.56, 0.4, 0.03, '#7a2f3f'], [0.13, 0, 0.03, 0.23, 0.34, 0.05, '#f4ead0'], [-0.13, 0, 0.03, 0.23, 0.34, 0.05, '#e9dcba']],
-    [[0, 0, 0, 0.5, 0.5, 0.06, '#5a3b26'], [0, 0, 0.06, 0.14, 0.14, 0.64, '#5a3b26'], [0, 0, 0.7, 1.2, 1.2, 0.08, '#a8703f'], [0, 0, 0.78, 0.9, 0.9, 0.01, '#b98050']],
-    [[0, 0, 0, 0.42, 0.42, 0.06, '#5a3b26'], [0, 0, 0.06, 0.1, 0.1, 0.4, '#5a3b26'], [0, 0, 0.46, 0.6, 0.6, 0.56, '#3f86b8'], [0.1, 0.08, 0.6, 0.36, 0.36, 0.44, '#6aa84f']],
-    [[0, 0, 0, 0.72, 0.6, 0.5, '#c9a06a'], [0, 0, 0.5, 0.72, 0.12, 0.02, '#e8d3a8']],
-    [[0, 0, 0, 0.5, 0.5, 0.65, '#5d6b75'], [0, 0, 0.65, 0.56, 0.56, 0.08, '#414c54']],
-    [[0, 0, 0.18, 0.95, 0.6, 0.07, '#4d6a8a'], [-0.44, 0, 0.25, 0.06, 0.6, 0.75, '#4d6a8a'], [0.12, 0, 0.25, 0.5, 0.46, 0.34, '#c9a06a'], ...pieds(0.24, 0.18, '#222222')],
-  ];
+  const RAYON = [0.5, 0.36, 0.36, 0.4, 0.3, 0.34, 0.28, 0.4, 0.3, 0.62, 0.34, 0.4, 0.3, 0.5], PASSE = [8];
 
   /* ---------- Gros meubles : [genre, x, y, largeur, profondeur] (coin haut gauche) ---------- */
   const HAUT = { etagere: 1, rack: 1, mur: 1, tableau: 1 }, PLAT = { tapis: 1 };
-  const LIVRES = ['#9b2f4a', '#3a6ea5', '#4f8a6a', '#d9a441', '#6b4f8a', '#c4612b', '#e8d8b0', '#2f4858'];
-  /** Boîtes d'un meuble, en coordonnées de la carte : servent à la fois au plan et à la 3D. */
-  function boites([g, x, y, w, d], n) {
-    const cx = x + w / 2, cy = y + d / 2, r = U.seeded(n * 97 + 13), l = [], b = (a, c, z, p, q, h, col) => l.push([a, c, z, p, q, h, col]);
-    if (g === 'tapis') { b(cx, cy, 0.005, w, d, 0.015, '#8c2f39'); b(cx, cy, 0.02, w - 0.5, d - 0.5, 0.01, '#d9b26f'); b(cx, cy, 0.03, w - 0.8, d - 0.8, 0.01, '#a23b47'); }
-    if (g === 'mur') b(cx, cy, 0, w, d, 2.4, '#cdb48c');
-    if (g === 'tableau') { b(cx, cy, 0.7, w, d, 1.4, '#7a4f2a'); b(cx + (w < d ? 0.06 : 0), cy + (w < d ? 0 : 0.06), 0.8, w < d ? w : w - 0.2, w < d ? d - 0.2 : d, 1.2, '#2c5a45'); }
-    if (g === 'comptoir') { b(cx, cy, 0, w - 0.1, d - 0.1, 0.95, '#7b4a2d'); b(cx, cy, 0.95, w, d, 0.08, '#c98f55'); }
-    if (g === 'fourneau') { b(cx, cy, 0, w, d, 0.95, '#8b949c'); const k = Math.max(1, Math.floor(w / 0.8)); for (let i = 0; i < k; i++) b(x + (i + 0.5) * w / k, cy, 0.95, 0.5, 0.5, 0.03, '#23272b'); }
-    if (g === 'grandetable') { b(cx, cy, 0.68, w, d, 0.1, '#9a6437'); b(cx, cy, 0.78, w - 0.3, d - 0.3, 0.01, '#ad7443'); for (const [i, j] of [[0.15, 0.15], [w - 0.15, 0.15], [0.15, d - 0.15], [w - 0.15, d - 0.15]]) b(x + i, y + j, 0, 0.12, 0.12, 0.68, '#6b4326'); }
-    if (g === 'etagere' || g === 'rack') {
-      const long = w >= d, L = long ? w : d, E = long ? d : w, p = (u, v, z, lu, lv, h, col) => (long ? b(x + u, y + v, z, lu, lv, h, col) : b(x + v, y + u, z, lv, lu, h, col));
-      if (g === 'etagere') {
-        p(0.05, E / 2, 0, 0.1, E, 2.1, '#5a3b26'); p(L - 0.05, E / 2, 0, 0.1, E, 2.1, '#5a3b26'); p(L / 2, E / 2, 0, L, 0.08, 2.05, '#6b4a2f');
-        for (const z of [0, 0.52, 1.04, 1.56]) { p(L / 2, E / 2, z, L, E, 0.06, '#7a5233'); for (const c of [0.26, 0.74]) for (let u = 0.12; u < L - 0.3;) { const k = Math.min(L - 0.1 - u, 0.3 + r() * 0.55); if (r() > 0.08) p(u + k / 2, E * c, z + 0.06, k - 0.03, E * 0.4, 0.3 + r() * 0.12, LIVRES[Math.floor(r() * 8)]); u += k; } }
-      } else {
-        for (const u of [0.06, L / 2, L - 0.06]) for (const v of [0.06, E - 0.06]) p(u, v, 0, 0.1, 0.1, 2.1, '#d9622b');
-        for (const z of [0.12, 0.85, 1.58]) { p(L / 2, E / 2, z, L, E, 0.07, '#5d6b75'); for (let u = 0.2; u < L - 0.7;) { const k = 0.55 + r() * 0.35; if (r() > 0.25) p(u + k / 2, E / 2, z + 0.07, k - 0.08, E * 0.75, 0.35 + r() * 0.2, ['#c9a06a', '#b98a52', '#d8b683', '#8aa0ad'][Math.floor(r() * 4)]); u += k; } }
-      }
-    }
-    return l;
-  }
 
   /** Chaises (ou tabourets) tournées vers le centre d'une table. */
   const autour = (l, t, x, y, n, dist, a0 = 0) => { for (let k = 0; k < n; k++) { const a = a0 + (k / n) * 6.2832; l.push([x + Math.cos(a) * dist, y + Math.sin(a) * dist, t, a + Math.PI]); } };
@@ -115,7 +75,7 @@
       for (const o of m.plus) (r() < 0.4 ? l : m.vides).push(o);
       m.l = l;
     } else m.vides = m.plus;
-    m.boites = m.d.map(boites); m.durs = m.d.filter((q) => !PLAT[q[0]]); m.hauts = m.d.filter((q) => HAUT[q[0]]);
+    m.durs = m.d.filter((q) => !PLAT[q[0]]); m.hauts = m.d.filter((q) => HAUT[q[0]]);
     return m;
   }
   /** Ligne coupée par un mur ou une étagère ? */
@@ -147,5 +107,5 @@
     else { if (D[k] <= 0) return null; let v = D[k]; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const a = i + p, c = j + q, z = a + c * G.nx; if ((!p && !q) || a < 0 || c < 0 || a >= G.nx || c >= G.ny || !G.g[z] || D[z] < 0 || !G.g[i + c * G.nx] || !G.g[a + j * G.nx]) continue; if (D[z] < v) { v = D[z]; b = z; } } }
     const dx = ((b % G.nx) + 0.5) * P - x, dy = (Math.floor(b / G.nx) + 0.5) * P - y, n = Math.hypot(dx, dy) || 1; return [dx / n, dy / n];
   }
-  GM.CC = { T, NOMS, RAYON, PASSE, ROND, MOD, CARTES, monter, coupe, grille, champ, suivre, pres, P };
+  GM.CC = { T, NOMS, RAYON, PASSE, CARTES, monter, coupe, grille, champ, suivre, pres, P };
 })();

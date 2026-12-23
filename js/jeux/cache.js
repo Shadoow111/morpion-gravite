@@ -1,7 +1,7 @@
-/* Cache-Objets : les uns se déguisent en objets du décor, les autres les cherchent. Vue 2D de dessus ou 3D. Cartes communes aux deux vues dans cache-cartes.js. */
+/* Cache-Objets : les uns se déguisent en objets du décor, les autres les cherchent. Vue 2D de dessus ou 3D. Cartes communes aux deux vues dans cache-cartes.js, modèles en petits cubes dans cache-voxels.js. */
 (function () {
   'use strict';
-  const { GM } = window, U = GM.U, TAU = 6.2832, { NOMS, RAYON, PASSE, ROND, MOD, monter, coupe, grille, champ, suivre } = GM.CC;
+  const { GM } = window, U = GM.U, TAU = 6.2832, { NOMS, RAYON, PASSE, monter, coupe, grille, champ, suivre } = GM.CC;
   const R = 0.27, VITE = 4.2;
   class G extends GM.Base {
     constructor(c, P) {
@@ -116,62 +116,65 @@
     }
   }
 
-  /* ---------- Vue de dessus ---------- */
-  function objet2d(c, t, x, y, a, s) {
-    c.save(); c.translate(x, y); c.fillStyle = 'rgba(30,15,5,.3)'; c.beginPath(); c.ellipse(s * 0.1, s * 0.14, s * RAYON[t] * 1.05, s * RAYON[t] * 0.9, 0, 0, TAU); c.fill(); c.rotate(a);
-    for (const [bx, by, , w, d, , col] of MOD[t]) { c.fillStyle = col; if (ROND.includes(t)) U.circ(c, bx * s, by * s, (w * s) / 2); else { c.beginPath(); c.rect((bx - w / 2) * s, (by - d / 2) * s, w * s, d * s); } c.fill(); c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 1; c.stroke(); }
-    c.restore();
+  /* ---------- Vue de dessus : vignettes tirées des modèles, triées du fond vers l'avant ---------- */
+  const MURH = 0.9, CRAN = 64; // hauteur dessinée du mur du fond ; angles arrondis pour garder les vignettes en mémoire
+  const cale = (v) => Math.round(v * 32) / 32, modele = ([g, , , w, d], n, id) => `${g},${w},${d},${g === 'etagere' || g === 'rack' ? n % 2 : 0},${id}`;
+  const vus = new Map(), garde = (k, f) => { let v = vus.get(k); if (!v) { if (vus.size > 900) vus.clear(); vus.set(k, (v = f())); } return v; };
+  const cran = (a) => ((Math.round((a / TAU) * CRAN) % CRAN) + CRAN) % CRAN;
+  const vObjet = (t, a) => { const q = cran(a); return garde(`o${t},${q}`, () => GM.CV.vignette(GM.CV.objet(t), (q / CRAN) * TAU, 0.28)); };
+  const vPerso = (i, col, pose, a) => { const q = cran(a) >> 1; return garde(`p${i},${col},${pose},${q}`, () => GM.CV.vignette(garde(`m${i},${col},${pose}`, () => GM.CV.perso(i, col, pose)), (q / CRAN) * 2 * TAU, 0.62)); };
+  const poser = (c, v, x, y, S, im = v.im) => c.drawImage(im, (cale(x) + v.x) * S, (cale(y) + v.y) * S, v.w * S, v.h * S);
+  /** Sol peint avec les tapis et les ombres, mur du fond, et liste des meubles et objets fixes. */
+  function plan(m, id) {
+    const CV = GM.CV, so = CV.sol(m, id), S = 64, fixes = [];
+    const fond = CV.image(so.w, so.h, so.px), c = fond.getContext('2d'), k = 96 / Math.round(MURH * 32);
+    m.d.forEach((q, n) => { const [g, x, y, w, d] = q, plat = g === 'tapis', tall = m.hauts.includes(q), v = garde(modele(q, n, id), () => CV.vignette(CV.meuble(g, w, d, n % 2, id, true), 0, tall ? 0.19 : 0.28)), cx = x + w / 2, cy = y + d / 2; if (plat) poser(c, v, cx, cy, S); else fixes.push({ v, x: cx, y: cy, k: y + d }); });
+    for (const [x, y, t, a] of m.l) fixes.push({ v: vObjet(t, a), x, y, k: PASSE.includes(t) ? y - 0.3 : y });
+    for (const f of fixes) poser(c, f.v, f.x, f.y, S, f.v.om);
+    const L = so.w, mur = CV.pixels(L, Math.round(MURH * 32), (x, y) => { let r = 0, g = 0, b = 0, n = 0; for (let j = Math.floor(y * k); j < (y + 1) * k; j++) { const p = CV.paroi(id, x, j, 96, L, 0); r += p >> 16; g += (p >> 8) & 255; b += p & 255; n++; } return (Math.round(r / n) << 16) | (Math.round(g / n) << 8) | Math.round(b / n); });
+    return { fond, mur: CV.image(mur.w, mur.h, mur.px), fixes: fixes.sort((a, b) => a.k - b.k) };
   }
-  /* ---------- Vue 3D : petit moteur WebGL maison (faces pleines ombrées d'avance) ---------- */
-  const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
-  /** Boîte tournée de « a » autour de (px, py). */
-  function boite(v, px, py, a, x, y, z, w, d, h, col) {
-    const ca = Math.cos(a), sa = Math.sin(a), k = rgb(col);
-    const p = (i, j, l) => { const X = x + (i - 0.5) * w, Y = y + (j - 0.5) * d; return [px + X * ca - Y * sa, py + X * sa + Y * ca, z + l * h]; };
-    for (const [f, q] of [[1, [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]], [0.82, [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]]], [0.68, [[0, 0, 0], [0, 1, 0], [0, 1, 1], [0, 0, 1]]], [0.74, [[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]]], [0.6, [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]]]]) {
-      const P = q.map((e) => p(...e)); for (const n of [0, 1, 2, 0, 2, 3]) v.push(P[n][0], P[n][1], P[n][2], k[0] * f, k[1] * f, k[2] * f);
-    }
-  }
-  const objet3d = (v, t, x, y, a) => { for (const [bx, by, z, w, d, h, col] of MOD[t]) boite(v, x, y, a, bx, by, z, w, d, h, col); };
-  /** Sol en lames (1 × 4) ou en carreaux : la même trame dans les deux vues. */
-  const dalles = (m, f) => { const p = m.carreaux ? 1 : 4; for (let x = 0; x < m.W; x++) for (let y = 0; y < m.H; y += p) f(x, y, Math.min(p, m.H - y), m.sol[(x + y / p) % 2]); };
-  function decor(m) {
-    const v = [], { W, H } = m;
-    dalles(m, (x, y, p, col) => boite(v, 0, 0, 0, x + 0.5, y + p / 2, -0.1, 0.98, p - 0.02, 0.1, col));
-    for (const [x, y, w, d] of [[W / 2, -0.15, W + 0.6, 0.3], [W / 2, H + 0.15, W + 0.6, 0.3], [-0.15, H / 2, 0.3, H], [W + 0.15, H / 2, 0.3, H]]) { boite(v, 0, 0, 0, x, y, 0, w, d, 3, m.mur); boite(v, 0, 0, 0, x, y, 0, w + 0.06, d + 0.06, 0.18, '#6b4a2f'); boite(v, 0, 0, 0, x, y, 3, w + 0.05, d + 0.05, 0.25, '#6b4a2f'); }
-    for (const l of m.boites) for (const b of l) boite(v, 0, 0, 0, ...b);
-    for (const [x, y, t, a] of m.l) objet3d(v, t, x, y, a);
-    return v;
-  }
-  /** Le même décor vu de dessus, peint une seule fois. */
-  function plan(m, S) {
-    return U.bake(m.W * S, m.H * S, (c) => {
-      dalles(m, (x, y, p, col) => { c.fillStyle = col; c.fillRect(x * S, y * S, S + 0.5, p * S); c.strokeStyle = 'rgba(0,0,0,.08)'; c.lineWidth = 1; c.strokeRect(x * S, y * S, S, p * S); });
-      const meuble = (q, k) => { if (q[0] !== 'tapis') { c.fillStyle = 'rgba(30,15,5,.32)'; c.fillRect((q[1] + 0.12) * S, (q[2] + 0.16) * S, q[3] * S, q[4] * S); } for (const [x, y, , w, d, , col] of m.boites[k].slice().sort((a, b) => a[2] + a[5] - b[2] - b[5])) { c.fillStyle = col; c.fillRect((x - w / 2) * S, (y - d / 2) * S, w * S, d * S); c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = 1; c.strokeRect((x - w / 2) * S, (y - d / 2) * S, w * S, d * S); } };
-      m.d.forEach((q, k) => { if (q[0] === 'tapis') meuble(q, k); }); for (const [x, y, t, a] of m.l) objet2d(c, t, x * S, y * S, a, S); m.d.forEach((q, k) => { if (q[0] !== 'tapis') meuble(q, k); });
-    });
+  /* ---------- Vue 3D : petit moteur WebGL maison, textures au pixel près ---------- */
+  /** Tous les modèles de la carte dans une seule planche, et la liste de leurs emplacements. */
+  function decor(m, id) {
+    const CV = GM.CV, P = new CV.Planche(), { W, H } = m, faits = {}, lieux = [];
+    P.face([[0, 0, 0], [W, 0, 0], [W, H, 0], [0, H, 0]], CV.sol(m, id), 1);
+    [[[0, 0], [W, 0], 11], [[W, H], [0, H], 13], [[0, H], [0, 0], 10], [[W, 0], [W, H], 12]].forEach(([a, b, l], n) => { const L = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * 32); P.face([[...a, 3], [...b, 3], [...b, 0], [...a, 0]], CV.pixels(L, 96, (x, y) => CV.paroi(id, x, y, 96, L, n)), l); });
+    lieux.push([[0, P.v.length / 6], 0, 0, 0]);
+    m.d.forEach((q, n) => { const k = modele(q, n, id), z = faits[k] || (faits[k] = CV.mailler(CV.meuble(q[0], q[3], q[4], n % 2, id), P)); lieux.push([z, q[1] + q[3] / 2, q[2] + q[4] / 2, 0]); });
+    const objets = NOMS.map((_, t) => CV.mailler(CV.objet(t), P)); for (const [x, y, t, a] of m.l) lieux.push([objets[t], x, y, a]);
+    return { lot: P.finir(), lieux, objets };
   }
   function moteur(avant) {
     const cv = document.createElement('canvas'); cv.className = 'gl'; const gl = cv.getContext('webgl', { alpha: false, antialias: true }); if (!gl) return null;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }, p = gl.createProgram();
-    gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec3 c;uniform mat4 M;varying vec3 k;void main(){gl_Position=M*vec4(p,1.);float d=gl_Position.w;k=mix(c,vec3(.16,.1,.08),clamp((d-8.)/34.,0.,.75));}'));
-    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 k;void main(){gl_FragColor=vec4(k,1.);}'));
+    // l : 1 dessus, 0,5 dessous, 10 à 13 pour les côtés (quart de tour) : la lumière reste fixe quand l'objet tourne
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec2 t;attribute float l;uniform mat4 M;uniform vec4 O;varying vec2 u;varying vec2 k;void main(){gl_Position=M*vec4(O.x+p.x*O.z-p.y*O.w,O.y+p.x*O.w+p.y*O.z,p.z,1.);u=t;float e=l;if(l>9.){float a=(l-10.)*1.5707963;vec2 n=vec2(cos(a),sin(a));e=.74+.08*(n.x*O.z-n.y*O.w)+.07*(n.x*O.w+n.y*O.z);}k=vec2(e,clamp((gl_Position.w-8.)/34.,0.,.75));}'));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 u;varying vec2 k;uniform sampler2D T;void main(){gl_FragColor=vec4(mix(texture2D(T,u).rgb*k.x,vec3(.16,.1,.08),k.y),1.);}'));
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null; gl.useProgram(p);
-    const M = gl.getUniformLocation(p, 'M'), ap = gl.getAttribLocation(p, 'p'), ac = gl.getAttribLocation(p, 'c'), fixe = gl.createBuffer(), vif = gl.createBuffer(); let n = 0;
-    avant.before(cv); gl.enable(gl.DEPTH_TEST); gl.enableVertexAttribArray(ap); gl.enableVertexAttribArray(ac);
-    const envoyer = (b, v, usage) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), usage); };
-    const tracer = (b, nb) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.vertexAttribPointer(ap, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(ac, 3, gl.FLOAT, false, 24, 12); gl.drawArrays(gl.TRIANGLES, 0, nb); };
+    const M = gl.getUniformLocation(p, 'M'), O = gl.getUniformLocation(p, 'O'), at = ['p', 't', 'l'].map((n) => gl.getAttribLocation(p, n));
+    avant.before(cv); gl.enable(gl.DEPTH_TEST); for (const a of at) gl.enableVertexAttribArray(a);
     return {
       cv,
-      decor(v) { n = v.length / 6; envoyer(fixe, v, gl.STATIC_DRAW); },
-      dessiner(w, h, oeil, a, t, v) {
+      charger({ v, w, h, im }) {
+        const b = gl.createBuffer(), x = gl.createTexture(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+        gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, im);
+        for (const [q, z] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, q, z);
+        return { b, x };
+      },
+      liberer(l) { if (l) { gl.deleteBuffer(l.b); gl.deleteTexture(l.x); } },
+      /** groupes : [lot, [[tranche, x, y, angle]…]] */
+      dessiner(w, h, oeil, a, t, groupes) {
         if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
         gl.viewport(0, 0, w, h); gl.clearColor(0.16, 0.1, 0.08, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         const fy = 1 / Math.tan(0.6), fx = fy * (h / w), N = 0.08, F = 90, A = (F + N) / (F - N), B = (-2 * F * N) / (F - N);
         const d = [Math.cos(a) * Math.cos(t), Math.sin(a) * Math.cos(t), Math.sin(t)], r = [-Math.sin(a), Math.cos(a), 0], u = [-Math.cos(a) * Math.sin(t), -Math.sin(a) * Math.sin(t), Math.cos(t)];
         const dot = (q) => -(q[0] * oeil[0] + q[1] * oeil[1] + q[2] * oeil[2]);
         gl.uniformMatrix4fv(M, false, new Float32Array([r[0] * fx, u[0] * fy, d[0] * A, d[0], r[1] * fx, u[1] * fy, d[1] * A, d[1], r[2] * fx, u[2] * fy, d[2] * A, d[2], dot(r) * fx, dot(u) * fy, dot(d) * A + B, dot(d)]));
-        tracer(fixe, n); envoyer(vif, v, gl.DYNAMIC_DRAW); tracer(vif, v.length / 6);
+        for (const [lot, l] of groupes) {
+          gl.bindTexture(gl.TEXTURE_2D, lot.x); gl.bindBuffer(gl.ARRAY_BUFFER, lot.b); [[3, 0], [2, 12], [1, 20]].forEach(([n, o], k) => gl.vertexAttribPointer(at[k], n, gl.FLOAT, false, 24, o));
+          for (const [[o, n], x, y, q] of l) { gl.uniform4f(O, x, y, Math.cos(q), Math.sin(q)); gl.drawArrays(gl.TRIANGLES, o, n); }
+        }
       },
       fermer() { cv.remove(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); },
     };
@@ -182,31 +185,34 @@
     keys: '{MOVE} : se déplacer. Objet : {F} copie l’objet voisin, {E} pivote. Chercheur : {F} ou clic pour fouiller. En 3D, la souris tourne le regard',
     theme: { bg: '#2a1a14', fg: '#fff1d6', ac: '#ffb454', panel: 'rgba(52,32,22,.93)', font: "'Fredoka',sans-serif", gfont: 'Fredoka:wght@500;700', rad: '12px' },
     client(C) {
-      let m = null, img = null, cle = '', gl = null, sansGl = false, yaw = 0, pitch = -0.1, envoi = 0, dernier = null, v3 = false, moiC = 0;
+      let m = null, img = null, cle = '', cle3 = '', dec = null, lot = null, gens = {}, pas = {}, gl = null, sansGl = false, yaw = 0, pitch = -0.1, envoi = 0, dernier = null, v3 = false, moiC = 0;
       const souris = (e) => { if (document.pointerLockElement !== C.cv) return; yaw = (yaw + e.movementX * 0.0025) % TAU; pitch = U.clamp(pitch - e.movementY * 0.0022, -0.9, 0.7); };
       addEventListener('mousemove', souris);
+      /** Pose de marche d'un personnage, d'après la distance parcourue. */
+      const allure = (p, dt) => { const q = pas[p.i] || (pas[p.i] = { x: p.x, y: p.y, d: 0, r: 0 }), e = Math.hypot(p.x - q.x, p.y - q.y); q.x = p.x; q.y = p.y; if (e > 0.002 && e < 1) { q.d += e; q.r = 0.12; } else q.r -= dt; return q.r > 0 ? [1, 0, 2, 0][Math.floor(q.d / 0.34) % 4] : 0; };
+      const corps = (i) => { const col = C.P[i].color, z = gens[i]; if (z && z.col === col) return z; if (z) gl.liberer(z.lot); const P = new GM.CV.Planche(), po = [0, 1, 2].map((n) => GM.CV.mailler(GM.CV.perso(i, col, n), P)); return (gens[i] = { col, po, lot: gl.charger(P.finir()) }); };
       const agir = () => C.send(v3 ? { t: 'f', a: yaw } : { t: 'f' });
       return {
         close() { removeEventListener('mousemove', souris); if (gl) gl.fermer(); gl = null; },
         key(k, e) { if (e.repeat) return; if (k === 'F') agir(); if (k === 'E') C.send({ t: 'e' }); },
         press(x, y, b, e) {
           if (v3) { if (e.pointerType === 'touch') { dernier = [C.mx, C.my]; return; } if (document.pointerLockElement !== C.cv) { const r = C.cv.requestPointerLock && C.cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); return; } agir(); }
-          else if (moiC === 1 && C.v.moi) C.send({ t: 'f', a: Math.atan2(y / 40 - C.v.moi.y, x / 40 - C.v.moi.x) });
+          else if (moiC === 1 && C.v.moi) C.send({ t: 'f', a: Math.atan2(y / 40 - MURH - C.v.moi.y, x / 40 - C.v.moi.x) });
         },
         moved(x, y, e) { if (!v3 || e.pointerType !== 'touch' || !C.down || !dernier) return; yaw += (C.mx - dernier[0]) * 0.008; pitch = U.clamp(pitch - (C.my - dernier[1]) * 0.005, -0.9, 0.7); dernier = [C.mx, C.my]; },
         draw(c, w, h, g, dt) {
-          const k = `${g.sd}.${g.map}.${g.va}`; if (k !== cle) { cle = k; m = monter(g.map, g.sd, g.va); img = plan(m, 60); if (gl) gl.decor(decor(m)); yaw = g.moi ? g.moi.a : 0; }
+          const k = `${g.sd}.${g.map}.${g.va}`; if (k !== cle) { cle = k; m = monter(g.map, g.sd, g.va); img = null; pas = {}; yaw = g.moi ? g.moi.a : 0; }
           v3 = !!g.v3 && !sansGl; moiC = g.moi ? g.moi.c : 0;
-          if (v3 && !gl) { gl = moteur(C.cv); if (!gl) { sansGl = true; v3 = false; } else gl.decor(decor(m)); }
+          if (v3 && !gl) { gl = moteur(C.cv); if (!gl) { sansGl = true; v3 = false; } }
+          if (v3 && cle3 !== cle) { cle3 = cle; gl.liberer(lot); dec = decor(m, g.map); lot = gl.charger(dec.lot); dec.lot = null; }
           if (gl) gl.cv.hidden = !v3 || !!g.noir;
           c.clearRect(0, 0, w, h);
           if (g.noir) { c.fillStyle = '#140b07'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff1d6'; c.textAlign = 'center'; c.font = '700 26px Fredoka,sans-serif'; c.fillText('Ferme les yeux et compte…', w / 2, h / 2 - 20); c.font = '700 64px Fredoka,sans-serif'; c.fillStyle = '#ffb454'; c.fillText(g.tm, w / 2, h / 2 + 56); return; }
           if (v3) {
             const moi = g.moi && g.moi.c !== 2 ? g.moi : null, suivi = moi || g.ch[0] || { x: m.s[0], y: m.s[1], a: 0, c: 0 };
             envoi += dt; if (moi && envoi > 0.05) { envoi = 0; C.send({ t: 'a', a: U.r2(yaw) }); }
-            const v = [];
-            for (const p of g.ch) { if (moi && p.i === C.me) continue; const col = C.P[p.i].color; boite(v, p.x, p.y, p.a, 0, 0, 0, 0.4, 0.5, 0.5, '#3d405b'); boite(v, p.x, p.y, p.a, 0, 0, 0.5, 0.5, 0.66, 0.7, col); boite(v, p.x, p.y, p.a, 0, 0, 1.2, 0.46, 0.46, 0.44, '#f2cfae'); boite(v, p.x, p.y, p.a, 0.24, 0.1, 1.42, 0.03, 0.09, 0.09, '#222222'); boite(v, p.x, p.y, p.a, 0.24, -0.1, 1.42, 0.03, 0.09, 0.09, '#222222'); boite(v, p.x, p.y, p.a, 0.02, 0, 1.64, 0.56, 0.56, 0.14, col); boite(v, p.x, p.y, p.a, 0.4, 0.34, 0.8, 0.34, 0.1, 0.1, '#ffd97d'); }
-            for (const o of g.o) objet3d(v, o.t, o.x, o.y, o.r);
+            const v = [[lot, dec.lieux.concat(g.o.map((o) => [dec.objets[o.t], o.x, o.y, o.r]))]];
+            for (const p of g.ch) { const n = allure(p, dt); if (moi && p.i === C.me) continue; const q = corps(p.i); v.push([q.lot, [[q.po[n], p.x, p.y, p.a]]]); }
             let oeil, t = pitch;
             if (moi && moi.c === 1) { const moiL = g.ch.find((p) => p.i === C.me) || moi; oeil = [moiL.x, moiL.y, 1.5]; }
             else { const q = g.o.find((o) => o.moi) || suivi, a = moi ? yaw : suivi.a; t = moi ? Math.min(0.1, pitch) - 0.25 : -0.4; let rec = 3.2; while (rec > 0.5 && coupe(m, q.x, q.y, q.x - Math.cos(a) * rec, q.y - Math.sin(a) * rec)) rec -= 0.2; oeil = [U.clamp(q.x - Math.cos(a) * rec, 0.2, m.W - 0.2), U.clamp(q.y - Math.sin(a) * rec, 0.2, m.H - 0.2), U.clamp(1.2 - Math.sin(t) * 3.2, 0.5, 2.8)]; }
@@ -218,14 +224,17 @@
             if (moi && !C.touch && document.pointerLockElement !== C.cv) c.fillText('Clique pour prendre la souris', w / 2, h / 2 + 40);
             return;
           }
-          const S = 40; c.fillStyle = '#2a1a14'; c.fillRect(0, 0, w, h); C.fit(c, m.W * S, m.H * S);
-          c.strokeStyle = '#6b4a2f'; c.lineWidth = 8; c.strokeRect(-4, -4, m.W * S + 8, m.H * S + 8); c.drawImage(img, 0, 0, m.W * S, m.H * S);
-          for (const o of g.o) { objet2d(c, o.t, o.x * S, o.y * S, o.r, S); if (o.moi) { c.strokeStyle = C.P[C.me].color; c.lineWidth = 2; c.setLineDash([5, 4]); U.circ(c, o.x * S, o.y * S, S * 0.65); c.stroke(); c.setLineDash([]); } }
-          for (const p of g.ch) {
-            const x = p.x * S, y = p.y * S, col = C.P[p.i].color; c.fillStyle = 'rgba(255,230,160,.18)'; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 1.9 * S, p.a - 0.6, p.a + 0.6); c.fill();
-            c.fillStyle = col; U.circ(c, x, y, 15); c.fill(); c.strokeStyle = p.i === C.me ? '#fff' : 'rgba(0,0,0,.4)'; c.lineWidth = 3; c.stroke(); c.fillStyle = '#f2cfae'; U.circ(c, x + Math.cos(p.a) * 5, y + Math.sin(p.a) * 5, 8); c.fill(); c.fillStyle = '#222'; for (const s of [-0.5, 0.5]) { U.circ(c, x + Math.cos(p.a + s) * 11, y + Math.sin(p.a + s) * 11, 2); c.fill(); }
-            c.font = '700 13px Fredoka,sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(C.P[p.i].name, x, y - 21);
-          }
+          if (!img) img = plan(m, g.map);
+          const S = 40; c.fillStyle = '#2a1a14'; c.fillRect(0, 0, w, h); C.fit(c, m.W * S, (m.H + MURH) * S); c.translate(0, MURH * S);
+          c.fillStyle = '#4a3120'; c.fillRect(-8, -MURH * S - 8, m.W * S + 16, (m.H + MURH) * S + 16); c.fillStyle = '#8a6340'; c.fillRect(-5, -MURH * S - 5, m.W * S + 10, (m.H + MURH) * S + 10);
+          c.drawImage(img.fond, 0, 0, m.W * S, m.H * S); c.drawImage(img.mur, 0, -MURH * S, m.W * S, MURH * S);
+          const vifs = [];
+          for (const o of g.o) vifs.push({ v: vObjet(o.t, o.r), x: o.x, y: o.y, k: PASSE.includes(o.t) ? o.y - 0.3 : o.y });
+          for (const p of g.ch) { vifs.push({ v: vPerso(p.i, C.P[p.i].color, allure(p, dt), p.a), x: p.x, y: p.y, k: p.y + 0.01 }); const x = p.x * S, y = p.y * S; c.fillStyle = 'rgba(255,230,160,.2)'; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 1.9 * S, p.a - 0.6, p.a + 0.6); c.fill(); }
+          vifs.sort((a, b) => a.k - b.k); for (const o of vifs) poser(c, o.v, o.x, o.y, S, o.v.om);
+          let n = 0; for (const f of img.fixes) { while (n < vifs.length && vifs[n].k < f.k) { poser(c, vifs[n].v, vifs[n].x, vifs[n].y, S); n++; } poser(c, f.v, f.x, f.y, S); } for (; n < vifs.length; n++) poser(c, vifs[n].v, vifs[n].x, vifs[n].y, S);
+          for (const o of g.o) if (o.moi) { c.strokeStyle = C.P[C.me].color; c.lineWidth = 2; c.setLineDash([5, 4]); U.circ(c, o.x * S, o.y * S, S * 0.65); c.stroke(); c.setLineDash([]); }
+          for (const p of g.ch) { const x = p.x * S, y = p.y * S - 54; c.font = '700 13px Fredoka,sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(30,15,5,.75)'; c.strokeText(C.P[p.i].name, x, y); c.fillStyle = p.i === C.me ? '#ffe27a' : '#fff'; c.fillText(C.P[p.i].name, x, y); }
         },
       };
     },
