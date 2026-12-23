@@ -2,13 +2,14 @@
 # Lancé par GitHub Actions (voir .github/workflows/essai-appli.yml).
 set -euo pipefail
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
 IMG="system-images;android-34;google_apis;x86_64"; mkdir -p captures
 sudo chmod 666 /dev/kvm
 (yes || true) | sdkmanager "$IMG" emulator platform-tools > /dev/null
 echo no | avdmanager create avd -n essai -k "$IMG" -d pixel_6 --force > /dev/null
 emulator -avd essai -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > captures/emulateur.txt 2>&1 &
-timeout 420 adb wait-for-device
-timeout 420 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+timeout 90 adb wait-for-device
+timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
 adb shell settings put global window_animation_scale 0
 cap() { adb exec-out screencap -p > "captures/$1.png"; }
 vivante() { adb shell pidof fr.multijeux > /dev/null && echo "ok   $1" || { echo "RATÉ $1"; exit 1; }; }
