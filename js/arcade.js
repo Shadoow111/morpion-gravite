@@ -326,7 +326,8 @@
     adapt();
     const I = S.inst, C = S.C;
     C.snap = s; C.v = s.g;
-    if (S.q === null) S.q = s.q; // on ne rejoue pas les sons d'avant l'arrivée
+    // à l'arrivée : pas de vieux sons, mais les annonces du début (tirage au sort, carte…) sont montrées
+    if (S.q === null) { S.q = s.q; for (const m of s.ms || []) toast(m.t); }
     let q = S.q;
     for (const e of s.fx || []) if (e.q > S.q) { q = Math.max(q, e.q); sfx(e.s); if (I.fx) I.fx(e); }
     for (const m of s.ms || []) if (m.q > S.q) { q = Math.max(q, m.q); toast(m.t); }
