@@ -1,4 +1,4 @@
-/* Chantier de Briques : un seul puits pour tous, chacun pose sa pièce à son tour.
+/* Pagaille de Briques : un seul puits pour tous, chacun pose sa pièce à son tour.
    Pièces de 3 à 5 cases propres à ce jeu. Habillage : chantier, plan d'architecte et vraies briques. */
 (function () {
   'use strict';
