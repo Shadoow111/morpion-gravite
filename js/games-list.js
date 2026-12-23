@@ -191,6 +191,10 @@
       desc: 'Un seul sous-marin, quatre postes : pilote, sonar, mécano, torpilles. Personne ne voit tout : parlez-vous pour ramener les balises.',
       art: '<path d="M0 0h160v90H0z" fill="#021b2b"/><circle cx="80" cy="45" r="40" fill="none" stroke="#2ee6a6" stroke-opacity=".4" stroke-width="2"/><ellipse cx="78" cy="52" rx="40" ry="18" fill="#ffd166"/><path d="M72 36v-16h14" fill="none" stroke="#e09f3e" stroke-width="7"/><path d="M38 40l-16-9v42l16-9z" fill="#e09f3e"/><g fill="#d8fff4"><circle cx="66" cy="52" r="7"/><circle cx="90" cy="52" r="7"/></g><g fill="#d8fff4" fill-opacity=".6"><circle cx="134" cy="30" r="5"/><circle cx="143" cy="18" r="3"/></g>',
       params: [R('goal', 'Balises à rapporter', 1, 10, 5, 1), R('mines', 'Mines', 0, 40, 16, 2), R('duration', 'Durée', 90, 600, 300, 30, ' s')] },
+    { id: 'poker', nom: 'Poker', min: 2, max: 9, reco: 5, bg: '#6d1022', modes: [M('ffa', 'Texas Hold’em sans limite')],
+      desc: 'Le Texas Hold’em : deux cartes en main, cinq au milieu. Mise, bluffe ou couche-toi. Le dernier avec des jetons gagne. Une aide rappelle les combinaisons.',
+      art: '<path d="M0 0h160v90H0z" fill="#14151a"/><ellipse cx="80" cy="50" rx="70" ry="34" fill="#8d172d" stroke="#3a3c48" stroke-width="6"/><g transform="rotate(-10 66 40)"><rect x="50" y="17" width="32" height="46" rx="4" fill="#fff"/><text x="66" y="48" text-anchor="middle" font-size="22" font-weight="900" fill="#15161b">A♠</text></g><g transform="rotate(10 96 42)"><rect x="80" y="19" width="32" height="46" rx="4" fill="#fff"/><text x="96" y="50" text-anchor="middle" font-size="22" font-weight="900" fill="#d1182f">R♥</text></g><g stroke="#fff" stroke-width="3" stroke-dasharray="5 4"><circle cx="124" cy="68" r="10" fill="#e0283c"/><circle cx="36" cy="66" r="10" fill="#1668d8"/></g>',
+      params: [R('stack', 'Jetons de départ', 100, 100000, 1500, 100), R('blind', 'Grosse blinde de départ (la petite vaut la moitié)', 2, 1000, 20, 2), R('mult', 'Hausse des blindes : multiplicateur', 1, 3, 1.5, 0.25, '×', '1 = les blindes ne montent jamais.'), R('every', 'Hausse des blindes : toutes les', 1, 30, 8, 1, ' mains'), R('turnTime', 'Temps par tour', 10, 180, 60, 5, ' s'), R('maxHands', 'Nombre de mains maximum', 0, 200, 0, 5, '', '0 = jusqu’au dernier joueur.')] },
   ];
   /** Filtres de l'accueil : un jeu peut être dans plusieurs catégories. */
   GM.CATS = [
@@ -198,8 +202,8 @@
     ['Action', ['souris', 'chaude', 'cache', 'riposte', 'chars', 'essaim', 'karts', 'petards', 'peinture', 'lave', 'patates', 'serpents', 'toupies']],
     ['Sport et adresse', ['bowling', 'boulon', 'golf', 'hockey', 'raquettes', 'taupes', 'couteaux', 'flechettes', 'foot', 'boule', 'dactylo']],
     ['Réflexion', ['bluff', 'bac', 'gravity-tictactoe', 'briques', 'navale', 'quicache', 'quiz', 'paires', 'echecs', 'reversi']],
-    ['Cartes et dés', ['huit', 'des', 'phrases', 'paires']],
-    ['Soirée entre amis', ['telephone', 'longueur', 'bluff', 'bac', 'chaude', 'cache', 'abysse', 'intrus', 'phrases', 'dessin', 'quiz', 'petards', 'huit']],
+    ['Cartes et dés', ['poker', 'huit', 'des', 'phrases', 'paires']],
+    ['Soirée entre amis', ['poker', 'telephone', 'longueur', 'bluff', 'bac', 'chaude', 'cache', 'abysse', 'intrus', 'phrases', 'dessin', 'quiz', 'petards', 'huit']],
     ['Coopération', ['cuisine', 'sousmarin']],
     ['À deux', ['gravity-tictactoe', 'navale', 'quicache', 'echecs', 'reversi', 'raquettes', 'hockey', 'couteaux', 'flechettes', 'paires', 'des', 'boulon', 'golf']],
   ];

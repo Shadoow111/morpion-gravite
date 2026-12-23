@@ -223,3 +223,38 @@ body.inarcade:has(#apad:not([hidden])) #chat { bottom: auto; top: 96px; }
 .feuille form.bac { flex-direction: column; } .bac label { display: flex; align-items: center; gap: 10px; text-align: left; } .bac label input[name] { margin-left: auto; max-width: 68%; }
 .corrige { width: 100%; } .corrige h4 { margin: 8px 0 4px; } .corrige div { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; } .soir .corrige button { border-left: 7px solid var(--c); opacity: 1; } .corrige small { display: block; opacity: .65; font-size: 12px; } .corrige button.barre { text-decoration: line-through; background: #f6c1c1; }
 @media (max-width: 760px), (max-height: 500px) { .soir { inset: 44px 6px 132px 6px; } .feuille { padding: 12px; } }
+
+/* ===== Poker ===== */
+#arcade.g-poker #ahud, #arcade.g-poker #akeys { display: none; }
+.pk { position: absolute; inset: 0; }
+.pk button { font-family: inherit; font-weight: 700; border: 0; border-radius: 6px; color: #fff; background: #32343f; padding: 8px 10px; }
+.pk-aide { position: absolute; left: 10px; top: calc(10px + var(--st)); bottom: 58px; width: 208px; overflow: auto; background: var(--panel); border-radius: 8px; padding: 8px 10px; box-sizing: border-box; }
+.pk-aide h4 { margin: 0 0 6px; font-size: 13px; } .pk-aide ol { margin: 0; padding-left: 18px; } .pk-aide li { padding: 3px 4px; font-size: 13px; border-radius: 4px; } .pk-aide li small { display: block; opacity: .65; font-size: 11px; } .pk-aide li.ici { background: var(--ac); }
+.pk .pk-q { display: none; }
+.pk-salle { position: absolute; left: 228px; right: 12px; top: 62px; bottom: 168px; }
+.pk-table { position: absolute; inset: 9% 6%; border-radius: 50%; background: radial-gradient(ellipse, #b0243a, #6d1022 75%); border: 12px solid #24252d; box-shadow: 0 0 0 3px #4a4c58, 0 18px 40px rgba(0, 0, 0, .6); }
+.pk-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; width: 70%; } .pk-centre small { opacity: .6; }
+.pk-pot { background: rgba(0, 0, 0, .45); padding: 3px 14px; border-radius: 20px; } .pk-board { display: flex; gap: 4px; } .pk-info { min-height: 20px; font-size: 15px; }
+.pc { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 38px; height: 54px; border-radius: 5px; background: #fff; color: #15161b; font-style: normal; line-height: 1; box-shadow: 0 2px 5px rgba(0, 0, 0, .4); flex-shrink: 0; }
+.pc b { font-size: 18px; } .pc span { font-size: 22px; } .pc.s1 { color: #d1182f; } .pc.s2 { color: #1668d8; } .pc.s3 { color: #16893a; }
+.pc.dos { background: repeating-linear-gradient(45deg, #2a2c36 0 4px, #e0283c 4px 7px); border: 2px solid #fff; box-sizing: border-box; } .pc.vide { background: rgba(0, 0, 0, .18); box-shadow: none; }
+.pc.mini { width: 22px; height: 30px; margin-right: 2px; border-radius: 3px; } .pc.mini b { font-size: 11px; } .pc.mini span { font-size: 12px; }
+.pk-siege { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; width: 112px; z-index: 1; }
+.pk-main { display: flex; gap: 2px; min-height: 54px; margin-bottom: -8px; }
+.pk-plaque { position: relative; width: 100%; background: #1c1d24; border: 2px solid #4a4c58; border-bottom: 4px solid var(--c); border-radius: 22px; text-align: center; padding: 3px 6px; box-sizing: border-box; z-index: 1; } .pk-plaque span { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pk-plaque b { color: #ffcf4a; } .pk-plaque u { position: absolute; right: -9px; top: -9px; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: #15161b; font-size: 12px; font-weight: 800; line-height: 20px; text-decoration: none; }
+.pk-siege.actif .pk-plaque { border-color: #ffcf4a; box-shadow: 0 0 16px #ffcf4a; } .pk-siege.gagne .pk-plaque { background: #1f6b39; } .pk-siege.couche { opacity: .5; }
+.pk-siege em { position: absolute; top: -18px; font-style: normal; font-size: 12px; font-weight: 700; background: #000; padding: 1px 8px; border-radius: 10px; white-space: nowrap; z-index: 2; }
+.pk-temps { width: 90%; height: 6px; background: #000; margin-top: 2px; position: relative; } .pk-temps i { display: block; height: 100%; width: 100%; background: #ffcf4a; } .pk-temps em { position: static; display: block; background: none; font-size: 11px; text-align: center; }
+.pk-jetons { position: absolute; transform: translate(-50%, -50%); background: rgba(0, 0, 0, .6); border-radius: 12px; padding: 1px 9px 1px 22px; font-weight: 700; font-size: 13px; color: #ffcf4a; z-index: 2; } .pk-jetons::before { content: ''; position: absolute; left: 4px; top: 50%; margin-top: -7px; width: 14px; height: 14px; border-radius: 50%; border: 3px dashed #fff; background: var(--ac); box-sizing: border-box; }
+.pk-actions { position: absolute; right: 12px; bottom: 58px; width: min(460px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 6px; z-index: 3; }
+.pk-raccourcis, .pk-reglette, .pk-gros { display: flex; gap: 6px; } .pk-raccourcis button { flex: 1; padding: 6px 2px; font-size: 13px; }
+.pk-reglette { align-items: center; background: var(--panel); border-radius: 6px; padding: 4px 8px; } .pk-reglette input { flex: 1; min-width: 0; accent-color: var(--ac); } .pk-reglette output { min-width: 62px; text-align: right; font-weight: 800; color: #ffcf4a; }
+.pk-gros button { flex: 1; height: 52px; font-size: 16px; background: var(--ac); border-bottom: 4px solid #8d1222; } .pk button:disabled { opacity: .35; }
+@media (max-width: 900px), (max-height: 560px) {
+  .pk-aide { display: none; z-index: 5; } .pk.aide .pk-aide { display: block; top: 100px; left: 8px; bottom: 60px; }
+  .pk .pk-q { display: block; position: absolute; left: 8px; top: calc(8px + var(--st)); z-index: 4; }
+  .pk-salle { left: 2px; right: 2px; top: 74px; bottom: 210px; } .pk-siege { width: 82px; } .pk .pc:not(.mini) { width: 29px; height: 42px; } .pc:not(.mini) b { font-size: 14px; } .pc:not(.mini) span { font-size: 16px; } .pk-main { min-height: 42px; }
+}
+@media (max-height: 560px) and (min-width: 700px) { .pk-salle { right: 290px; bottom: 56px; top: 30px; } .pk-actions { width: 280px; } }
+#arcade.g-poker #ainfo { top: calc(8px + var(--st)); right: 8px; bottom: auto; left: auto; }
+.pk-aide li { padding: 1px 4px; line-height: 1.15; } .pk-aide .pc.mini { flex-direction: row; height: 18px; gap: 1px; }
