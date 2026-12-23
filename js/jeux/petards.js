@@ -52,7 +52,7 @@
     view() { return { w: this.W, h: this.H, g: this.g.join(''), p: this.s.map((s) => ({ i: s.i, x: U.r2(s.x), y: U.r2(s.y), d: s.d ? 1 : 0, f: s.f || 0 })), b: this.bo.map((b) => [b.x, b.y, U.r1(b.t)]), f: this.fl.map((f) => [f.x, f.y, U.r2(f.t)]), u: this.pu.map((p) => [p.x, p.y, p.k]), s: this.s.map((s) => [s.r, s.n]) }; }
   }
   GM.engine('petards', {
-    create: (c, P) => new G(c, P), lerp: ['p'], jump: 1.5, hud: 'right', pads: 'UDLRF',
+    create: (c, P) => new G(c, P), lerp: ['p'], jump: 1.5, hud: 'right', pads: 'UDLRF', tlabel: { F: 'Pétard' }, pad4: true,
     keys: '{MOVE} : se déplacer. {F} : poser un pétard. Ramasse mèches, pétards et bottes dans les tonneaux',
     theme: { bg: '#2a2026', fg: '#f4e4c1', ac: '#ff9f1c', panel: 'rgba(24,15,20,.88)', font: "'Almendra SC',serif", gfont: 'Almendra+SC:wght@400', rad: '3px' },
     client(C) {

@@ -30,7 +30,7 @@
     view() { return { sd: this.seed, t: Math.round(this.t * 1000) / 1000, l: { i: 0, x: 0, y: Math.round(this.lv) }, p: this.s.map((s) => ({ i: s.i, x: U.r1(s.x), y: U.r1(s.y), f: s.f || 1, g: s.g >= 0 ? 1 : 0, c: s.cd > 0 ? 1 : 0 })), b: Object.keys(this.br).map((k) => [+k, U.r1(this.br[k])]) }; }
   }
   GM.engine('lave', {
-    create: (c, P) => new G(c, P), lerp: ['p', 'l'], jump: 200, hud: 'left', pads: 'LRFE', score: (s) => `${s} m`,
+    create: (c, P) => new G(c, P), lerp: ['p', 'l'], jump: 200, hud: 'left', pads: 'LRFE', tlabel: { F: 'Saut', E: 'Pousser' }, score: (s) => `${s} m`,
     keys: '{L}/{R} : courir. {F} ou {U} : sauter, deux fois de suite pour un double saut. {E} : pousser un voisin',
     theme: { bg: '#f7d9c4', fg: '#3a2338', ac: '#e8452c', panel: 'rgba(255,250,244,.93)', font: "'Lilita One',sans-serif", gfont: 'Lilita+One', rad: '16px 16px 16px 4px' },
     client(C) {

@@ -39,7 +39,13 @@
     constructor(cfg, P) { this.cfg = cfg; this.P = P; this.teams = cfg.teams || null; this.sc = P.map(() => 0); this.t = 0; this.info = ''; this.over = null; this.turn = -1; this.events = []; this.msgs = []; }
     say(t) { this.msgs.push(t); }
     ev(s, x, y, d) { this.events.push({ s, x: U.r1(x || 0), y: U.r1(y || 0), d }); }
-    bot(i) { return this.P[i].type === 'bot'; }
+    /** Vrai si la place i est un bot. Au passage, cfg.bot prend le niveau de CE bot : chacun peut avoir le sien. */
+    bot(i) { const p = this.P[i]; if (p.type !== 'bot') return false; this.cfg.bot = this.lvl(i); return true; }
+    lvl(i) { const n = LV[this.P[i].lv]; return n === undefined ? LV[this.cfg.botLevel] ?? 1 : n; }
+    /** Réglage changé en pleine partie : vrai si le jeu l'a appliqué lui-même, sinon l'hôte refait le plateau (voir live). */
+    live() { return false; }
+    /** Fin demandée par un admin : au score quand il y en a un, sinon égalité. */
+    force(draw, low) { if (!this.over) this.finish(draw ? 'Égalité' : null, low); }
     ally(a, b) { return a === b || !!(this.teams && this.P[a].team === this.P[b].team); }
     active() { return this.P.map((_, i) => i).filter((i) => !this.P[i].out); }
     teamSum(t) { return this.P.reduce((s, p, i) => s + (p.team === t ? this.sc[i] : 0), 0); }
@@ -62,6 +68,8 @@
     }
     input() {} step() {} view() { return {}; } drop() {}
   };
+
+  const LV = { easy: 0, normal: 1, hard: 2 };
 
   /* ================= Côté hôte ================= */
   const STEP = 1 / 60;
@@ -99,6 +107,15 @@
       try { this.g.input(i, a); } catch (e) { console.warn('Action refusée', e); }
     }
     say(t) { this.g.say(t); }
+    forceEnd() { this.cd = 0; this.g.force(this.def.draw, this.def.low); this.flush(); }
+    /** Réglage modifié en direct. Renvoie vrai s'il faut rouvrir l'écran de tout le monde (décor refait, scores gardés). */
+    live(k, v) {
+      const g = this.g; this.cfg[k] = v; if (g.cfg !== this.cfg) g.cfg[k] = v;
+      if (g.over || g.live(k, v) || !(this.def.board || []).includes(k)) return false;
+      const n = this.def.create(this.cfg, this.players); n.t = g.t; if (!this.def.freshScore) g.sc.forEach((s, i) => { n.sc[i] = s; });
+      if (this.def.keep) for (const key of this.def.keep) n[key] = g[key];
+      n.msgs.push('Le plateau change !'); this.g = n; return true;
+    }
     removePlayer(i, why) { const p = this.players[i]; if (!p || p.out) return; p.out = true; p.k = 0; this.plv++; this.g.say(`${p.name} ${why || 'quitte la partie'}`); this.g.drop(i); const l = this.g.active(); if (l.length < 2 && this.players.length > 1 && !this.g.over) this.g.finish(); }
     toBot(i) { this.players[i].type = 'bot'; this.players[i].k = 0; this.plv++; }
     publicPlayers() { return this.players.map((p) => ({ name: p.name, color: p.color, skin: p.skin, team: p.team, type: p.type, out: p.out })); }
@@ -127,6 +144,20 @@
     } catch (e) { /* son facultatif */ }
   }
   GM.sfx = sfx;
+  /** Coup de feu : claquement (bruit filtré), corps grave et écho. v : volume de 0 à 1 selon la distance. */
+  const GUN = { fusil: [0.13, 2600, 150, 0.5, 0.3], pistolet: [0.15, 3200, 210, 0.5, 0.22], pompe: [0.32, 1500, 95, 0.9, 0.5], precision: [0.42, 2300, 80, 0.95, 0.75], roquette: [0.5, 700, 70, 0.7, 0.4], explosion: [1.1, 520, 46, 1.3, 0.9], vide: [0.03, 5000, 900, 0.12, 0] };
+  let NB = null;
+  GM.gun = function (n, v) {
+    const d = GUN[n]; if (!d || GM.muted || v < 0.03 || !(window.AudioContext || window.webkitAudioContext)) return;
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') { AC.resume(); return; }
+      if (!NB) { NB = AC.createBuffer(1, AC.sampleRate * 1.5, AC.sampleRate); const b = NB.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1; }
+      const t = AC.currentTime, [len, cut, low, vol, echo] = d, out = AC.createDynamicsCompressor(); out.connect(AC.destination);
+      const noise = (at, dur, f0, f1, g0, type) => { const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = NB; f.type = type || 'lowpass'; f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(Math.max(60, f1), at + dur); g.gain.setValueAtTime(g0, at); g.gain.exponentialRampToValueAtTime(0.0001, at + dur); s.connect(f).connect(g).connect(out); s.start(at, Math.random() * 0.3, dur + 0.02); };
+      noise(t, 0.022, 7000, 3000, vol * v * 0.7, 'highpass'); noise(t, len, cut * (0.4 + 0.6 * v), cut * 0.12, vol * v); if (echo) noise(t + 0.07, len * 2.4, cut * 0.35, 90, vol * v * echo * 0.22);
+      const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(low * 2.2 * U.rnd(0.95, 1.05), t); o.frequency.exponentialRampToValueAtTime(low * 0.45, t + len * 0.8); g.gain.setValueAtTime(vol * v * 0.8, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len * 0.9); o.connect(g).connect(out); o.start(t); o.stop(t + len);
+    } catch (e) { /* son facultatif */ }
+  };
 
   /* ================= Touches réglables ================= */
   // e.code désigne l'emplacement physique : ZQSD sur un clavier français = WASD sur un clavier anglais.
@@ -140,12 +171,13 @@
   const FR = { KeyW: 'Z', KeyA: 'Q', KeyQ: 'A', KeyZ: 'W', Semicolon: 'M' };
   const label = (code) => (code === 'Space' ? 'Espace' : (layout && layout.get(code) ? layout.get(code).toUpperCase() : FR[code] || code.replace(/^(Key|Digit)/, '')));
   /** « {MOVE} » et « {F} »… dans un texte d'aide deviennent les touches réelles. */
-  const keyText = (s) => U.esc(s).replace(/\{MOVE\}/g, `<kbd>${['U', 'L', 'D', 'R'].map((k) => U.esc(label(binds[k]))).join('')}</kbd> ou <kbd>flèches</kbd>`).replace(/\{([UDLRFE])\}/g, (_, k) => `<kbd>${U.esc(label(binds[k]))}</kbd>`).replace(/\[([^\]]+)\]/g, '<kbd>$1</kbd>');
+  const keyText = (s) => U.esc(s).replace(/\{L\}\/\{R\}/, '{L}/{R} ou [← →]').replace(/\{U\}\/\{D\}/, '{U}/{D} ou [↑ ↓]').replace(/\{MOVE\}/g, `<kbd>${['U', 'L', 'D', 'R'].map((k) => U.esc(label(binds[k]))).join('')}</kbd> ou <kbd>flèches</kbd>`).replace(/\{([UDLRFE])\}/g, (_, k) => `<kbd>${U.esc(label(binds[k]))}</kbd>`).replace(/\[([^\]]+)\]/g, '<kbd>$1</kbd>');
   GM.keyText = keyText;
 
   /* ================= Côté affichage (hôte et invités) ================= */
   const $ = (id) => document.getElementById(id);
   let S = null; // partie affichée
+  const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; // téléphone ou tablette
   let bits = 0, sentBits = 0, sentM = '', mAt = 0;
 
   /**
@@ -165,12 +197,12 @@
     cv.hidden = !!def.dom;
     cv.style.cursor = def.cursor || 'default';
     const C = (S.C = {
-      me: o.me, P: o.players, cfg: o.cfg, ui: $('aui'), cv, W: 0, H: 0, cam: { s: 1, x: 0, y: 0 }, mx: 0, my: 0, down: false,
+      touch: TOUCH, me: o.me, P: o.players, cfg: o.cfg, ui: $('aui'), cv, W: 0, H: 0, cam: { s: 1, x: 0, y: 0 }, mx: 0, my: 0, down: false,
       send: (a) => { if (S && o.me >= 0) S.send(a); }, sfx, keyText, get bits() { return bits; },
       /** Cadre le monde w × h dans l'écran, en laissant la place aux panneaux. */
       fit(ctx, w, h) {
         const p = def.pad || ({ top: [64, 12, 44, 12], left: [14, 14, 44, 210], right: [14, 210, 44, 14], bottom: [14, 14, 96, 14] })[def.hud || 'top'];
-        const small = C.W < 760, q = small ? [70, 6, 60, 6] : p;
+        const land = C.H < 500 && C.W > C.H, small = C.W < 760, q = land ? [34, 8, 8, 8] : small ? [70, 6, TOUCH && S && S.def.pads ? 210 : 60, 6] : p;
         const s = Math.min((C.W - q[1] - q[3]) / w, (C.H - q[0] - q[2]) / h);
         C.cam = { s, x: q[3] + (C.W - q[1] - q[3] - w * s) / 2, y: q[0] + (C.H - q[0] - q[2] - h * s) / 2 };
         ctx.translate(C.cam.x, C.cam.y); ctx.scale(s, s);
@@ -181,9 +213,7 @@
     S.inst = def.client(C);
     const sk = def.keys || '';
     $('akeys').innerHTML = keyText(sk);
-    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    $('apad').hidden = !(touch && def.pads);
-    if (def.pads) $('apad').querySelector('.pad-act').hidden = !/[FE]/.test(def.pads);
+    pads(def);
     resize();
     cv.focus && cv.focus();
   }
@@ -208,6 +238,35 @@
     S.C.W = innerWidth; S.C.H = innerHeight; S.dpr = d;
     cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d);
     if (S.inst.resize) S.inst.resize(innerWidth, innerHeight);
+  }
+
+  /* ---------- Commandes tactiles (téléphone, tablette) ----------
+   * def.pads : directions et boutons F/E utiles ; def.tkeys : [touche, texte] pour les autres touches du jeu ;
+   * def.tlabel : texte des boutons F et E. Rien de tout cela n'existe sur ordinateur. */
+  function pads(def) {
+    const P = def.pads || '', L = def.tlabel || {}, K2 = def.tkeys || [], box = $('apad');
+    box.hidden = !TOUCH || !(P || K2.length); if (box.hidden) return;
+    const dir = [...'ULRD'].filter((k) => P.includes(k)), pl = S.me < 0;
+    box.innerHTML = pl ? '' : (dir.length ? `<div class="pad-dir${dir.length === 2 ? ' ' + (dir[0] === 'L' ? 'h' : 'v') : ''}">${dir.map((k) => `<b data-d="${k}">${{ U: '▲', L: '◀', R: '▶', D: '▼' }[k]}</b>`).join('')}</div>` : '') +
+      `<div class="pad-act">${K2.map(([k, t]) => `<button type="button" class="tk" data-k="${k}">${U.esc(t)}</button>`).join('')}${P.includes('E') ? `<button type="button" data-b="E">${U.esc(L.E || 'Pouvoir')}</button>` : ''}${P.includes('F') ? `<button type="button" class="F" data-b="F">${U.esc(L.F || '●')}</button>` : ''}</div>`;
+    const hit = (k, e) => { if (S && S.inst.key) S.inst.key(k, e); GM.App.code(k); }, off = (k) => { bits &= ~K[k]; if (S && S.inst.keyup) S.inst.keyup(k); };
+    const d = box.querySelector('.pad-dir');
+    if (d) {
+      let on = [], id = null;
+      const set = (l, e) => { for (const k of on) if (!l.includes(k)) off(k); for (const k of l) if (!on.includes(k)) { bits |= K[k]; hit(k, e); } on = l; d.querySelectorAll('b').forEach((b) => b.classList.toggle('on', l.includes(b.dataset.d))); };
+      // Une seule zone : le pouce glisse d'une flèche à l'autre, et les diagonales marchent
+      const at = (e) => { const r = d.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, l = [], one = def.pad4 || dir.length === 2; if (Math.hypot(x, y) < 0.16) return on; const ax = Math.abs(x), ay = Math.abs(y); if (dir.length === 2) return [dir[0] === 'L' ? (x < 0 ? 'L' : 'R') : (y < 0 ? 'U' : 'D')]; if (one ? ax >= ay : ax > ay * 0.45) l.push(x < 0 ? 'L' : 'R'); if (one ? ay > ax : ay > ax * 0.45) l.push(y < 0 ? 'U' : 'D'); return l.filter((k) => dir.includes(k)); };
+      d.onpointerdown = (e) => { e.preventDefault(); id = e.pointerId; d.setPointerCapture(id); set(at(e), e); };
+      d.onpointermove = (e) => { if (e.pointerId === id) set(at(e), e); };
+      d.onpointerup = d.onpointercancel = d.onlostpointercapture = (e) => { if (e.pointerId === id) { id = null; set([], e); } };
+    }
+    box.querySelectorAll('button').forEach((b) => {
+      const k = b.dataset.b || b.dataset.k, held = !!b.dataset.b; let dn = false;
+      b.onpointerdown = (e) => { e.preventDefault(); dn = true; b.classList.add('on'); b.setPointerCapture(e.pointerId); if (held) bits |= K[k]; hit(k, e); };
+      b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { if (!dn) return; dn = false; b.classList.remove('on'); if (held) off(k); else if (S && S.inst.keyup) S.inst.keyup(k); };
+    });
+    box.oncontextmenu = (e) => e.preventDefault();
+    if (def.wide && innerWidth < innerHeight && !pads.told) { pads.told = true; setTimeout(() => toast('Tourne ton téléphone : le terrain sera plus grand'), 600); }
   }
 
   /** Nouvel instantané reçu (invité). */
@@ -332,13 +391,10 @@
     cv.addEventListener('pointermove', (e) => { if (!S) return; pos(e); if (S.inst.moved) S.inst.moved(...S.C.world(S.C.mx, S.C.my), e); });
     const up = (e) => { if (!S || !S.C.down) return; pos(e); S.C.down = false; if (S.inst.release) S.inst.release(...S.C.world(S.C.mx, S.C.my), e.button); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    $('apad').querySelectorAll('[data-b]').forEach((b) => {
-      const n = +b.dataset.b, name = Object.keys(K).find((k) => K[k] === n);
-      b.onpointerdown = (e) => { e.preventDefault(); bits |= n; if (S && S.inst.key) S.inst.key(name, e); };
-      b.onpointerup = b.onpointerleave = b.onpointercancel = () => { bits &= ~n; };
-    });
     $('akeysBtn').onclick = keyPanel;
   }
 
-  GM.Arcade = { open, close, push, frame, init, resize, toast, players(l) { if (S) { l.forEach((p, i) => { if (S.players[i]) Object.assign(S.players[i], p); }); S.plv = (S.plv || 0) + 1; } }, get state() { return S; } };
+  /** Réglage changé en direct : les écrans déjà ouverts lisent la même configuration. */
+  function setCfg(c) { if (!S) return; const t = S.cfg.teams; Object.assign(S.cfg, c); S.cfg.teams = t; S.sig = ''; }
+  GM.Arcade = { open, close, push, setCfg, frame, init, resize, toast, players(l) { if (S) { l.forEach((p, i) => { if (S.players[i]) Object.assign(S.players[i], p); }); S.plv = (S.plv || 0) + 1; } }, get state() { return S; } };
 })();

@@ -1,4 +1,4 @@
-/* Gare aux Chats : une souris ramasse les miettes, les autres joueurs sont les chats.
+/* Mac-Pan : une souris ramasse les miettes, les autres joueurs sont les chats.
    Labyrinthes fabriqués à chaque partie. Habillage : cuisine la nuit, carrelage et confiture. */
 (function () {
   'use strict';
@@ -51,7 +51,7 @@
     view() { return { W: this.W, H: this.H, g: this.g.map((r) => r.join('')).join(''), d: [...this.dot], pp: [...this.pep], p: this.a.map((a) => ({ i: a.i, x: U.r2(a.x), y: U.r2(a.y), d: a.d, m: a.m ? 1 : 0, z: a.dead > 0 ? 1 : 0 })), w: U.r1(this.pw) }; }
   }
   GM.engine('souris', {
-    create: (c, P) => new G(c, P), lerp: ['p'], jump: 2.5, hud: 'left', pads: 'UDLR',
+    create: (c, P) => new G(c, P), lerp: ['p'], jump: 2.5, hud: 'left', pads: 'UDLR', pad4: true, board: ['mapSize'],
     keys: '{MOVE} : se diriger',
     theme: { bg: '#14213d', fg: '#fdf6e3', ac: '#f4a259', panel: 'rgba(20,33,61,.9)', font: "'Chewy',cursive", gfont: 'Chewy', rad: '18px' },
     client(C) {

@@ -24,7 +24,7 @@
     view() { return { g: this.g.map((v) => (v < 0 ? '.' : A[v])).join(''), p: this.s.map((s) => ({ i: s.i, x: U.r1(s.x), y: U.r1(s.y), b: s.b > 0 ? 1 : 0, s: s.st > 0 ? 1 : 0, c: s.cd > 0 ? 0 : 1 })), u: this.u.map((u) => [Math.round(u.x), Math.round(u.y), u.k]) }; }
   }
   GM.engine('peinture', {
-    create: (c, P) => new G(c, P), lerp: ['p'], hud: 'top', pads: 'UDLRF', hz: 18, score: (s) => `${Math.round(s * 10) / 10} %`,
+    create: (c, P) => new G(c, P), lerp: ['p'], hud: 'top', pads: 'UDLRF', tlabel: { F: 'Plonger' }, wide: true, hz: 18, score: (s) => `${Math.round(s * 10) / 10} %`,
     keys: '{MOVE} : peindre en marchant. {F} : plongeon qui éclabousse un adversaire',
     theme: { bg: '#f3f1ec', fg: '#232323', ac: '#e4572e', panel: '#ffffff', font: "'Rubik Mono One',sans-serif", gfont: 'Rubik+Mono+One', rad: '30px' },
     client(C) {

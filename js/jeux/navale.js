@@ -27,7 +27,7 @@
     view(i) { const j = i === 1 ? 1 : 0, sp = i < 0, end = this.over; return { N: this.N, ph: this.ph, me: j, f: sp && !end ? [] : this.f[j], e: this.f[1 - j].filter((s) => end || this.sunk(s)), t: this.tir[j], r: this.tir[1 - j], ok: this.ok, mv: this.mv, left: this.ph === 'jeu' && !this.shot ? Math.ceil(this.cfg.turnTime - this.pt) : 0, s: this.shot ? 1 : 0 }; }
   }
   GM.engine('navale', {
-    create: (c, P) => new G(c, P), nocount: true, hud: 'top', perPlayer: true, fixedOrder: true, cursor: 'crosshair', pads: 'UDLR',
+    create: (c, P) => new G(c, P), nocount: true, hud: 'top', perPlayer: true, fixedOrder: true, cursor: 'crosshair', pads: 'UDLR', pad4: true, tkeys: [['KeyR', 'Tourner']], board: ['grid'], freshScore: true,
     keys: 'Placement : glisse tes bateaux, clic droit ou [R] pour tourner. Ton tour : choisis un bateau, {MOVE} pour le déplacer (un bateau touché ne bouge plus), puis clique sur la carte adverse pour tirer',
     theme: { bg: '#3d2b1f', fg: '#f3e6c8', ac: '#b23a2e', panel: 'rgba(48,32,22,.92)', font: "'Pirata One',serif", gfont: 'Pirata+One', rad: '4px' },
     client(C) {

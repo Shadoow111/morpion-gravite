@@ -29,7 +29,7 @@
     view() { return { R: U.r1(this.R), p: this.tp.map((t) => ({ i: t.i, x: U.r1(t.x), y: U.r1(t.y), a: U.r2(t.a), on: t.on ? 1 : 0, f: U.r2(t.fall), c: U.r1(t.cd), s: U.r2(t.s), d: t.dash ? 1 : 0 })) }; }
   }
   GM.engine('toupies', {
-    create: (c, P) => new G(c, P), lerp: ['p'], hud: 'right', pads: 'F',
+    create: (c, P) => new G(c, P), lerp: ['p'], hud: 'right', pads: 'UDLRF', tlabel: { F: 'Charge' },
     keys: '{MOVE} ou souris : diriger. {F} ou clic : charge',
     theme: { bg: '#1c0f13', fg: '#f7e7c6', ac: '#d8a03a', panel: 'rgba(60,12,20,.88)', font: "'Yuji Syuku',serif", gfont: 'Yuji+Syuku', rad: '40px 6px' },
     client(C) {

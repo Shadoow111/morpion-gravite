@@ -43,8 +43,8 @@
     view() { return { p: this.pad.map((p) => ({ i: p.i, x: p.x, y: U.r1(p.y), h: p.h })), b: { x: U.r1(this.b.x), y: U.r1(this.b.y) }, s: this.pts }; }
   }
   GM.engine('raquettes', {
-    create: (c, P) => new G(c, P), lerp: ['p', 'b'], jump: 300, pads: 'UD', hud: 'top', pad: [70, 20, 46, 20],
-    keys: '{U}/{D}, [↑][↓] ou souris : bouger la raquette',
+    create: (c, P) => new G(c, P), wide: true, lerp: ['p', 'b'], jump: 300, pads: 'UD', hud: 'top', pad: [70, 20, 46, 20],
+    keys: '{U}/{D} ou souris : bouger la raquette',
     theme: { bg: '#2f5d50', fg: '#fff7ea', ac: '#e8f25c', panel: 'rgba(24,52,45,.82)', font: "'Barlow Condensed',sans-serif", gfont: 'Barlow+Condensed:wght@500;700', rad: '4px' },
     client: (C) => { const tr = []; return {
       mouse: () => (C.my ? [0, Math.round(C.world(C.mx, C.my)[1])] : null),

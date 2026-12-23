@@ -281,7 +281,8 @@
   /* ---------- Équipes ---------- */
   const curTeams = () => { const g = GM.GAME_BY_ID[gameIdOf()]; return g && !g.special ? GM.teamsOf(g, sess.settings) : null; };
   /** Donne une équipe valable à chaque place, sans toucher aux choix de l'hôte quand ils tiennent. */
-  function fixTeams() {
+  /** neuf : le nombre d'équipes vient de changer, on garnit les nouvelles. */
+  function fixTeams(neuf) {
     const T = curTeams(), S = sess.seats;
     if (!T) { S.forEach((s) => { delete s.team; }); return; }
     const n = T.map(() => 0);
@@ -292,6 +293,8 @@
       if (t < 0) t = T.map((x, k) => k).filter((k) => !T[k].cap).sort((a, b) => n[a] - n[b])[0];
       s.team = t; n[t]++;
     });
+    // Équipe ajoutée et encore vide : on y envoie un joueur de la plus grosse équipe, l'hôte ajuste ensuite
+    if (neuf) T.forEach((x, k) => { if (x.cap || n[k]) return; const g = n.indexOf(Math.max(...n)), l = S.filter((q) => q.team === g), s = l.filter((q) => q.kind !== 'member').pop() || l[l.length - 1]; if (n[g] > 1 && !T[g].cap && s) { s.team = k; n[g]--; n[k]++; } });
     // Une équipe à places limitées (la souris) n'est jamais vide
     T.forEach((x, k) => { if (x.cap && !n[k]) { const s = S.find((q) => q.kind === 'member') || S[0]; if (s) s.team = k; } });
   }
@@ -321,7 +324,7 @@
       code: sess.code, hasPassword: !!sess.password, phase: sess.phase, settings: sess.settings, offline: sess.offline,
       pub: sess.pub, cd: sess.cdAt ? Math.max(0, sess.cdAt - Date.now()) : 0, solo: [...sess.solo],
       members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, skin: m.skin || '', isHost: !!m.isHost, muted: isMuted(m) })),
-      seats: sess.seats.map((s, i) => Object.assign({ kind: s.kind, id: s.id, team: s.team }, seatPlayer(s, i))),
+      seats: sess.seats.map((s, i) => Object.assign({ kind: s.kind, id: s.id, team: s.team, lv: s.lv }, seatPlayer(s, i))),
       seatMap: sess.seatMap, gameId: sess.gameId,
     };
   }
@@ -504,7 +507,7 @@
         return { name: p.name, color: p.color, sym: si, type: s.id === 'host' ? 'human' : 'online' };
       }
       if (s.kind === 'local') return { name: p.name, color: p.color, sym: si, type: 'human' };
-      return { name: s.kind === 'open' ? `Bot ${si + 1}` : p.name, color: p.color, sym: si, type: 'bot' };
+      return { name: s.kind === 'open' ? `Bot ${si + 1}` : p.name, color: p.color, sym: si, type: 'bot', lv: s.lv };
     });
     const cfg = {
       cols: num(st.cols, 4, 60, 8), rows: num(st.rows, 3, 40, 6), winCount: num(st.winCount, 2, 20, 5), winMode: st.winMode,
@@ -529,22 +532,24 @@
     sess.seatMap = {};
     const order = GM.U.shuffle(sess.seats.map((_, i) => i));
     const players = order.map((si, k) => {
-      const s = sess.seats[si], p = seatPlayer(s, si), o = { name: p.name, color: p.color, skin: p.skin, sym: si % 8, team: s.team || 0, type: 'bot' };
+      const s = sess.seats[si], p = seatPlayer(s, si), o = { name: p.name, color: p.color, skin: p.skin, sym: si % 8, team: s.team || 0, type: 'bot', lv: s.kind === 'bot' ? s.lv : undefined };
       if (s.kind === 'member') { sess.seatMap[s.id] = k; o.type = s.id === 'host' ? 'human' : 'online'; }
       return o;
     });
     sess.phase = 'game';
     sess.view = null;
     sess.game = new GM.ArcadeHost(def, cfg, players);
+    sess.gameNo = (sess.gameNo || 0) + 1;
     broadcastRoom();
     if (sess.net) sess.net.broadcast(arcadeStart());
     enterArcade(cfg, sess.game.publicPlayers());
   }
-  const arcadeStart = () => ({ t: 'astart', g: sess.gameId, cfg: sess.game.cfg, pl: sess.game.publicPlayers() });
-  function enterArcade(cfg, players) {
-    closeModal();
+  const arcadeStart = () => ({ t: 'astart', n: sess.gameNo, g: sess.gameId, cfg: sess.game.cfg, pl: sess.game.publicPlayers() });
+  /** soft : même partie, décor refait (panneau admin) ; on garde fenêtres et triches. */
+  function enterArcade(cfg, players, soft) {
+    if (!soft) { closeModal(); sess.cheat = {}; }
     const host = sess.kind === 'host', my = sess, me = myPlayerIdx();
-    show('arcade');
+    if (!soft) show('arcade');
     GM.Arcade.open({
       def: GM.ENG[sess.gameId], cfg, players, me,
       send: (a) => { if (sess !== my) return; if (host) { if (my.game) my.game.handle(a, me); } else my.net.send({ t: 'act', a }); },
@@ -555,7 +560,7 @@
     byId('aWait').hidden = host && !sess.pub;
     byId('aWait').textContent = sess.pub ? 'Retour au salon dans quelques secondes…' : 'En attente de l’hôte…';
     byId('aRoom').hidden = !host || sess.pub;
-    byId('aAdmin').hidden = !sess.admin;
+    byId('aAdmin').hidden = !adminOn;
   }
 
   function hostBackToLobby() {
@@ -628,8 +633,8 @@
   }
 
   /* ---------- Réglages des jeux du catalogue ---------- */
-  const visible = (g, st) => g.params.filter((p) => !p.only || p.only === GM.modeOf(g, st).v);
-  const shown_ = (p, v) => (p.t === 'b' ? (v ? 'oui' : 'non') : p.t === 's' ? (p.opts.find((o) => o.v === v) || {}).l || v : `${Math.round(v * 100) / 100}${p.unit}`);
+  const visible = (g, st) => g.params.filter((p) => GM.paramOn(p, GM.modeOf(g, st).v));
+  const shown_ = (p, v) => (p.t === 'b' ? (v ? 'oui' : 'non') : p.t === 's' ? (p.opts.find((o) => o.v === v) || {}).l || v : p.inf && v >= p.max ? 'Infinie' : `${Math.round(v * 100) / 100}${p.unit}`);
   const tip = (t) => (t ? `<span class="itip" tabindex="0" aria-label="${esc(t)}">i<span>${esc(t)}</span></span>` : '');
   function paramsHtml(g, st) {
     return visible(g, st).map((p) => {
@@ -656,7 +661,7 @@
     box.innerHTML = (g.modes.length > 1 ? `<div class="modes gmodes">${g.modes.map((m) => `<button type="button" class="mode ${m === mode ? 'on' : ''}" data-m="${m.v}">${esc(m.l)}</button>`).join('')}</div>` : `<p class="hint">Mode : ${esc(mode.l)}</p>`) +
       paramsHtml(g, st) + `<div class="prm sel"><label>Mot de passe de la partie<input id="roomPass" maxlength="32" placeholder="Aucun" autocomplete="off" value="${esc(sess.password)}"></label></div><button type="button" class="link" id="gReset">Remettre les réglages par défaut</button>`;
     box.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { st.mode = b.dataset.m; afterMode(); }));
-    bindParams(box, g, (k, v) => { st[k] = v; if (k === 'nTeams') fixTeams(); saveSettings(); broadcastRoom(); });
+    bindParams(box, g, (k, v) => { st[k] = v; if (k === 'nTeams') fixTeams(true); saveSettings(); broadcastRoom(); });
     byId('roomPass').onchange = (e) => { sess.password = e.target.value.trim(); broadcastRoom(); };
     byId('gReset').onclick = () => { sess.settings = GM.gameDefaults(g, st.mode); afterMode(); };
   }
@@ -681,40 +686,46 @@
     if (!g || g.special) return;
     const p = g.params.find((x) => x.k === m.k);
     if (p) {
-      sess.settings[p.k] = GM.cleanParam(p, m.v);
-      if (p.k === 'nTeams') fixTeams();
-      if (sess.game && !['cols', 'rows', 'grid', 'mapSize', 'map', 'world', 'size', 'objects', 'tolerance', 'nTeams'].includes(p.k)) sess.game.cfg[p.k] = p.k === 'botLevel' ? sess.settings[p.k] : sess.settings[p.k];
-      if (sess.game) sess.game.cfg.bot = { easy: 0, normal: 1, hard: 2 }[sess.settings.botLevel];
+      const v = sess.settings[p.k] = GM.cleanParam(p, m.v);
+      if (p.k === 'nTeams') fixTeams(true);
+      if (sess.game && p.k !== 'nTeams') {
+        const cfg = sess.game.cfg;
+        if (sess.game.live(p.k, v)) { if (sess.net) sess.net.broadcast(arcadeStart()); enterArcade(cfg, sess.game.publicPlayers(), true); }
+        else if (sess.net) sess.net.broadcast({ t: 'acfg', cfg });
+        GM.Arcade.setCfg(cfg);
+      }
       if (!sess.pub && sess.phase === 'lobby') buildSettingsForm();
       broadcastRoom();
-    } else if (sess.game && idx != null && sess.game.players[idx] && ((sess.game.def || {}).cheats || []).some((c) => c[0] === m.c)) sess.game.players[idx].cheat[m.c] = !!m.on;
+    } else if (m.end) { if (sess.game && !sess.game.g.over) { sess.game.say('Fin de partie forcée'); sess.game.forceEnd(); } }
+    else if (sess.game && idx != null && sess.game.players[idx] && ((sess.game.def || {}).cheats || []).some((c) => c[0] === m.c)) sess.game.players[idx].cheat[m.c] = !!m.on;
   }
   function adminPanel() {
     const g = GM.GAME_BY_ID[gameIdOf()];
     if (!g) return;
-    if (g.special) { toast('Au morpion, prends le pseudo « admin » pour ouvrir la triche.'); return; }
+    if (g.special) { if (!byId('game').hidden) openCheat(); else toast('Lance la partie : le bouton 🛠 ouvrira le panneau.'); return; }
     const st = Object.assign(GM.gameDefaults(g), sess.kind === 'host' ? sess.settings : sess.room && sess.room.settings), cheats = byId('arcade').hidden ? [] : GM.ENG[g.id].cheats || [];
-    openModal(`<h3>Panneau admin</h3>${cheats.map(([k, l]) => `<label class="check"><input type="checkbox" data-c="${k}" ${sess.cheat && sess.cheat[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}<p class="hint">Les réglages s’appliquent tout de suite quand c’est possible, sinon à la prochaine manche.</p><div class="admp">${paramsHtml(g, st)}</div><div class="actions"><button type="button" class="big" id="admOk">Fermer</button></div>`);
+    openModal(`<h3>Panneau admin</h3>${cheats.map(([k, l]) => `<label class="check"><input type="checkbox" data-c="${k}" ${sess.cheat && sess.cheat[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}${byId('arcade').hidden ? '' : '<button type="button" class="ghost" id="admEnd">Forcer la fin de la partie</button>'}<p class="hint">Les réglages s’appliquent en direct, plateau compris. Seul le nombre d’équipes attend la partie suivante.</p><div class="admp">${paramsHtml(g, st)}</div><div class="actions"><button type="button" class="big" id="admOk">Fermer</button></div>`);
     bindParams(byId('modalCard'), g, (k, v) => adminSend({ k, v }));
     byId('modalCard').querySelectorAll('[data-c]').forEach((el) => (el.onchange = () => { (sess.cheat = sess.cheat || {})[el.dataset.c] = el.checked; adminSend({ c: el.dataset.c, on: el.checked }); }));
     byId('admOk').onclick = closeModal;
+    if (byId('admEnd')) byId('admEnd').onclick = () => { closeModal(); adminSend({ end: 1 }); };
   }
   const CODE = 'UUDDLRLR';
-  let typed = '';
+  let typed = '', adminOn = false; // débloqué une fois : valable pour tous les jeux jusqu'à la fermeture de la page
+  /** Une flèche de plus (clavier ou croix tactile) ; null remet à zéro. */
+  function codeKey(k) {
+    typed = k ? (typed + k).slice(-8) : '';
+    if (typed !== CODE || !sess || !sess.gameId) return;
+    typed = '';
+    if (!adminOn) { adminOn = true; hudSig = ''; byId('aAdmin').hidden = false; }
+    if (byId('arcade').hidden && byId('game').hidden) return adminPanel();
+    toast('Mode admin : bouton 🛠 pour les triches et les réglages');
+  }
   function initAdmin() {
     addEventListener('keydown', (e) => {
       if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName) || e.repeat) return;
       const k = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R' }[e.key];
-      typed = k ? (typed + k).slice(-8) : '';
-      if (typed !== CODE || !sess || !sess.gameId) return;
-      typed = '';
-      sess.admin = true;
-      byId('aAdmin').hidden = false;
-      if (byId('arcade').hidden) return adminPanel();
-      sess.cheat = {};
-      const l = GM.ENG[sess.gameId].cheats || [];
-      for (const [c] of l) { sess.cheat[c] = true; adminSend({ c, on: true }); }
-      GM.Arcade.toast(l.length ? 'Triche activée ! Bouton 🛠 pour régler' : 'Mode admin : bouton 🛠 pour les réglages');
+      codeKey(k);
     });
   }
 
@@ -804,10 +815,10 @@
         if (edit) body += memberTools(s.id, m.isHost, true);
       } else if (isHost && s.kind === 'local') {
         body = `<input class="seat-name" maxlength="16" value="${esc(s.name)}" aria-label="Nom de la place ${i + 1}">` +
-          `<input type="color" class="seat-color" value="${s.color}" aria-label="Couleur de la place ${i + 1}">` + seatKindSelect(i, s.kind);
+          `<input type="color" class="seat-color" value="${s.color}" aria-label="Couleur de la place ${i + 1}">` + seatKindSelect(i, s);
       } else {
-        const label = s.kind === 'open' ? 'Place libre (bot)' : s.kind === 'bot' ? `🤖 ${esc(s.name)}` : `${esc(s.name)} <span class="badge">écran de l’hôte</span>`;
-        body = `<span class="nm">${label}</span>` + (edit ? seatKindSelect(i, s.kind) : '');
+        const label = s.kind === 'open' ? 'Place libre (bot)' : s.kind === 'bot' ? `🤖 ${esc(s.name)}${s.lv && !edit ? ` <span class="badge">${{ easy: 'facile', normal: 'moyen', hard: 'difficile' }[s.lv] || ''}</span>` : ''}` : `${esc(s.name)} <span class="badge">écran de l’hôte</span>`;
+        body = `<span class="nm">${label}</span>` + (edit ? seatKindSelect(i, s) : '');
       }
       li.innerHTML = `<span class="sym" aria-hidden="true">${generic ? (s.kind === 'member' ? esc(s.skin || '🙂') : '🤖') : SYM[i]}</span>${body}` + (T && edit ? `<select class="seat-team" data-seat="${i}" aria-label="Équipe">${T.map((t, k) => `<option value="${k}" ${k === s.team ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>` : '');
       if (edit && (s.kind === 'member' || T)) { li.draggable = true; li.dataset.member = s.kind === 'member' ? s.id : '#' + i; }
@@ -910,8 +921,11 @@
     else sess.net.send({ t: 'profile', name: ME.name, color: ME.color, skin: ME.skin });
   }
 
-  function seatKindSelect(i, kind) {
-    const opts = [['open', 'Place libre'], ['bot', 'Bot']].concat(isMorpion() ? [['local', 'Sur mon écran']] : []);
+  /** Un bot suit le niveau général de la partie, ou garde le sien. */
+  const BOTLV = [['bot', 'Bot'], ['bot-easy', 'Bot facile'], ['bot-normal', 'Bot moyen'], ['bot-hard', 'Bot difficile']];
+  function seatKindSelect(i, s) {
+    const kind = s.kind === 'bot' && s.lv ? 'bot-' + s.lv : s.kind;
+    const opts = [['open', 'Place libre']].concat(BOTLV).concat(isMorpion() ? [['local', 'Sur mon écran']] : []);
     return `<select class="seat-kind" data-seat="${i}" aria-label="Type de la place ${i + 1}">${opts.map(([v, l]) => `<option value="${v}" ${kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   }
   function memberTools(id, isHost, seated) {
@@ -947,8 +961,8 @@
     if (!isHost || sess.pub) return;
     $('lobby').querySelectorAll('.seat-team').forEach((sel) => (sel.onchange = () => setTeam(+sel.dataset.seat, +sel.value)));
     $('lobby').querySelectorAll('.seat-kind').forEach((sel) => (sel.onchange = () => {
-      const i = +sel.dataset.seat, k = sel.value;
-      sess.seats[i] = Object.assign(k === 'local' ? { kind: 'local', name: `Joueur ${i + 1}`, color: GM.COLORS[i % 8] } : { kind: k }, { team: sess.seats[i].team });
+      const i = +sel.dataset.seat, [k, lv] = sel.value.split('-');
+      sess.seats[i] = Object.assign(k === 'local' ? { kind: 'local', name: `Joueur ${i + 1}`, color: GM.COLORS[i % 8] } : { kind: k }, lv ? { lv } : {}, { team: sess.seats[i].team });
       if (k === 'open') autofill();
       broadcastRoom();
     }));
@@ -1091,7 +1105,12 @@
       const g = GM.GAME_BY_ID[m.g];
       if (!g || !GM.ENG[m.g] || !Array.isArray(m.pl)) return;
       sess.gameId = m.g; sess.view = null;
-      enterArcade(GM.gameConfig(g, m.cfg || {}), cleanPlayers(m.pl));
+      const soft = !byId('arcade').hidden && sess.gameNo === m.n;
+      sess.gameNo = m.n;
+      enterArcade(GM.gameConfig(g, m.cfg || {}), cleanPlayers(m.pl), soft);
+    } else if (m.t === 'acfg') {
+      const g = GM.GAME_BY_ID[sess.gameId];
+      if (g && m.cfg) GM.Arcade.setCfg(GM.gameConfig(g, m.cfg));
     } else if (m.t === 'as') GM.Arcade.push(m.s);
     else if (m.t === 'pl' && Array.isArray(m.l)) GM.Arcade.players(cleanPlayers(m.l));
     else if (m.t === 'snap') {
@@ -1140,10 +1159,10 @@
     if (sess.kind === 'client') return sess.myIdx;
     return sess.seatMap && sess.seatMap.host != null ? sess.seatMap.host : -1;
   }
-  /** Le panneau de triche n'apparaît que pour un joueur au pseudo « admin ». */
+  /** Le panneau de triche s'ouvre avec le même code que dans les autres jeux, quel que soit le pseudo. */
   function amAdmin(v) {
     const i = myPlayerIdx();
-    return !!(v && v.players[i] && !v.players[i].out && GM.isAdminName(v.players[i].name));
+    return !!(v && v.players[i] && !v.players[i].out && adminOn);
   }
   function controlIdx(v) {
     if (sess.kind === 'client') return myTurn(v) ? v.turn : sess.myIdx;
@@ -1169,10 +1188,10 @@
     g.handle(a, g.turn);
   }
 
-  /** Action de triche reçue par l'hôte (de lui-même ou d'un invité) : la partie vérifie le pseudo admin. */
+  /** Action de triche reçue par l'hôte (de lui-même ou d'un invité). */
   function hostCheat(a, from, conn) {
     const g = sess.game;
-    if (!g || !g.isAdmin(from)) return;
+    if (!g || !g.players[from] || g.players[from].out) return;
     if (a.prank === 'rickroll' || a.prank === 'screamer') {
       const name = g.players[from].name;
       // Un invité admin fait aussi la farce à l'hôte ; sans personne en ligne, l'hôte la voit lui-même.
@@ -1510,7 +1529,7 @@
     const who = v.players[me] ? v.players[me].name : '';
     openModal(`
       <h3>Panneau de triche</h3>
-      <p class="hint">Réservé au pseudo « admin ». Choisis un pouvoir pour ${esc(who)}. Rouvre le panneau pour en prendre un autre.</p>
+      <p class="hint">Choisis un pouvoir pour ${esc(who)}. Rouvre le panneau pour en prendre un autre.</p>
       <div class="cheat-give">${GM.POWERS.map((p) => `<button type="button" data-id="${p.id}" title="${esc(p.desc)}">${p.icon}<span>${p.name}</span></button>`).join('')}</div>
       <h4>Jouer à la place de</h4>
       <div class="picks" id="cPuppet">
@@ -1521,6 +1540,8 @@
       ${sess.kind === 'host' && sess.members.some((m) => !m.isHost) ? `<h4>Muets dans le chat</h4><div class="picks" id="cMute">${sess.members.filter((m) => !m.isHost).map((m) => `<button type="button" class="pick ${isMuted(m) ? 'given' : ''}" data-mid="${m.id}" style="--c:${m.color}">${isMuted(m) ? '🔇' : '💬'} ${esc(m.name)}</button>`).join('')}</div>` : ''}
       <h4>Réglages en direct</h4>
       <div class="cheat-set">
+        <label>Largeur <input type="number" id="cCols" min="4" max="60" value="${c.cols}"></label>
+        <label>Hauteur <input type="number" id="cRows" min="3" max="40" value="${c.rows}"></label>
         <label>Pions pour gagner <input type="number" id="cWin" min="2" max="20" value="${c.winCount}"></label>
         <label>Règle <select id="cMode"><option value="group" ${c.winMode === 'group' ? 'selected' : ''}>qui se touchent</option><option value="line" ${c.winMode === 'line' ? 'selected' : ''}>alignés</option></select></label>
         <label>Gravité <input type="range" id="cGrav" min="6" max="60" value="${c.gravity}"></label>
@@ -1532,6 +1553,7 @@
       </div>
       <div class="toggles small" id="cPowers">${GM.POWERS.map((p) => `<label class="toggle" title="${esc(p.desc)}"><input type="checkbox" value="${p.id}" ${c.powers.includes(p.id) ? 'checked' : ''}><span>${p.icon} ${p.name}</span></label>`).join('')}</div>
       <div class="actions cheat-actions">
+        <button type="button" id="cEnd">Forcer la fin de la partie</button>
         <button type="button" id="cForce">Forcer la fin du tour</button>
         <button type="button" id="cBox">Faire apparaître une boîte</button>
         <button type="button" id="cRick" class="prank">Rickrolled</button>
@@ -1546,6 +1568,9 @@
       toast(`${GM.POWER[b.dataset.id].icon} ${GM.POWER[b.dataset.id].name} ajouté`);
     }));
     const set = (o) => act({ type: 'cheat', set: o });
+    $('cCols').onchange = (e) => set({ cols: +e.target.value });
+    $('cRows').onchange = (e) => set({ rows: +e.target.value });
+    $('cEnd').onclick = () => { closeModal(); act({ type: 'cheat', end: true }); };
     $('cWin').onchange = (e) => set({ winCount: +e.target.value });
     $('cMode').onchange = (e) => set({ winMode: e.target.value });
     $('cGrav').oninput = (e) => set({ gravity: +e.target.value });
@@ -1603,7 +1628,6 @@
     $('chips').innerHTML = v.players.map((p, i) => {
       const st = [];
       if (p.type === 'bot') st.push('🤖');
-      if (GM.isAdminName(p.name) && !p.out) st.push('<span title="Pseudo admin : a accès au panneau de triche">🛠</span>');
       if (p.shield > 0) st.push('🛡️');
       if (p.skip) st.push('⏭️');
       for (const k of ['grow', 'shrink', 'bounce', 'sticky', 'bomb']) if (p.pending[k]) st.push(GM.POWER[k].icon);
@@ -1774,7 +1798,7 @@
   }
 
   // Points d'entrée utilisés par le hub (hub.js)
-  GM.App = { pick, openModal, closeModal };
+  GM.App = { pick, openModal, closeModal, code: (k) => codeKey('UDLR'.includes(k) ? k : null) };
 
   window.addEventListener('DOMContentLoaded', () => {
     startBackgroundClock();

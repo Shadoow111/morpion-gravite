@@ -33,7 +33,7 @@
     view() { return { h: this.h, p: this.s.map((s) => ({ i: s.i, x: U.r1(s.x), y: U.r1(s.y), hp: s.hp, a: this.P[s.i].m ? this.P[s.i].m[0] : -1.57, m: s.am })), b: this.b.map((b) => ({ i: b.i, x: U.r1(b.x), y: U.r1(b.y), w: b.w })), f: this.fired ? 1 : 0, u: Math.max(0, Math.round(this.fu)), wd: this.wd }; }
   }
   GM.engine('patates', {
-    create: (c, P) => new G(c, P), lerp: ['p', 'b'], jump: 90, hud: 'top', pads: 'LR', fixedOrder: true, cursor: 'crosshair', hz: 20,
+    create: (c, P) => new G(c, P), lerp: ['p', 'b'], jump: 90, hud: 'top', pads: 'LR', tkeys: [['Digit1', 'Arme 1'], ['Digit2', 'Arme 2'], ['Digit3', 'Arme 3']], wide: true, board: ['map'], fixedOrder: true, cursor: 'crosshair', hz: 20,
     keys: 'Vise à la souris, maintiens le clic pour charger, relâche pour tirer. {L}/{R} : avancer un peu. [1] [2] [3] : changer d’arme',
     theme: { bg: '#3d2c5e', fg: '#ffeccf', ac: '#ffb347', panel: 'rgba(38,24,62,.9)', font: "'Chango',sans-serif", gfont: 'Chango', rad: '18px' },
     client(C) {

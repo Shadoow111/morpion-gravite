@@ -16,6 +16,11 @@
       this.p = { c: s, x: Math.floor(this.C / 2) - 1, y: 0 }; this.ph = 'choix'; this.pt = 0; this.ac = 0; this.bomb = false; this.plan = null; this.info = `Tour ${this.tours + 1}/${this.cfg.maxTours}`;
       if (this.cfg.bonusOn && !this.box && Math.random() * 100 < this.cfg.bonusRate) { const x = U.int(0, this.C - 1), h = this.top(x); if (h > this.LIM + 2) this.box = { x, y: U.int(Math.max(this.LIM + 1, h - 4), h - 1) }; }
     }
+    /** Puits agrandi ou rétréci en pleine partie : les briques déjà posées restent en bas à gauche. */
+    live(k, v) {
+      if (k === 'cols') { this.C = v; this.g = this.g.map((l) => Array.from({ length: v }, (_, x) => l[x] || 0)); } else if (k === 'rows') { while (this.g.length < v) this.g.unshift(Array(this.C).fill(0)); while (this.g.length > v) this.g.shift(); if (this.box) this.box.y += v - this.R; this.R = v; } else return false;
+      if (this.box && (this.box.x >= this.C || this.box.y <= this.LIM)) this.box = null; if (this.p) { this.p.x = Math.floor(this.C / 2) - 1; this.p.y = 0; this.ph = 'choix'; this.pt = 0; this.plan = null; } return true;
+    }
     top(x) { for (let y = 0; y < this.R; y++) if (this.g[y][x]) return y; return this.R; }
     free(c, x, y) { return c.every(([a, b]) => { const X = x + a, Y = y + b; return X >= 0 && X < this.C && Y < this.R && (Y < 0 || !this.g[Y][X]); }); }
     rise() { const h = U.int(0, this.C - 1); this.g.shift(); this.g.push(Array.from({ length: this.C }, (_, x) => (x === h ? 0 : 99))); if (this.box) this.box.y--; this.say('Le sol monte d’une ligne !'); }
@@ -23,7 +28,7 @@
     turnP() { const c = rot(this.p.c); for (const d of [0, -1, 1, -2, 2]) if (this.free(c, this.p.x + d, this.p.y)) { this.p.c = c; this.p.x += d; this.ev('tick'); return; } }
     grab() { const b = this.box; if (b && this.ph === 'chute' && this.p.c.some(([x, y]) => this.p.x + x === b.x && this.p.y + y === b.y)) { this.box = null; const k = U.pick(Object.keys(BON)); if (this.inv[this.turn].length < 3) { this.inv[this.turn].push(k); this.ev('pick'); this.say(`${this.P[this.turn].name} gagne ${BON[k][0]}`); } } }
     input(i, a) {
-      if (i !== this.turn) return;
+      if (i !== this.turn || !this.p) return; if (this.ph === 'choix' && !this.cfg.choix && a.t !== 'b') return;
       if (a.t === 'm') this.move(a.d < 0 ? -1 : 1); else if (a.t === 'r') this.turnP(); else if (a.t === 'go' && this.ph === 'choix') { this.ph = 'chute'; this.ac = 0; } else if (a.t === 'x' && this.ph === 'choix' && U.num(a.x)) { const w = Math.max(...this.p.c.map((q) => q[0])) + 1; this.p.x = U.clamp(Math.round(a.x - w / 2), 0, this.C - w); } else if (a.t === 'b') this.use(i, a.k | 0);
     }
     use(i, k) {
@@ -33,8 +38,9 @@
     }
     step(dt) {
       this.pt += dt; const i = this.turn, P = this.P[i], bot = this.bot(i);
+      if (this.ph === 'choix' && !this.cfg.choix) { if (this.pt > 0.2) { if (bot) this.think(); this.ph = 'chute'; this.ac = 0; } return; }
       if (this.ph === 'choix') { if (bot) { if (this.pt > 0.7) { this.think(); this.ph = 'chute'; this.ac = 0; } } else if (this.pt > 8) this.ph = 'chute'; return; }
-      if (this.ph === 'pause') { if (this.pt > 0.35) this.next(); return; }
+      if (this.ph === 'pause') { if (this.pt > (this.cfg.choix ? 0.35 : 0.12)) this.next(); return; }
       if (bot && this.plan && (this.bt = (this.bt || 0) + dt) > 0.09) { this.bt = 0; const d = this.plan.x - this.p.x; if (d) { const x = this.p.x; this.move(Math.sign(d)); if (x === this.p.x) this.plan = null; } }
       const v = (P.k & K.D) || (bot && this.p.y > 2 && (!this.plan || this.plan.x === this.p.x)) ? 28 : 3.2 * this.cfg.fallSpeed; this.ac += dt * v;
       while (this.ac >= 1) { this.ac -= 1; if (this.free(this.p.c, this.p.x, this.p.y + 1)) { this.p.y++; this.grab(); } else { this.lock(); break; } }
@@ -60,14 +66,14 @@
     view(i) { return { g: this.g.map((l) => l.map((v) => (v === 99 ? 'x' : v.toString(36))).join('')), p: this.p, ph: this.ph, bx: this.box, inv: this.inv, sh: this.sh, n: this.nau && this.nau - 1 !== i ? 1 : 0, b: this.bomb ? 1 : 0, l: this.LIM }; }
   }
   GM.engine('briques', {
-    create: (c, P) => new G(c, P), hud: 'right', perPlayer: true, pads: 'UDLR', fixedOrder: true, pad: [26, 230, 50, 60],
-    keys: 'Souris ou {L}/{R} : choisir où tombe la pièce, clic ou {F} : lâcher. Ensuite {L}/{R} dirige, {D} accélère, {U} tourne. [1][2][3] : bonus',
+    create: (c, P) => new G(c, P), hud: 'right', perPlayer: true, pads: 'UDLRF', tlabel: { F: 'Tourner' }, pad4: true, fixedOrder: true, pad: [26, 230, 50, 60],
+    keys: '{L}/{R} : diriger la pièce, {D} : accélérer, {U}, {F} ou clic : tourner. [1][2][3] : bonus. Si l’hôte laisse choisir le point de chute : souris puis clic',
     theme: { bg: '#1f4e79', fg: '#eef6ff', ac: '#ffb703', panel: 'rgba(16,46,78,.92)', font: "'Share Tech Mono',monospace", gfont: 'Share+Tech+Mono', rad: '0px' },
     client(C) {
       let v = null, t = 0, sig = ''; const S = 30; const my = () => v && C.snap.tu === C.me && v.p; C.ui.innerHTML = '<div class="bon"></div>'; const bar = C.ui.firstChild;
       return {
         press(x, y, b) { if (!my()) return; if (v.ph === 'choix') { C.send({ t: 'x', x: x / S }); C.send({ t: 'go' }); } else C.send({ t: 'r' }); },
-        moved(x) { if (my() && v.ph === 'choix') { const q = Math.round(x / S); if (q !== this.lx) { this.lx = q; C.send({ t: 'x', x: x / S }); } } },
+        moved(x) { if (my() && v.ph === 'choix' && C.cfg.choix) { const q = Math.round(x / S); if (q !== this.lx) { this.lx = q; C.send({ t: 'x', x: x / S }); } } },
         key(k, e) { if (!my()) return; if (k === 'L' || k === 'R') C.send({ t: 'm', d: k === 'L' ? -1 : 1 }); if (k === 'U' && !e.repeat) C.send({ t: 'r' }); if ((k === 'F' || (k === 'D' && v.ph === 'choix')) && !e.repeat) C.send({ t: v.ph === 'choix' ? 'go' : 'r' }); const m = /^Digit([1-3])$/.exec(k); if (m) C.send({ t: 'b', k: m[1] - 1 }); },
         draw(c, w, h, g, dt) {
           v = g; t += dt; const n = g.g[0].length, r = g.g.length; c.fillStyle = '#1f4e79'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(200,225,255,.1)'; c.lineWidth = 1; for (let x = 0; x < w; x += 24) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } for (let y = 0; y < h; y += 24) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
@@ -78,7 +84,7 @@
           g.g.forEach((l, y) => { for (let x = 0; x < n; x++) { const q = l[x]; if (q !== '0') br(x, y, q === 'x' ? '#8a8f98' : C.P[parseInt(q, 36) - 1].color); } });
           c.strokeStyle = '#ff4d4d'; c.lineWidth = 3; c.setLineDash([12, 8]); c.beginPath(); c.moveTo(0, g.l * S); c.lineTo(n * S, g.l * S); c.stroke(); c.setLineDash([]);
           if (g.bx) { const x = g.bx.x * S, y = g.bx.y * S + Math.sin(t * 4) * 3; c.fillStyle = '#ffb703'; c.fillRect(x + 3, y + 3, S - 6, S - 6); c.fillStyle = '#1f4e79'; c.font = '700 20px monospace'; c.textAlign = 'center'; c.fillText('?', x + S / 2, y + 22); }
-          if (g.p) { const p = g.p, col = C.P[C.snap.tu].color, ok = (y) => p.c.every(([a, b]) => { const Y = y + b; return Y < r && (Y < 0 || g.g[Y][p.x + a] === '0'); }); let gy = p.y; while (ok(gy + 1)) gy++; for (const [a, b] of p.c) br(p.x + a, gy + b, col, 0.22); for (const [a, b] of p.c) br(p.x + a, p.y + b, g.b ? '#30343b' : col); const mx = (p.x + (Math.max(...p.c.map((q) => q[0])) + 1) / 2) * S; if (g.ph === 'choix') { c.strokeStyle = '#eef6ff'; c.lineWidth = 2; c.beginPath(); c.moveTo(mx, -36); c.lineTo(mx, 0); c.stroke(); } }
+          if (g.p) { const p = g.p, col = C.P[C.snap.tu].color, ok = (y) => p.c.every(([a, b]) => { const Y = y + b; return Y < r && (Y < 0 || g.g[Y][p.x + a] === '0'); }); let gy = p.y; while (ok(gy + 1)) gy++; for (const [a, b] of p.c) br(p.x + a, gy + b, col, 0.22); for (const [a, b] of p.c) br(p.x + a, p.y + b, g.b ? '#30343b' : col); const mx = (p.x + (Math.max(...p.c.map((q) => q[0])) + 1) / 2) * S; if (g.ph === 'choix' && C.cfg.choix) { c.strokeStyle = '#eef6ff'; c.lineWidth = 2; c.beginPath(); c.moveTo(mx, -36); c.lineTo(mx, 0); c.stroke(); } }
           const k = C.me >= 0 ? g.inv[C.me].join() + C.snap.tu : ''; if (k !== sig) { sig = k; bar.innerHTML = C.me >= 0 ? g.inv[C.me].map((b, i) => `<button type="button" data-k="${i}" title="${BON[b][1]}"><kbd>${i + 1}</kbd>${BON[b][0]}<small>${BON[b][1]}</small></button>`).join('') : ''; bar.querySelectorAll('button').forEach((b) => (b.onclick = () => { C.send({ t: 'b', k: +b.dataset.k }); b.blur(); })); }
         },
       };

@@ -42,7 +42,7 @@
     }
   }
   GM.engine('chars', {
-    create: (c, P) => new G(c, P), lerp: ['p', 'b'], jump: 90, hud: 'right', perPlayer: true, pads: 'UDLRFE', cheats: [['vision', 'Voir toute la carte et à travers les murs']],
+    create: (c, P) => new G(c, P), lerp: ['p', 'b'], jump: 90, hud: 'right', perPlayer: true, pads: 'UDLRFE', tlabel: { F: 'Tir' }, wide: true, board: ['map'], cheats: [['vision', 'Voir toute la carte et à travers les murs']],
     keys: '{U}/{D} : avancer, reculer. {L}/{R} : tourner. {F} : tirer. {E} : utiliser le pouvoir',
     theme: { bg: '#2b2a25', fg: '#f0ead6', ac: '#d98e2b', panel: 'rgba(43,42,37,.92)', font: "'Special Elite',monospace", gfont: 'Special+Elite', rad: '3px' },
     client(C) {
@@ -59,7 +59,7 @@
           for (const k of g.p) { const P = C.P[k.i]; c.save(); c.translate(k.x, k.y); c.save(); c.rotate(k.a); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-15, -12, 36, 30); c.fillStyle = '#2b2a25'; U.rr(c, -18, -16, 36, 8, 3); c.fill(); U.rr(c, -18, 8, 36, 8, 3); c.fill(); c.fillStyle = P.color; U.rr(c, -16, -11, 32, 22, 4); c.fill(); c.fillStyle = U.shade(P.color, -0.35); c.fillRect(4, -3.5, 22, 7); U.circ(c, 0, 0, 9); c.fill(); c.restore(); if (k.i === C.me) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; U.circ(c, 0, 0, 9); c.stroke(); } if (k.s) { c.strokeStyle = '#7fd4ff'; c.lineWidth = 4; U.circ(c, 0, 0, 25); c.stroke(); } c.fillStyle = '#1c1b17'; c.strokeStyle = '#f0ead6'; c.lineWidth = 3; c.font = '13px "Special Elite",monospace'; c.textAlign = 'center'; c.strokeText(P.name, 0, -27); c.fillText(P.name, 0, -27); c.restore(); }
           for (const b of g.b) { c.fillStyle = b.e ? '#d6402b' : '#1c1b17'; U.circ(c, b.x, b.y, b.e ? 7 : 4.5); c.fill(); c.strokeStyle = '#fff8e0'; c.lineWidth = 1.5; c.stroke(); }
           ex = ex.filter((e) => (e[2] -= dt) > 0); for (const e of ex) { const k = 1 - e[2] * 2; c.fillStyle = `rgba(230,120,40,${1 - k})`; U.circ(c, e[0], e[1], e[3] * Math.sqrt(k)); c.fill(); c.fillStyle = `rgba(255,240,190,${1 - k})`; U.circ(c, e[0], e[1], e[3] * 0.5 * k); c.fill(); }
-          c.setTransform(1, 0, 0, 1, 0, 0); const d = c.canvas.width / w; c.scale(d, d); c.fillStyle = '#f0ead6'; c.textAlign = 'left'; c.font = '17px "Special Elite",monospace'; if (C.me >= 0) c.fillText(`Obus ${'●'.repeat(Math.max(0, g.am))}   ` + (g.pw ? `Pouvoir : ${POW[g.pw][0]} ${POW[g.pw][1]}` : 'Pouvoir : aucun') + (g.act[0] ? `  🛡 ${g.act[0]} s` : '') + (g.act[1] ? `  🪃 ×${g.act[1]}` : '') + (g.act[2] ? '  💥 prêt' : ''), 18, h - 52); if (g.rt) { c.textAlign = 'center'; c.font = '34px "Special Elite",monospace'; c.fillText(`Retour dans ${g.rt} s`, w / 2 - 90, h / 2); }
+          c.setTransform(1, 0, 0, 1, 0, 0); const d = c.canvas.width / w; c.scale(d, d); c.fillStyle = '#f0ead6'; c.textAlign = 'left'; c.font = '17px "Special Elite",monospace'; if (C.me >= 0) c.fillText(`Obus ${'●'.repeat(Math.max(0, g.am))}   ` + (g.pw ? `Pouvoir : ${POW[g.pw][0]} ${POW[g.pw][1]}` : 'Pouvoir : aucun') + (g.act[0] ? `  🛡 ${g.act[0]} s` : '') + (g.act[1] ? `  🪃 ×${g.act[1]}` : '') + (g.act[2] ? '  💥 prêt' : ''), 18, h - (C.touch ? 282 : 52)); if (g.rt) { c.textAlign = 'center'; c.font = '34px "Special Elite",monospace'; c.fillText(`Retour dans ${g.rt} s`, w / 2 - 90, h / 2); }
         },
       };
     },

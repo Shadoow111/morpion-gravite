@@ -9,15 +9,19 @@ Trente-six jeux multijoueurs dans le navigateur, sans installation ni compte : e
 - **Partie rapide** : clique sur un jeu. On rejoint la salle publique (ou on l'ouvre), et la partie démarre seule après un compte à rebours dès qu'il y a assez de monde. Réglages par défaut, non modifiables. Le compteur d'une vignette montre les joueurs en attente sur le nombre de places.
 - **Partie privée** : « Créer une partie », puis partage le lien ou le code (mot de passe facultatif). L'hôte clique sur un jeu, règle la partie, glisse les pseudos d'une équipe à l'autre ou vers les spectateurs, puis lance. Tout le monde le suit d'un jeu à l'autre. Il peut rendre muet, exclure ou bannir.
 
-Les places libres sont jouées par des bots (trois niveaux). Les touches sont affichées en jeu ; Échap permet de les changer.
+Les places libres sont jouées par des bots, dont l'hôte peut choisir le niveau un par un. En équipe, il choisit aussi le nombre d'équipes (jusqu'à 4 : rouge, bleu, vert, jaune). Les touches sont affichées en jeu ; Échap permet de les changer, et les flèches doublent toujours ZQSD. Sur téléphone, des boutons apparaissent à l'écran.
 
 ## Les jeux
 
-Morpion sans gravité, Chantier de Briques, Gare aux Chats, Riposte (tir 3D), Chars dans la Brume, Essaim Stellaire, Abysse-7 (rôle caché), Bowling, Docteur Boulon, et aussi : mini-golf, palet, bataille navale mobile, serpents, raquettes, taupes, Le Mot de Trop, couteaux, toupies, Qui se cache ?, fléchettes, Phrases à Trous, Boule Clicker.
+Morpion sans gravité, Chantier de Briques, Mac-Pan, Riposte (tir 3D), Chars, Escadre Stellaire, Parmi nous (rôle caché), Bowling, Docteur barjo, et aussi : mini-golf, palet, bataille navale mobile, serpents, raquettes, taupes, Le Mot de Trop, couteaux, toupies, Qui se cache ?, fléchettes, Phrases à Trous (humour adulte), A boule clicker (avec un mode solo et une sauvegarde par code).
 
-Et depuis la deuxième fournée : Grand Prix du Salon (karts), Cave à Pétards, Coup de Peinture, Le Sol est en Lave, Foot de Poche, Patates en Guerre (artillerie), Gribouillis (dessine et devine), Question Express (quiz), Dactylo Turbo, Paires Cachées, Échecs, Retourne-Jetons (reversi), Huit Américain, Cinq Dés.
+Et depuis la deuxième fournée : Grand Prix du Salon (karts), Cave à Pétards, Coup de Peinture, Le Sol est en Lave, Foot de Poche, Patates en Guerre (artillerie), Pictionnary (dessine et devine), Question Express (quiz), Dactylo Turbo, Paires Cachées, Échecs, Retourne-Jetons (reversi), Huit Américain, Cinq Dés.
 
 L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
+
+## Riposte
+
+Cinq modes : chacun pour soi, équipes, contrôle de zone en solo ou en équipe, capture du drapeau. Cinq cartes (le port, l'étang, le building, les ruelles, l'ancien port) et trois cartes réservées au drapeau. Tir à la tête ×1,5, lance-roquettes, bonus rares, temps de recharge réglable, 2 s d'invulnérabilité à la réapparition.
 
 ## Morpion sans gravité
 
@@ -51,8 +55,10 @@ Les pions tombent dans une cuve, roulent et s'empilent librement. Le premier qui
 
 ## Panneau admin et triche
 
-- Dans tous les jeux sauf le morpion, le code **↑ ↑ ↓ ↓ ← → ← →** ouvre le panneau admin 🛠 : réglages modifiables même en partie rapide, et triches (viser tout seul et voir à travers les murs dans Riposte, vision totale dans les Chars).
-- Morpion : un joueur dont le pseudo est exactement **admin** voit en partie un bouton **🛠 Triche** : se donner un pouvoir, jouer à la place d'un autre joueur ou d'un bot, changer les réglages en direct (gravité, adhérence, victoire, boîtes, pouvoirs), forcer la fin du tour, faire apparaître une boîte, et deux farces. Le badge 🛠 à côté d'un pseudo montre à tout le monde qui y a accès. L'hôte vérifie le pseudo avant d'appliquer chaque action.
+- Dans tous les jeux, le code **↑ ↑ ↓ ↓ ← → ← →** (clavier ou croix tactile) débloque le bouton 🛠 jusqu'à la fermeture de la page, pour tous les jeux.
+- Le panneau modifie les réglages en direct, taille du plateau comprise, même en partie rapide, et peut forcer la fin de la partie : le meilleur score gagne, sinon égalité.
+- Triches de Riposte, toutes décochées au départ : voir à travers les murs, kill aura, sans recharge, invincible, vol, fantôme.
+- Morpion : se donner un pouvoir, jouer à la place d'un autre, changer les réglages, faire apparaître une boîte, et deux farces. Le pseudo « admin » ne donne plus aucun accès.
 
 ## Lancer et tester en local
 

@@ -11,7 +11,7 @@
       this.world = new GM.World(c.cols, c.rows, { gravity: c.gravity || 28, friction: c.friction != null ? c.friction : 0.3 });
       this.world.shieldFactor = (owner) => (owner >= 0 && this.players[owner] && this.players[owner].shield > 0 ? 0.3 : 1);
       this.players = c.players.map((p, i) => ({
-        idx: i, name: p.name, color: p.color, type: p.type, sym: p.sym != null ? p.sym : i, inv: [], shield: 0, skip: false, out: false, pending: {},
+        idx: i, name: p.name, color: p.color, type: p.type, lv: p.lv, sym: p.sym != null ? p.sym : i, inv: [], shield: 0, skip: false, out: false, pending: {},
       }));
       this.puppet = null; // joueur contrôlé par un admin (panneau de triche)
       this.puppetBy = null; // place de l'admin qui le contrôle
@@ -121,8 +121,7 @@
     /** Actions venant de l'interface, du réseau ou d'un bot. */
     handle(a, from) {
       if (!a) return false;
-      // Le panneau de triche n'obéit qu'aux joueurs dont le pseudo est « admin ».
-      if (a.type === 'cheat') return this.isAdmin(from) ? this.cheat(a, from) : false;
+      if (a.type === 'cheat') return this.players[from] && !this.players[from].out ? this.cheat(a, from) : false;
       // L'admin qui joue à la place d'un autre agit pour lui pendant son tour.
       if (this.puppet === this.turn && from === this.puppetBy) from = this.turn;
       // Visée : seulement le joueur dont c'est le tour, et un nombre borné à la largeur de la cuve.
@@ -238,9 +237,15 @@
       return true;
     }
 
-    isAdmin(i) {
-      const p = this.players[i];
-      return !!p && !p.out && GM.isAdminName(p.name);
+    /** Nouvelle taille de cuve en pleine partie : les pions gardent leur place, puis retombent. */
+    resize(cols, rows) {
+      const c = this.config, w = this.world, dy = rows - c.rows;
+      c.cols = cols; c.rows = rows; w.w = cols; w.h = rows;
+      for (const b of w.bodies) { b.y += dy; b.x = Math.max(b.r, Math.min(cols - b.r, b.x)); b.fresh = false; }
+      this.boxes = this.boxes.filter((b) => (b.y += dy) > 0.5 && b.x < cols - 0.5);
+      this.aims = {};
+      if (this.phase === 'aim' && w.bodies.length) this.beginResolve('power');
+      this.say(`Nouveau plateau : ${cols} × ${rows}`);
     }
 
     cheat(a, from) {
@@ -251,6 +256,8 @@
       }
       if (a.set) {
         const s = a.set;
+        const dim = (v, lo, hi, d) => (isFinite(v) && v ? Math.max(lo, Math.min(hi, v | 0)) : d);
+        if (s.cols || s.rows) this.resize(dim(s.cols, 4, 60, c.cols), dim(s.rows, 3, 40, c.rows));
         if (s.winCount) c.winCount = Math.max(2, Math.min(20, s.winCount | 0));
         if (s.winMode) c.winMode = s.winMode === 'line' ? 'line' : 'group';
         if (s.gravity) { c.gravity = Math.max(6, Math.min(60, +s.gravity)); this.world.g = c.gravity; }
@@ -263,6 +270,7 @@
       }
       if (a.box) this.spawnBox();
       if (a.force) this.forceEnd();
+      if (a.end && this.phase !== 'over') { this.phase = 'over'; this.draw = true; this.winner = null; this.say('Fin de partie forcée : match nul'); }
       if (a.puppet !== undefined) {
         const i = a.puppet;
         const ok = i != null && i !== from && this.players[i] && !this.players[i].out;
@@ -434,7 +442,7 @@
     botThink() {
       const p = this.cur, pi = this.turn;
       if (!this.botJob || this.botJob.pi !== pi) {
-        const lv = Bot.level(this.config.botLevel);
+        const lv = Bot.level(p.lv || this.config.botLevel);
         if (!this.botUsed && p.inv.length && Math.random() < lv.power) {
           this.botUsed = true;
           const plan = Bot.pickPower(this, pi);
@@ -522,7 +530,7 @@
     },
     *thinkDrop(game, pi) {
       const c = game.config;
-      const lv = Bot.level(c.botLevel);
+      const lv = Bot.level(game.players[pi].lv || c.botLevel);
       if (lv.blunder && Math.random() < lv.blunder) return 0.5 + Math.random() * (c.cols - 1);
       const nB = game.world.bodies.length;
       const cap = nB > 150 ? Math.ceil(lv.samples / 2) : lv.samples;
@@ -581,7 +589,6 @@
     },
   };
 
-  GM.isAdminName = (n) => String(n || '').trim().toLowerCase() === 'admin';
   GM.Bot = Bot;
   GM.Game = Game;
   GM.MorpionGame = Game;

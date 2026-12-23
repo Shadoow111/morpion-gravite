@@ -16,6 +16,8 @@
   ];
   const mob = (m, t) => { const k = (Math.sin(t * m[6]) + 1) / 2; return [m[0] + m[4] * k, m[1] + m[5] * k, m[2], m[3]]; };
   const inR = (r, x, y) => x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3];
+  // Bonus rares posés sur le green : le premier dont la balle passe dessus le garde
+  const BON = [['−1', 'un coup en moins', '#ffd23f'], ['🧲', 'trou aimanté jusqu’à la fin du trou', '#ff6b8b'], ['👻', 'le prochain coup traverse les murs', '#b9a5ff']];
   class G extends GM.Base {
     constructor(c, P) { super(c, P); this.order = U.shuffle(HOLES.map((_, i) => i)).slice(0, c.holes).sort((a, b) => a - b); this.n = -1; this.next(); }
     next() {
@@ -23,10 +25,12 @@
       if (this.n >= this.order.length) { this.finish(null, true); return; }
       this.L = HOLES[this.order[this.n]]; this.ht = 0; this.pause = 0;
       this.b = this.P.map((p, i) => ({ i, x: this.L.s0[0], y: this.L.s0[1] + (i - (this.P.length - 1) / 2) * 4, vx: 0, vy: 0, n: 0, done: p.out, at: U.rnd(0.5, 2.5) }));
+      this.bo = null; if (this.cfg.bonus && Math.random() * 100 < this.cfg.bonusRate) for (let k = 0; k < 60 && !this.bo; k++) { const x = U.rnd(60, W - 60), y = U.rnd(60, H - 60), far = (p, d) => Math.hypot(p[0] - x, p[1] - y) > d, big = (r) => [r[0] - 30, r[1] - 30, r[2] + 60, r[3] + 60]; if (far(this.L.s0, 200) && far(this.L.h, 110) && !this.L.w.concat(this.L.e).some((r) => inR(big(r), x, y))) this.bo = { x: Math.round(x), y: Math.round(y), k: U.int(0, BON.length - 1) }; }
       this.info = `Trou ${this.n + 1}/${this.order.length} · ${this.L.n} · par ${this.L.p}`;
     }
+    live(k, v) { if (k !== 'holes') return false; const more = U.shuffle(HOLES.map((_, i) => i).filter((i) => !this.order.includes(i))); while (this.order.length < v && more.length) this.order.push(more.pop()); this.order.length = Math.max(this.n + 1, Math.min(v, this.order.length)); this.info = `Trou ${this.n + 1}/${this.order.length} · ${this.L.n} · par ${this.L.p}`; return true; }
     input(i, a) { const b = this.b[i]; if (a.t !== 'tir' || !U.num(a.a) || !U.num(a.p) || !b || b.done || this.pause || Math.hypot(b.vx, b.vy) > 0) return; this.shoot(b, a.a, U.clamp(a.p, 0.03, 1)); }
-    shoot(b, a, p) { b.ox = b.x; b.oy = b.y; b.vx = Math.cos(a) * p * 950; b.vy = Math.sin(a) * p * 950; b.n++; this.sc[b.i]++; this.ev('tock', b.x, b.y); }
+    shoot(b, a, p) { b.ox = b.x; b.oy = b.y; if (b.g2) { b.g2 = 0; b.gh = 1; } b.vx = Math.cos(a) * p * 950; b.vy = Math.sin(a) * p * 950; b.n++; this.sc[b.i]++; this.ev('tock', b.x, b.y); }
     /** Avance une balle d'un pas ; sert aussi aux bots pour simuler leurs essais. */
     move(b, dt, t, quiet) {
       const L = this.L; let q = dt / 4;
@@ -34,7 +38,7 @@
         b.x += b.vx * q; b.y += b.vy * q;
         if (b.x < BR) { b.x = BR; b.vx = Math.abs(b.vx) * 0.75; } if (b.x > W - BR) { b.x = W - BR; b.vx = -Math.abs(b.vx) * 0.75; }
         if (b.y < BR) { b.y = BR; b.vy = Math.abs(b.vy) * 0.75; } if (b.y > H - BR) { b.y = H - BR; b.vy = -Math.abs(b.vy) * 0.75; }
-        for (const r of L.w.concat(L.m.map((m) => mob(m, t)))) {
+        for (const r of b.gh ? [] : L.w.concat(L.m.map((m) => mob(m, t)))) {
           const cx = U.clamp(b.x, r[0], r[0] + r[2]), cy = U.clamp(b.y, r[1], r[1] + r[3]); let dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy);
           if (d >= BR) continue;
           if (d < 0.01) { const l = [b.x - r[0], r[0] + r[2] - b.x, b.y - r[1], r[1] + r[3] - b.y], k = l.indexOf(Math.min(...l)); dx = [-1, 1, 0, 0][k]; dy = [0, 0, -1, 1][k]; b.x += dx * (l[k] + BR); b.y += dy * (l[k] + BR); } else { dx /= d; dy /= d; b.x = cx + dx * BR; b.y = cy + dy * BR; }
@@ -42,6 +46,7 @@
         }
         const v = Math.hypot(b.vx, b.vy), hd = Math.hypot(b.x - L.h[0], b.y - L.h[1]);
         if (hd < 15 && v < 620) return 'in';
+        if (b.mg && hd < 95 && v < 520) { b.vx += (L.h[0] - b.x) * 9 * q * 10; b.vy += (L.h[1] - b.y) * 9 * q * 10; b.vx *= 1 - 3 * q; b.vy *= 1 - 3 * q; }
         if (hd < 26 && v < 300) { b.vx += (L.h[0] - b.x) * 22 * q * 10; b.vy += (L.h[1] - b.y) * 22 * q * 10; }
       }
       if (L.e.some((r) => inR(r, b.x, b.y))) return 'eau';
@@ -54,7 +59,9 @@
       for (const b of this.b) {
         if (b.done) continue;
         if (b.vx || b.vy) {
-          const r = this.move(b, dt, this.ht);
+          const r = this.move(b, dt, this.ht), z = this.bo;
+          if (z && Math.hypot(b.x - z.x, b.y - z.y) < 28) { this.bo = null; if (z.k === 0) { this.sc[b.i] = Math.max(0, this.sc[b.i] - 1); b.n = Math.max(0, b.n - 1); } else if (z.k === 1) b.mg = 1; else b.g2 = 1; this.ev('pick', b.x, b.y); this.say(`${this.P[b.i].name} : ${BON[z.k][1]}`); }
+          if (!b.vx && !b.vy && b.gh) { b.gh = 0; if (this.L.w.some((w) => inR([w[0] - BR, w[1] - BR, w[2] + 2 * BR, w[3] + 2 * BR], b.x, b.y))) { b.x = b.ox; b.y = b.oy; } }
           if (r === 'in') { b.done = true; b.x = this.L.h[0]; b.y = this.L.h[1]; b.vx = b.vy = 0; this.ev('pick', b.x, b.y); this.say(`${this.P[b.i].name} rentre en ${b.n} coup${b.n > 1 ? 's' : ''}`); } else if (r === 'eau') { this.ev('splash', b.x, b.y); b.x = b.ox; b.y = b.oy; b.vx = b.vy = 0; }
           if (!b.done && !b.vx && !b.vy && b.n >= this.cfg.maxStrokes) { b.done = true; this.sc[b.i]++; this.say(`${this.P[b.i].name} : limite de coups, +1`); }
           b.at = U.rnd(0.8, 2);
@@ -68,7 +75,7 @@
     botShot(b) {
       let best = null; const tries = [10, 26, 60][this.cfg.bot], L = this.L;
       for (let k = 0; k < tries; k++) {
-        const base = Math.atan2(L.h[1] - b.y, L.h[0] - b.x), a = k % 3 ? U.rnd(0, 6.283) : base + U.rnd(-0.3, 0.3), p = U.rnd(0.2, 1), s = { x: b.x, y: b.y, vx: Math.cos(a) * p * 950, vy: Math.sin(a) * p * 950 };
+        const base = Math.atan2(L.h[1] - b.y, L.h[0] - b.x), a = k % 3 ? U.rnd(0, 6.283) : base + U.rnd(-0.3, 0.3), p = U.rnd(0.2, 1), s = { x: b.x, y: b.y, vx: Math.cos(a) * p * 950, vy: Math.sin(a) * p * 950, gh: b.g2, mg: b.mg };
         let r = ''; for (let n = 0; n < 240 && !r; n++) r = this.move(s, 1 / 40, this.ht + n / 40, true);
         // Distance restante ; un mur entre la balle et le trou coûte cher
         let d = r === 'in' ? -1000 : r === 'eau' ? 5000 : Math.hypot(s.x - L.h[0], s.y - L.h[1]);
@@ -78,10 +85,10 @@
       this.shoot(b, best.a + U.rnd(-1, 1) * [0.09, 0.035, 0.008][this.cfg.bot], best.p);
     }
     drop(i) { this.b[i].done = true; }
-    view() { return { n: this.order[this.n] ?? this.order[this.order.length - 1], t: U.r2(this.ht), p: this.b.map((b) => ({ i: b.i, x: U.r1(b.x), y: U.r1(b.y), d: b.done ? 1 : 0, v: b.vx || b.vy ? 1 : 0 })) }; }
+    view() { return { n: this.order[this.n] ?? this.order[this.order.length - 1], t: U.r2(this.ht), bo: this.bo, p: this.b.map((b) => ({ i: b.i, x: U.r1(b.x), y: U.r1(b.y), d: b.done ? 1 : 0, v: b.vx || b.vy ? 1 : 0, f: b.gh || b.g2 ? 1 : 0, m: b.mg ? 1 : 0 })) }; }
   }
   GM.engine('golf', {
-    create: (c, P) => new G(c, P), lerp: ['p'], jump: 90, low: true, hud: 'right', pad: [50, 220, 50, 20], cursor: 'crosshair',
+    create: (c, P) => new G(c, P), wide: true, lerp: ['p'], jump: 90, low: true, hud: 'right', pad: [50, 220, 50, 20], cursor: 'crosshair',
     keys: 'Clique et tire en arrière depuis ta balle, relâche pour frapper',
     theme: { bg: '#f6e3c5', fg: '#33423a', ac: '#e4572e', panel: 'rgba(255,250,240,.94)', font: "'Patrick Hand',cursive", gfont: 'Patrick+Hand', rad: '18px 6px 18px 6px' },
     client(C) {
@@ -102,7 +109,8 @@
           c.fillStyle = '#33423a'; U.circ(c, ...L.h, 15); c.fill();
           for (const r of L.w) cut(c, r, '#e4572e', 6);
           for (const m of L.m) cut(c, mob(m, g.t), '#5b4b8a', 6);
-          for (const b of g.p) { const P = C.P[b.i]; if (b.d || P.out) continue; c.globalAlpha = b.i === C.me ? 1 : 0.65; c.fillStyle = 'rgba(30,50,20,.35)'; U.circ(c, b.x + 3, b.y + 4, BR); c.fill(); c.fillStyle = P.color; U.circ(c, b.x, b.y, BR); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = b.i === C.me ? 3 : 1.5; c.stroke(); c.globalAlpha = 1; }
+          if (g.bo) { const [ic, , col] = BON[g.bo.k], y = g.bo.y + Math.sin(g.t * 3) * 4; c.fillStyle = 'rgba(30,50,20,.28)'; U.circ(c, g.bo.x + 4, g.bo.y + 12, 18); c.fill(); c.fillStyle = col; c.beginPath(); for (let k = 0; k < 16; k++) { const a = k * 0.3927 + g.t, r = k % 2 ? 18 : 25; c.lineTo(g.bo.x + Math.cos(a) * r, y + Math.sin(a) * r); } c.fill(); c.fillStyle = '#fff6e2'; U.circ(c, g.bo.x, y, 15); c.fill(); c.fillStyle = '#33423a'; c.font = '700 18px "Patrick Hand",cursive'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ic, g.bo.x, y + 1); }
+          for (const b of g.p) { const P = C.P[b.i]; if (b.d || P.out) continue; c.globalAlpha = (b.i === C.me ? 1 : 0.65) * (b.f ? 0.6 : 1); if (b.m) { c.strokeStyle = '#ff6b8b'; c.lineWidth = 3; U.circ(c, b.x, b.y, BR + 6); c.stroke(); } c.fillStyle = 'rgba(30,50,20,.35)'; U.circ(c, b.x + 3, b.y + 4, BR); c.fill(); c.fillStyle = P.color; U.circ(c, b.x, b.y, BR); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = b.i === C.me ? 3 : 1.5; c.stroke(); c.globalAlpha = 1; }
           c.strokeStyle = '#fff6e2'; c.lineWidth = 5; c.beginPath(); c.moveTo(...L.h); c.lineTo(L.h[0], L.h[1] - 70); c.stroke(); c.fillStyle = '#e4572e'; c.beginPath(); c.moveTo(L.h[0] + 2, L.h[1] - 72); c.lineTo(L.h[0] + 42 + Math.sin(g.t * 4) * 4, L.h[1] - 58); c.lineTo(L.h[0] + 2, L.h[1] - 44); c.fill();
           const b = mine();
           if (b && !b.d && !b.v && !d0) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.setLineDash([5, 5]); U.circ(c, b.x, b.y, 20 + Math.sin(g.t * 5) * 2); c.stroke(); c.setLineDash([]); }

@@ -27,7 +27,7 @@
     view() { return { p: this.s.map((s) => ({ i: s.i, x: U.r1(s.x), y: U.r1(s.y), k: s.cd > 0 ? 1 : 0 })), b: { i: 0, x: U.r1(this.b.x), y: U.r1(this.b.y) } }; }
   }
   GM.engine('foot', {
-    create: (c, P) => new G(c, P), lerp: ['p', 'b'], jump: 170, hud: 'top', pads: 'UDLRF', hz: 30,
+    create: (c, P) => new G(c, P), lerp: ['p', 'b'], jump: 170, hud: 'top', pads: 'UDLRF', tlabel: { F: 'Tirer' }, wide: true, hz: 30,
     keys: '{MOVE} : courir. {F} : tirer quand le ballon est contre toi',
     theme: { bg: '#1d4d3a', fg: '#fff8e7', ac: '#ffcb47', panel: 'rgba(18,42,33,.9)', font: "'Saira Condensed',sans-serif", gfont: 'Saira+Condensed:wght@600', rad: '4px' },
     client(C) {

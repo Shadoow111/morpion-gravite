@@ -46,7 +46,7 @@
     view() { return { p: this.m.map((m) => ({ i: m.i, x: U.r1(m.x), y: U.r1(m.y) })), b: { x: U.r1(this.b.x), y: U.r1(this.b.y) }, s: this.pts }; }
   }
   GM.engine('hockey', {
-    create: (c, P) => new G(c, P), lerp: ['p', 'b'], jump: 400, hud: 'top', pad: [84, 40, 56, 40], cursor: 'none',
+    create: (c, P) => new G(c, P), wide: true, lerp: ['p', 'b'], jump: 400, hud: 'top', pad: [84, 40, 56, 40], cursor: 'none',
     keys: 'Souris ou doigt : déplacer ton maillet',
     theme: { bg: '#3a2418', fg: '#fdf0d5', ac: '#f2a541', panel: 'rgba(58,28,14,.88)', font: "'Righteous',sans-serif", gfont: 'Righteous', rad: '14px' },
     client: (C) => ({
