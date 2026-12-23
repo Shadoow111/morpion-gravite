@@ -1,0 +1,9 @@
+<resources>
+  <color name="fond">#2D44D0</color>
+  <style name="Plein" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/fond</item>
+    <item name="android:statusBarColor">@color/fond</item>
+    <item name="android:navigationBarColor">@color/fond</item>
+    <item name="android:colorAccent">@color/fond</item>
+  </style>
+</resources>

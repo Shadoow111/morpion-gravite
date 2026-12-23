@@ -721,6 +721,8 @@
     if (byId('arcade').hidden && byId('game').hidden) return adminPanel();
     toast('Mode admin : bouton 🛠 pour les triches et les réglages');
   }
+  /** Déjà dans l'appli Android : inutile d'y proposer son téléchargement. */
+  if (/MultiJeuxApp/.test(navigator.userAgent)) byId('hubApp').hidden = true;
   function initAdmin() {
     addEventListener('keydown', (e) => {
       if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName) || e.repeat) return;

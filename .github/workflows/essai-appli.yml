@@ -1,0 +1,19 @@
+# Essai de l'appli dans un émulateur : installation, ouverture, une partie, mode hors ligne. Lancement manuel seulement.
+name: Essai de l'appli
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Émulateur et essai
+        run: bash android/essai.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: captures
+          retention-days: 3
