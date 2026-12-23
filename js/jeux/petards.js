@@ -13,7 +13,7 @@
     free(x, y) { return this.cell(x, y) === 0 && !this.bo.some((b) => b.x === x && b.y === y); }
     blast(b) { const l = [[b.x, b.y]]; for (const [dx, dy] of D4) for (let k = 1; k <= b.r; k++) { const x = b.x + dx * k, y = b.y + dy * k, c = this.cell(x, y); if (c === 1) break; l.push([x, y]); if (c === 2) break; } return l; }
     put(s) { if (s.d || this.w8 || this.bo.filter((b) => b.o === s.i).length >= s.n) return; const x = Math.round(s.x), y = Math.round(s.y); if (this.bo.some((b) => b.x === x && b.y === y)) return; this.bo.push({ i: ++this.id, x, y, r: s.r, o: s.i, t: 2.2 }); this.ev('tick'); }
-    boom(b) { if (b.z) return; b.z = 1; this.ev('boom', b.x * S, b.y * S); for (const [x, y] of this.blast(b)) { const q = y * this.W + x; this.fl.push({ x, y, t: 0.42, o: b.o }); if (this.g[q] === 2) { this.g[q] = 0; if (Math.random() < 0.38) this.nw = (this.nw || []).concat({ x, y, k: U.int(0, 2) }); } else this.pu = this.pu.filter((p) => p.x !== x || p.y !== y); for (const o of this.bo) if (o.x === x && o.y === y && !o.z) this.boom(o); } }
+    boom(b) { if (b.z) return; b.z = 1; this.ev('boom', b.x * S, b.y * S); for (const [x, y] of this.blast(b)) { const q = y * this.W + x; this.fl.push({ x, y, t: 0.42, o: b.o }); if (this.g[q] === 2) { this.g[q] = 0; if (Math.random() * 100 < this.cfg.bonusRate) this.nw = (this.nw || []).concat({ x, y, k: U.int(0, 2) }); } else this.pu = this.pu.filter((p) => p.x !== x || p.y !== y); for (const o of this.bo) if (o.x === x && o.y === y && !o.z) this.boom(o); } }
     input(i, a) { if (a.t === 'b') this.put(this.s[i]); }
     move(s, dt, k) {
       let d = s.v * this.cfg.speed * dt;
