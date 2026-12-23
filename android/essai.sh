@@ -34,7 +34,7 @@ adb shell am force-stop fr.multijeux; adb shell am start -W -a android.intent.ac
 adb shell am force-stop fr.multijeux; adb shell svc wifi disable; adb shell svc data disable; sleep 5
 adb shell am start -W -n fr.multijeux/.Jeu; sleep 12; vivante "hors ligne"; cap 7-hors-ligne
 # Partie hors ligne contre des bots
-toucher 'Riposte'; sleep 4; cap 8-salon; adb shell input swipe 540 1900 540 300 300; sleep 2; toucher '^(Lancer|Jouer|Commencer|Démarrer)'; sleep 12; cap 9-partie
+toucher 'Riposte'; sleep 4; cap 8-salon; for _ in 1 2 3 4; do adb shell input swipe 300 2000 300 300 200; sleep 1; done; sleep 2; toucher '^(Lancer|Jouer|Commencer|Démarrer)'; sleep 12; cap 9-partie
 toucher '^Tir$'; vivante "partie lancée, boutons tactiles présents"
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 5; cap 90-paysage; toucher '^Tir$'; vivante "paysage"
 adb logcat -d | grep -E "FATAL EXCEPTION|E AndroidRuntime" && exit 1 || echo "ok   aucun plantage"
