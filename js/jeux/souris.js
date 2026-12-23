@@ -1,4 +1,4 @@
-/* Mac-Pan : une souris ramasse les miettes, les autres joueurs sont les chats.
+/* Pac-Man : une souris ramasse les miettes, les autres joueurs sont les chats.
    Labyrinthes fabriqués à chaque partie. Habillage : cuisine la nuit, carrelage et confiture. */
 (function () {
   'use strict';
