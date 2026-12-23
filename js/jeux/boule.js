@@ -1,4 +1,4 @@
-/* A boule clicker : faire grossir son arobase au clic, acheter des améliorations, gêner les autres.
+/* A boule clicker : faire grossir son a boule au clic, acheter des améliorations, gêner les autres.
    En solo, partie sans fin avec une sauvegarde sous forme de code à copier. Habillage : gélatine pastel. */
 (function () {
   'use strict';
@@ -9,7 +9,7 @@
     { k: 'c', n: 'Coup de chance', d: '+4 % de clics ×8', c: 80, g: 1.7, i: '🍀', max: 8 }, { k: 'x', n: 'Boîte de réception', d: '+15 par seconde', c: 400, g: 1.42, i: '📥' },
     { k: 'm', n: 'Double-clic', d: 'Clics ×1,5', c: 900, g: 3, i: '🖱️', max: 20 }, { k: 'r', n: 'Robot cliqueur', d: '+1 clic automatique par seconde', c: 1500, g: 1.8, i: '🤖' },
     { k: 'h', n: 'Salle de serveurs', d: '+120 par seconde', c: 5000, g: 1.4, i: '🖥️' }, { k: 'q', n: 'Fibre optique', d: 'Production +20 %', c: 12000, g: 2.4, i: '⚡', max: 40 },
-    { k: 'v', n: 'Satellite', d: '+1 500 par seconde', c: 90000, g: 1.42, i: '🛰️' }, { k: 'w', n: 'Arobase d’or', d: 'Tous les gains ×2', c: 500000, g: 12, i: '👑', max: 12 },
+    { k: 'v', n: 'Satellite', d: '+1 500 par seconde', c: 90000, g: 1.42, i: '🛰️' }, { k: 'w', n: 'A boule d’or', d: 'Tous les gains ×2', c: 500000, g: 12, i: '👑', max: 12 },
     { k: 's', n: 'Pourriel', d: 'Le premier perd 10 % et ne clique plus 3 s', c: 60, g: 1.6, i: '📌', ffa: true },
   ];
   const SAV = UP.filter((u) => !u.ffa).map((u) => u.k), clic = (s) => (1 + s.f) * Math.pow(1.5, s.m) * Math.pow(2, s.w), prod = (s) => (s.a * 2 + s.x * 15 + s.h * 120 + s.v * 1500) * Math.pow(1.2, s.q) * Math.pow(2, s.w);
@@ -45,7 +45,7 @@
   }
   GM.engine('boule', {
     create: (c, P) => new G(c, P), hud: 'left', perPlayer: true, cursor: 'pointer', score: court,
-    keys: 'Clic ou {F} sur ton arobase, [1] à [9] pour acheter',
+    keys: 'Clic ou {F} sur ton a boule, [1] à [9] pour acheter',
     theme: { bg: '#ffd9ec', fg: '#5b2a5f', ac: '#ff6fae', panel: 'rgba(255,255,255,.82)', font: "'Baloo 2',sans-serif", gfont: 'Baloo+2:wght@500;800', rad: '26px' },
     client(C) {
       const solo = C.cfg.mode === 'solo'; let sq = 0, v = null, fl = [], t = 0;
