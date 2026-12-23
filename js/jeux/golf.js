@@ -1,4 +1,4 @@
-/* Mini-golf vu de dessus : neuf trous dessinés pour ce jeu. Habillage : papier découpé. */
+/* Mini-golf vu de dessus : dix-huit trous dessinés pour ce jeu, tirés au hasard. Habillage : papier découpé. */
 (function () {
   'use strict';
   const { GM } = window, U = GM.U, W = 1000, H = 600, BR = 9;
@@ -13,13 +13,31 @@
     { n: 'Le Métronome', s0: [100, 480], h: [890, 110], w: [[500, 260, 500, 26]], s: [[90, 90, 220, 130]], e: [[560, 330, 330, 90]], m: [[380, 40, 26, 150, 0, 370, 1.5], [700, 20, 22, 90, 0, 140, 2]], p: 3 },
     { n: 'Le Pont', s0: [100, 300], h: [900, 300], w: [[760, 200, 24, 80], [760, 320, 24, 80]], s: [], e: [[320, 40, 340, 210], [320, 350, 340, 210]], m: [[480, 262, 24, 34, 0, 42, 1.6]], p: 2 },
     { n: 'Le Bouquet final', s0: [90, 90], h: [890, 510], w: [[220, 0, 24, 400], [440, 200, 24, 400], [660, 0, 24, 400]], s: [[260, 60, 140, 90]], e: [[490, 470, 140, 90]], m: [[250, 480, 90, 20, 90, 0, 1.4], [700, 440, 20, 110, 100, 0, 1.2]], p: 4 },
+    { n: 'Le Zigzag', s0: [100, 100], h: [900, 500], w: [[240, 0, 26, 420], [490, 180, 26, 420], [740, 0, 26, 420]], s: [[300, 470, 130, 80]], e: [], m: [], p: 4 },
+    { n: 'La Fourche', s0: [100, 300], h: [900, 300], w: [[320, 200, 360, 26], [320, 374, 360, 26], [320, 226, 26, 148]], s: [[440, 60, 140, 90]], e: [[440, 450, 140, 100]], m: [], p: 3 },
+    { n: 'L’Île', s0: [100, 300], h: [780, 300], w: [], s: [[860, 250, 90, 100]], e: [[640, 130, 280, 90], [640, 380, 280, 90]], m: [], p: 2 },
+    { n: 'Les Portes battantes', s0: [100, 300], h: [900, 300], w: [[330, 0, 26, 180], [330, 420, 26, 180], [640, 0, 26, 180], [640, 420, 26, 180]], s: [], e: [], m: [[332, 180, 22, 120, 0, 120, 1.3], [642, 300, 22, 120, 0, -120, 1.7]], p: 3 },
+    { n: 'La Grande Plage', s0: [100, 500], h: [900, 100], w: [[470, 260, 60, 80]], s: [[250, 200, 200, 250], [560, 130, 200, 250]], e: [], m: [], p: 3 },
+    { n: 'Le Couloir', s0: [100, 300], h: [900, 300], w: [[220, 200, 560, 26], [220, 374, 560, 26]], s: [], e: [], m: [[488, 226, 24, 60, 0, 88, 2.2]], p: 2 },
+    { n: 'Les Deux Lacs', s0: [100, 90], h: [890, 500], w: [[480, 250, 40, 100]], s: [[760, 300, 120, 80]], e: [[220, 200, 220, 400], [560, 0, 220, 400]], m: [], p: 4 },
+    { n: 'La Herse', s0: [100, 300], h: [900, 300], w: [], s: [], e: [[420, 0, 160, 80], [420, 520, 160, 80]], m: [[300, 80, 24, 140, 0, 300, 1.2], [488, 380, 24, 140, 0, -300, 1.6], [676, 80, 24, 140, 0, 300, 2]], p: 3 },
+    { n: 'La Forteresse', s0: [90, 300], h: [800, 300], w: [[660, 170, 280, 26], [660, 404, 280, 26], [660, 170, 26, 90], [660, 340, 26, 90], [360, 140, 30, 110], [360, 350, 30, 110]], s: [[450, 250, 120, 100]], e: [], m: [[610, 250, 22, 50, 0, 50, 1.5]], p: 3 },
   ];
   const mob = (m, t) => { const k = (Math.sin(t * m[6]) + 1) / 2; return [m[0] + m[4] * k, m[1] + m[5] * k, m[2], m[3]]; };
   const inR = (r, x, y) => x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3];
   // Bonus rares posés sur le green : le premier dont la balle passe dessus le garde
   const BON = [['−1', 'un coup en moins', '#ffd23f'], ['🧲', 'trou aimanté jusqu’à la fin du trou', '#ff6b8b'], ['👻', 'le prochain coup traverse les murs', '#b9a5ff']];
+  /** Distance jusqu'au trou en contournant murs et mares (grille de 20 px), pour les robots. */
+  const PAS = 20, NX = W / PAS, NY = H / PAS;
+  function carte(L) {
+    if (L.dist) return L.dist;
+    const D = (L.dist = new Float32Array(NX * NY).fill(1e4)), pris = (i, j) => L.w.concat(L.e).some((r) => inR([r[0] - BR, r[1] - BR, r[2] + 2 * BR, r[3] + 2 * BR], i * PAS + PAS / 2, j * PAS + PAS / 2));
+    const k0 = Math.floor(L.h[0] / PAS) + Math.floor(L.h[1] / PAS) * NX, q = [k0]; D[k0] = 0;
+    for (let n = 0; n < q.length; n++) { const k = q[n], i = k % NX, j = (k / NX) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const x = i + a, y = j + b, z = x + y * NX, d = D[k] + PAS * (a && b ? 1.414 : 1); if (x >= 0 && y >= 0 && x < NX && y < NY && d < D[z] && !pris(x, y)) { D[z] = d; q.push(z); } } }
+    return D;
+  }
   class G extends GM.Base {
-    constructor(c, P) { super(c, P); this.order = U.shuffle(HOLES.map((_, i) => i)).slice(0, c.holes).sort((a, b) => a - b); this.n = -1; this.next(); }
+    constructor(c, P) { super(c, P); this.order = U.shuffle(HOLES.map((_, i) => i)).slice(0, c.holes); this.n = -1; this.next(); }
     next() {
       this.n++;
       if (this.n >= this.order.length) { this.finish(null, true); return; }
@@ -77,9 +95,7 @@
       for (let k = 0; k < tries; k++) {
         const base = Math.atan2(L.h[1] - b.y, L.h[0] - b.x), a = k % 3 ? U.rnd(0, 6.283) : base + U.rnd(-0.3, 0.3), p = U.rnd(0.2, 1), s = { x: b.x, y: b.y, vx: Math.cos(a) * p * 950, vy: Math.sin(a) * p * 950, gh: b.g2, mg: b.mg };
         let r = ''; for (let n = 0; n < 240 && !r; n++) r = this.move(s, 1 / 40, this.ht + n / 40, true);
-        // Distance restante ; un mur entre la balle et le trou coûte cher
-        let d = r === 'in' ? -1000 : r === 'eau' ? 5000 : Math.hypot(s.x - L.h[0], s.y - L.h[1]);
-        if (d > 0 && d < 5000) for (let q = 1; q < 20; q++) { const x = s.x + (L.h[0] - s.x) * q / 20, y = s.y + (L.h[1] - s.y) * q / 20; if (L.w.some((w) => inR(w, x, y))) { d += 260; break; } }
+        const d = r === 'in' ? -1000 : r === 'eau' ? 1e5 : carte(L)[U.clamp(Math.floor(s.x / PAS), 0, NX - 1) + U.clamp(Math.floor(s.y / PAS), 0, NY - 1) * NX];
         if (!best || d < best.d) best = { d, a, p };
       }
       this.shoot(b, best.a + U.rnd(-1, 1) * [0.09, 0.035, 0.008][this.cfg.bot], best.p);

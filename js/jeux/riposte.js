@@ -4,7 +4,7 @@
   'use strict';
   const { GM } = window, U = GM.U, K = GM.K, R3 = GM.R3, EYE = 1.5, JUMP = R3.JUMP, TAU = 6.2832;
   // d dégâts, c cadence, m chargeur, r recharge, s dispersion, p plombs, a automatique, z lunette
-  const ARM = { fusil: { n: 'Fusil d’assaut', d: 17, c: 0.105, m: 30, r: 1.9, s: 0.018, p: 1, a: 1 }, pistolet: { n: 'Pistolet', d: 32, c: 0.26, m: 12, r: 1.2, s: 0.008, p: 1 }, pompe: { n: 'Fusil à pompe', d: 13, c: 0.85, m: 6, r: 2.4, s: 0.07, p: 8 }, precision: { n: 'Carabine', d: 85, c: 1.25, m: 5, r: 2.6, s: 0.001, p: 1, z: 1 }, roquette: { n: 'Lance-roquettes', d: 75, c: 0.7, m: 1, r: 1.9, s: 0.002, p: 1 } }, AK = Object.keys(ARM);
+  const ARM = { fusil: { n: 'Fusil d’assaut', d: 17, c: 0.105, m: 30, r: 1.9, s: 0.018, p: 1, a: 1 }, pistolet: { n: 'Pistolet', d: 32, c: 0.26, m: 12, r: 1.2, s: 0.008, p: 1 }, pompe: { n: 'Fusil à pompe', d: 13, c: 0.85, m: 6, r: 2.4, s: 0.07, p: 8 }, precision: { n: 'Carabine', d: 85, c: 1.25, m: 5, r: 2.6, s: 0.001, p: 1, z: 1 }, roquette: { n: 'Lance-roquettes', d: 75, c: 0.7, m: 1, r: 3.2, s: 0.002, p: 1 } }, AK = Object.keys(ARM);
   const BLAST = 5, ROCK = 27;
   // Bonus à ramasser : [nom, durée, couleur, pictogramme]
   const PW = { bouclier: ['Bouclier', 0, [0.35, 0.75, 1.1], '#6cc6ff'], rafale: ['Tir sans recharge', 5, [1.1, 0.75, 0.25], '#ffb347'], vision: ['Vision à travers les murs', 2, [0.8, 0.45, 1.1], '#c58bff'], soin: ['Soin complet', 0, [0.35, 1, 0.5], '#6fe08c'], vitesse: ['Vitesse', 6, [1.1, 1.05, 0.35], '#fff06a'], force: ['Dégâts doublés', 6, [1.15, 0.35, 0.3], '#ff6a5e'] }, PK = Object.keys(PW);
