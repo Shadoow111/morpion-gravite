@@ -153,6 +153,10 @@
       desc: 'Prends les galets adverses en sandwich pour les retourner. Rien n’est joué avant le dernier coin.',
       art: '<path d="M0 0h160v90H0z" fill="#6f8f72"/><path d="M40 0v90M80 0v90M120 0v90M0 22h160M0 62h160" stroke="#3f5a45" stroke-width="2"/><g><ellipse cx="60" cy="42" rx="17" ry="16" fill="#333b46"/><ellipse cx="100" cy="42" rx="17" ry="16" fill="#f4f0e4"/><ellipse cx="60" cy="82" rx="17" ry="16" fill="#f4f0e4"/><ellipse cx="100" cy="82" rx="17" ry="16" fill="#333b46"/><ellipse cx="140" cy="42" rx="6" ry="16" fill="#333b46"/><ellipse cx="20" cy="42" rx="17" ry="16" fill="#f4f0e4"/></g>',
       params: [R('turnTime', 'Temps par coup', 10, 120, 40, 5, ' s')] },
+    { id: 'murs', nom: 'Arène de Murs', min: 2, max: 2, reco: 2, bg: '#7a3f52', modes: [M('duel', '1 contre 1', { n: 2 })],
+      desc: 'Deux pions face à face. À ton tour, avance d’une case ou pose un mur long de deux cases. Le premier qui atteint le bord opposé gagne, et personne n’a le droit d’enfermer l’autre.',
+      art: '<path d="M0 0h160v90H0z" fill="#7a3f52"/><g fill="#e2b581"><path d="M14 6h28v22H14zM49 6h28v22H49zM84 6h28v22H84zM119 6h28v22h-28zM14 35h28v22H14zM49 35h28v22H49zM84 35h28v22H84zM119 35h28v22h-28zM14 64h28v22H14zM49 64h28v22H49zM84 64h28v22H84zM119 64h28v22h-28z"/></g><g stroke="#2b1b33" stroke-width="2.5"><path d="M49 28h63v8H49z" fill="#ff5d73"/><path d="M42 35h7v51h-7z" fill="#3aa0ff"/><path d="M112 35h7v51h-7z" fill="#ff5d73"/><path d="M86 83q9-9 7-17h10q-2 8 7 17z" fill="#3aa0ff"/><circle cx="98" cy="62" r="8" fill="#3aa0ff"/><path d="M51 25q9-9 7-15h10q-2 6 7 15z" fill="#ff5d73"/><circle cx="63" cy="8" r="7" fill="#ff5d73"/></g>',
+      params: [S('taille', 'Plateau', [['5', '5 × 5'], ['7', '7 × 7'], ['9', '9 × 9'], ['11', '11 × 11']], '9'), R('murs', 'Murs par joueur', 0, 20, 10, 1), R('turnTime', 'Temps par coup', 10, 120, 40, 5, ' s'), B('aide', 'Afficher le nombre de pas restants', false)] },
     { id: 'huit', nom: 'Huit Américain', min: 2, max: 8, reco: 4, bg: '#5a1423', modes: [FFA],
       desc: 'Même couleur ou même valeur : vide ta main avant les autres. Le 8 choisit la couleur, le 2 fait piocher, le 7 saute un tour, l’as change le sens.',
       art: '<path d="M0 0h160v90H0z" fill="#5a1423"/><g font-weight="900" text-anchor="middle"><g transform="rotate(-16 56 50)"><rect x="34" y="16" width="44" height="64" rx="6" fill="#fffaf0"/><text x="56" y="58" font-size="32" fill="#1c1c28">2♠</text></g><g transform="rotate(-1 80 48)"><rect x="58" y="12" width="44" height="64" rx="6" fill="#fffaf0"/><text x="80" y="54" font-size="32" fill="#c1272d">7♥</text></g><g transform="rotate(14 106 50)"><rect x="84" y="14" width="44" height="64" rx="6" fill="#fffaf0" stroke="#e0b050" stroke-width="3"/><text x="106" y="56" font-size="32" fill="#1c1c28">8♣</text></g></g>',
@@ -203,11 +207,11 @@
     ['Tous', null],
     ['Action', ['souris', 'chaude', 'cache', 'riposte', 'chars', 'essaim', 'karts', 'petards', 'peinture', 'lave', 'patates', 'serpents', 'toupies']],
     ['Sport et adresse', ['bowling', 'boulon', 'golf', 'hockey', 'raquettes', 'taupes', 'couteaux', 'flechettes', 'foot', 'boule', 'dactylo']],
-    ['Réflexion', ['bluff', 'bac', 'gravity-tictactoe', 'briques', 'navale', 'quicache', 'quiz', 'paires', 'echecs', 'reversi']],
+    ['Réflexion', ['bluff', 'bac', 'gravity-tictactoe', 'briques', 'navale', 'quicache', 'quiz', 'paires', 'echecs', 'reversi', 'murs']],
     ['Cartes et dés', ['poker', 'huit', 'des', 'phrases', 'paires']],
     ['Soirée entre amis', ['poker', 'telephone', 'longueur', 'bluff', 'bac', 'chaude', 'cache', 'abysse', 'intrus', 'phrases', 'dessin', 'quiz', 'petards', 'huit']],
     ['Coopération', ['cuisine', 'sousmarin']],
-    ['À deux', ['gravity-tictactoe', 'navale', 'quicache', 'echecs', 'reversi', 'raquettes', 'hockey', 'couteaux', 'flechettes', 'paires', 'des', 'boulon', 'golf']],
+    ['À deux', ['gravity-tictactoe', 'navale', 'quicache', 'echecs', 'reversi', 'murs', 'raquettes', 'hockey', 'couteaux', 'flechettes', 'paires', 'des', 'boulon', 'golf']],
   ];
   /** Un réglage peut n'exister que dans certains modes. */
   GM.paramOn = (p, mode) => !p.only || [].concat(p.only).includes(mode);
