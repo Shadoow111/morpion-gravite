@@ -72,15 +72,17 @@
   const LV = { easy: 0, normal: 1, hard: 2 };
 
   /* ================= Côté hôte ================= */
-  const STEP = 1 / 60;
+  const STEP = 1 / 60, VUES = {}; // VUES : dernière carte tirée, par jeu
   GM.ArcadeHost = class {
     constructor(def, cfg, players) {
       this.def = def; this.cfg = cfg;
-      this.players = players;
+      this.players = players; this.tirer();
       for (const p of players) { p.k = 0; p.m = null; p.cheat = {}; p.out = false; }
       this.g = def.create(cfg, players);
       this.cd = def.nocount ? 0 : 3; this.acc = 0; this.clock = 0; this.seq = 0; this.fx = []; this.ms = []; this.plv = 1;
     }
+    /** « Au hasard » : l'hôte tire une vraie carte, différente de la précédente si possible. */
+    tirer() { for (const p of (GM.GAME_BY_ID && GM.GAME_BY_ID[this.def.id] || { params: [] }).params) if (p.carte && this.cfg[p.k] === 'hasard') { const k = this.def.id + p.k, l = p.opts.map((o) => o.v).filter((v) => v !== 'hasard'); this.cfg[p.k] = VUES[k] = U.pick(l.filter((v) => v !== VUES[k])); } }
     update(dt) {
       this.clock += dt;
       if (this.cd > 0) this.cd = Math.max(0, this.cd - dt);
@@ -110,7 +112,7 @@
     forceEnd() { this.cd = 0; this.g.force(this.def.draw, this.def.low); this.flush(); }
     /** Réglage modifié en direct. Renvoie vrai s'il faut rouvrir l'écran de tout le monde (décor refait, scores gardés). */
     live(k, v) {
-      const g = this.g; this.cfg[k] = v; if (g.cfg !== this.cfg) g.cfg[k] = v;
+      const g = this.g; this.cfg[k] = v; this.tirer(); v = this.cfg[k]; if (g.cfg !== this.cfg) g.cfg[k] = v;
       if (g.over || g.live(k, v) || !(this.def.board || []).includes(k)) return false;
       const n = this.def.create(this.cfg, this.players); n.t = g.t; if (!this.def.freshScore) g.sc.forEach((s, i) => { n.sc[i] = s; });
       if (this.def.keep) for (const key of this.def.keep) n[key] = g[key];

@@ -96,7 +96,7 @@
       }
       if (!E || obj) {
         q.pt = (q.pt || 0) + dt; if (!q.path || !q.path.length || q.pt > 9) { q.wt = (q.wt || 0) - dt; if (!q.path || q.pt > 9 || q.wt <= 0) { q.pt = 0; q.wt = U.rnd(0.4, 1.6); q.path = M.route(q, this.goal(q)); q.pd = false; } }
-        const c = q.path[0]; if (c) { const dx = c.x - q.x, dy = c.y - q.y, d = Math.hypot(dx, dy); if (d < (c.pad ? 0.5 : 0.4) && Math.abs(c.z - q.z) < 1.3) { q.pd = !!c.pad; q.path.shift(); } else { mx = dx / d; my = dy / d; if (!E) { q.a += U.dang(q.a, Math.atan2(my, mx)) * Math.min(1, dt * 6); q.p *= 0.9; } if (c.z - q.z > 0.45 || (M.pads.length && (c.pad || q.pd) && d > 1.3 && d < 4.4)) jump = true; } }
+        const c = q.path[0]; if (c) { const dx = c.x - q.x, dy = c.y - q.y, d = Math.hypot(dx, dy); if (d < (c.pad ? 0.5 : 0.4) && Math.abs(c.z - q.z) < 1.3) { q.pd = !!c.pad; q.path.shift(); } else { mx = dx / (d || 1); my = dy / (d || 1); if (!E) { q.a += U.dang(q.a, Math.atan2(my, mx)) * Math.min(1, dt * 6); q.p *= 0.9; } if (c.z - q.z > 0.45 || (M.pads.length && (c.pad || q.pd) && d > 1.3 && d < 4.4)) jump = true; } }
       }
       const l = Math.max(1, Math.hypot(mx, my)), ox = q.x, oy = q.y; if (jump && q.gr) q.vz = JUMP; M.move(q, mx / l * sp * dt, my / l * sp * dt, dt); if ((mx || my) && Math.hypot(q.x - ox, q.y - oy) < sp * dt * 0.3) { q.bl = (q.bl || 0) + dt; if (q.gr && Math.random() < 0.08) q.vz = JUMP; if (q.bl > 1.2) { q.bl = 0; q.path = null; } } else q.bl = 0; if (q.z < -3) q.z = 1;
     }

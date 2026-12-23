@@ -19,7 +19,7 @@ Morpion sans gravité, Tetris, Pac-Man, Riposte (tir 3D), Chars, Escadre Stellai
 
 Et depuis la deuxième fournée : Grand Prix du Salon (karts), Cave à Pétards, Coup de Peinture, Le Sol est en Lave, Foot de Poche, Patates en Guerre (artillerie), Pictionnary (dessine et devine), Question Express (quiz), Dactylo Turbo, Paires Cachées, Échecs, Retourne-Jetons (reversi), Huit Américain, Cinq Dés.
 
-Troisième fournée : Le Téléphone Dessiné, Sur la Même Longueur, Le Grand Bluff, Petit Bac, La Patate Chaude, Cache-Objets (vue 2D ou 3D), et deux jeux en coopération, Cuisine en Folie et Le Sous-Marin. Puis le Poker (Texas Hold’em sans limite).
+Troisième fournée : Le Téléphone Dessiné, Sur la Même Longueur, Le Grand Bluff, Petit Bac, La Patate Chaude, Cache-Objets (vue 2D ou 3D ; bibliothèque, restaurant, école, entrepôt), et deux jeux en coopération, Cuisine en Folie et Le Sous-Marin. Puis le Poker (Texas Hold’em sans limite).
 
 L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
 

@@ -171,7 +171,8 @@
       let saved = {};
       if (!sess.pub) try { saved = JSON.parse(localStorage.getItem('mg-set-' + game.id) || '{}') || {}; } catch (e) { /* réglages illisibles : valeurs par défaut */ }
       sess.settings = GM.gameDefaults(game, saved.mode);
-      for (const p of game.params) if (saved[p.k] !== undefined) sess.settings[p.k] = GM.cleanParam(p, saved[p.k]);
+      // réglages enregistrés avant « Au hasard » : la carte n'avait pas été choisie exprès
+      for (const p of game.params) if (saved[p.k] !== undefined && (saved.hz || !p.carte)) sess.settings[p.k] = GM.cleanParam(p, saved[p.k]);
       const mode = GM.modeOf(game, sess.settings);
       resizeSeats(sess.pub ? game.max : mode.n || Math.min(game.max, Math.max(game.reco, sess.members.filter((m) => !m.manualSpec).length)));
       if (!sess.pub) buildSettingsForm();
@@ -587,7 +588,7 @@
   }
 
   /* ---------- Formulaire de réglages (hôte) ---------- */
-  function saveSettings() { if (!sess.pub) localStorage.setItem(isMorpion() ? 'mg-settings' : 'mg-set-' + sess.gameId, JSON.stringify(sess.settings)); }
+  function saveSettings() { if (!sess.pub) localStorage.setItem(isMorpion() ? 'mg-settings' : 'mg-set-' + sess.gameId, JSON.stringify(isMorpion() ? sess.settings : Object.assign({}, sess.settings, { hz: 1 }))); }
 
   function initSettingsForm() {
     const st = sess.settings;
