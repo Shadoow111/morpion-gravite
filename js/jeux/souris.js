@@ -1,5 +1,5 @@
 /* Pac-Man : une souris ramasse les miettes, les autres joueurs sont les chats.
-   Labyrinthes fabriqués à chaque partie. Habillage : cuisine la nuit, carrelage et confiture. */
+   Labyrinthes fabriqués à chaque partie. Habillage : borne d'arcade, néons violets et gros pixels (créations du site). */
 (function () {
   'use strict';
   const { GM } = window, U = GM.U, DX = [0, 0, -1, 1], DY = [-1, 1, 0, 0];
@@ -53,25 +53,40 @@
   GM.engine('souris', {
     create: (c, P) => new G(c, P), lerp: ['p'], jump: 2.5, hud: 'left', pads: 'UDLR', pad4: true, board: ['mapSize'],
     keys: '{MOVE} : se diriger',
-    theme: { bg: '#14213d', fg: '#fdf6e3', ac: '#f4a259', panel: 'rgba(20,33,61,.9)', font: "'Chewy',cursive", gfont: 'Chewy', rad: '18px' },
+    theme: { bg: '#05030a', fg: '#ffffff', ac: '#ffd23f', panel: 'rgba(26,11,46,.92)', font: "'Press Start 2P',monospace", gfont: 'Press+Start+2P', rad: '0px' },
     client(C) {
-      let t = 0; const S = 32;
+      let t = 0; const S = 32, F = "'Press Start 2P',monospace";
+      /* Sprites en gros pixels, propres à ce jeu (vus de face, 12 × 12). X = robe, o = rose, w = œil, k = noir. */
+      const SOURIS = ['.XX......XX.', 'XooX....XooX', 'XooX....XooX', '.XXXXXXXXXX.', '.XXXXXXXXXX.', 'XXwwXXXXwwXX', 'XXwwXXXXwwXX', 'XXXXXooXXXXX', '.XXXXooXXXX.', '..XXXwwXXX..', '...XXXXXX...', '..oo....oo..'];
+      const CHAT = ['X..........X', 'XX........XX', 'XoX......XoX', 'XXXXXXXXXXXX', 'XXXXXXXXXXXX', 'XwwwXXXXwwwX', 'XwwwXXXXwwwX', 'XXXXXooXXXXX', 'kkXXkXXkXXkk', 'XXXXXkkXXXXX', '.XXXXXXXXXX.', '..XX....XX..'];
+      const sprite = (c, map, col, fx, fy, peur) => {
+        const u = 2.4, o = -6 * u;
+        for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { const p = map[y][x]; if (p === '.') continue; c.fillStyle = p === 'X' ? col : p === 'o' ? '#ff8fc8' : p === 'k' ? '#0a0612' : '#fff'; c.fillRect(o + x * u, o + y * u, u + 0.3, u + 0.3); }
+        // pupilles tournées vers la direction de marche
+        c.fillStyle = peur ? '#ff3d6e' : '#0a0612'; const l = map === CHAT ? [1, 8] : [2, 8]; for (const x of l) c.fillRect(o + (x + (fx > 0 ? 1 : 0)) * u, o + (fy > 0 ? 6 : 5) * u, u, u);
+      };
       return {
         draw(c, w, h, g, dt) {
-          t += dt; const { W, H } = g; c.fillStyle = '#14213d'; c.fillRect(0, 0, w, h); C.fit(c, W * S, H * S);
-          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { c.fillStyle = (x + y) % 2 ? '#e8dcc0' : '#d8c7a2'; c.fillRect(x * S, y * S, S, S); }
-          const wl = (x, y) => x >= 0 && y >= 0 && x < W && y < H && g.g[x + y * W] === '1'; for (const [o, col, k] of [[6, 'rgba(70,45,20,.35)', 13], [0, '#8c3b3b', 13], [-3, '#b85450', 9]]) { c.fillStyle = col; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (wl(x, y)) { const X = x * S + S / 2, Y = y * S + S / 2 + o; U.circ(c, X, Y, k); c.fill(); if (wl(x + 1, y)) c.fillRect(X, Y - k, S, k * 2); if (wl(x, y + 1)) c.fillRect(X - k, Y, k * 2, S); } }
-          c.fillStyle = '#c69c6d'; U.rr(c, (W / 2 - 2.6) * S, (H / 2 - 1.1) * S, 5.2 * S, 2.2 * S, 24); c.globalAlpha = 0.6; c.fill(); c.globalAlpha = 1;
-          c.fillStyle = '#e0962e'; for (const k of g.d) { const x = k % W * S + S / 2, y = (k / W | 0) * S + S / 2; c.beginPath(); c.moveTo(x - 4, y + 3); c.lineTo(x + 4, y + 3); c.lineTo(x + 2, y - 4); c.fill(); }
-          for (const k of g.pp) { const x = k % W * S + S / 2, y = (k / W | 0) * S + S / 2 + Math.sin(t * 5) * 2; c.save(); c.translate(x, y); c.rotate(0.6); c.fillStyle = '#d62828'; c.beginPath(); c.moveTo(-6, -8); c.quadraticCurveTo(9, -8, 4, 13); c.quadraticCurveTo(-7, 4, -6, -8); c.fill(); c.fillStyle = '#3a7d44'; c.fillRect(-3, -13, 4, 6); c.restore(); }
+          t += dt; const { W, H } = g; c.fillStyle = '#05030a'; c.fillRect(0, 0, w, h); C.fit(c, W * S, H * S);
+          const wl = (x, y) => x >= 0 && y >= 0 && x < W && y < H && g.g[x + y * W] === '1';
+          // murs : blocs sombres, contour néon seulement du côté des couloirs
+          c.fillStyle = '#1a0b2e'; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (wl(x, y)) c.fillRect(x * S, y * S, S, S);
+          c.beginPath();
+          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!wl(x, y)) continue; for (let d = 0; d < 4; d++) { const X = x + DX[d], Y = y + DY[d]; if (X < 0 || Y < 0 || X >= W || Y >= H || wl(X, Y)) continue; const px = x * S + (d === 3 ? S - 3 : 3), py = y * S + (d === 1 ? S - 3 : 3); c.moveTo(px, py); if (d < 2) c.lineTo(px + S - 6, py); else c.lineTo(px, py + S - 6); } }
+          c.lineCap = 'square'; c.strokeStyle = 'rgba(214,60,255,.28)'; c.lineWidth = 8; c.stroke(); c.strokeStyle = '#d63cff'; c.lineWidth = 2.5; c.stroke();
+          c.strokeStyle = '#3dffb0'; c.lineWidth = 2; c.strokeRect((W / 2 - 2.5) * S, (H / 2 - 1.1) * S, 5 * S, 2.2 * S);
+          // miettes (petits éclats) et piments qui pulsent
+          c.fillStyle = '#ffd23f'; for (const k of g.d) { const x = k % W * S + S / 2, y = (k / W | 0) * S + S / 2; c.fillRect(x - 3, y - 2, 5, 5); c.fillRect(x + 2, y - 4, 2, 2); }
+          for (const k of g.pp) { const x = k % W * S + S / 2, y = (k / W | 0) * S + S / 2, z = 3 + Math.sin(t * 7) * 0.5; c.fillStyle = 'rgba(255,61,110,.3)'; U.circ(c, x, y, 13 + Math.sin(t * 7) * 3); c.fill(); c.fillStyle = '#ff3d6e'; for (const [i, j] of [[0, -2], [0, -1], [1, -1], [0, 0], [1, 0], [-1, 1], [0, 1], [-2, 2], [-1, 2]]) c.fillRect(x + i * z - 1, y + j * z, z + 0.3, z + 0.3); c.fillStyle = '#3dffb0'; c.fillRect(x - 1, y - 3 * z, z, z); }
           for (const a of g.p) {
-            const P = C.P[a.i]; if (a.z || P.out) continue; const x = a.x * S + S / 2, y = a.y * S + S / 2, big = a.m && g.w > 0 ? 1.35 : 1, sc = !a.m && g.w > 0; c.save(); c.translate(x, y); c.scale(big, big); c.fillStyle = 'rgba(50,30,10,.3)'; c.beginPath(); c.ellipse(0, 11, 13, 5, 0, 0, 7); c.fill(); const fx = DX[a.d], fy = DY[a.d];
-            c.strokeStyle = a.m ? '#e8a0a0' : U.shade(P.color, -0.3); c.lineWidth = 3.5; c.beginPath(); c.moveTo(-fx * 9, -fy * 9); c.quadraticCurveTo(-fx * 18 + Math.sin(t * 9) * 5, -fy * 18 + Math.cos(t * 9) * 5, -fx * 22, -fy * 22 - 3); c.stroke();
-            const col = sc && (g.w > 1.5 || t * 6 % 2 < 1) ? '#8fa3c4' : P.color; c.fillStyle = col; if (a.m) { for (const s of [-1, 1]) { c.fillStyle = col; U.circ(c, s * 10, -10, 8); c.fill(); c.fillStyle = '#f7b5b5'; U.circ(c, s * 10, -10, 4.5); c.fill(); } } else for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 14, -18); c.lineTo(s * 13, 0); c.lineTo(s * 2, -11); c.fill(); }
-            c.fillStyle = col; c.beginPath(); c.ellipse(0, 0, 14, 13, 0, 0, 7); c.fill(); c.strokeStyle = a.i === C.me ? '#fff' : 'rgba(0,0,0,.35)'; c.lineWidth = 2; c.stroke();
-            for (const s of [-1, 1]) { c.fillStyle = a.m ? '#fff' : sc ? '#fff' : '#ffe66d'; U.circ(c, s * 5 + fx * 3, -2 + fy * 3, 4); c.fill(); c.fillStyle = '#1a1a1a'; if (a.m) U.circ(c, s * 5 + fx * 4.5, -2 + fy * 4.5, 2); else { c.beginPath(); c.ellipse(s * 5 + fx * 4, -2 + fy * 4, 1.2, 3.4, 0, 0, 7); } c.fill(); } c.fillStyle = '#e07a7a'; U.circ(c, fx * 5, 5 + fy * 3, 2); c.fill(); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1; for (const s of [-1, 1]) for (const q of [-1, 2]) { c.beginPath(); c.moveTo(s * 7, 5); c.lineTo(s * 17, 5 + q * 2); c.stroke(); } c.restore();
-            c.fillStyle = '#14213d'; c.font = '13px Chewy,cursive'; c.textAlign = 'center'; c.strokeStyle = '#fdf6e3'; c.lineWidth = 3; c.strokeText(P.name, x, y - 23); c.fillText(P.name, x, y - 23);
+            const P = C.P[a.i]; if (a.z || P.out) continue; const x = a.x * S + S / 2, y = a.y * S + S / 2 + (Math.floor(t * 8 + a.i) % 2), big = a.m && g.w > 0 ? 1.35 : 1, peur = !a.m && g.w > 0;
+            c.save(); c.translate(x, y); c.scale(big, big);
+            if (a.i === C.me) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(-16, -16, 32, 32); }
+            sprite(c, a.m ? SOURIS : CHAT, peur && (g.w > 1.5 || t * 6 % 2 < 1) ? '#5b6b9a' : P.color, DX[a.d], DY[a.d], peur); c.restore();
+            c.font = '8px ' + F; c.textAlign = 'center'; c.strokeStyle = '#05030a'; c.lineWidth = 4; c.strokeText(P.name, x, y - 22); c.fillStyle = '#fff'; c.fillText(P.name, x, y - 22);
           }
+          // lignes de balayage d'un écran de borne
+          c.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < H * S; y += 4) c.fillRect(0, y, W * S, 1.5);
         },
       };
     },
