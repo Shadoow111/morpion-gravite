@@ -37,8 +37,6 @@
 .gplay:active { transform: translateY(3px); box-shadow: 0 4px 0 var(--cobalt-deep); }
 .gname { display: block; background: var(--paper); color: var(--ink); padding: 8px 38px 9px 12px; font-size: clamp(14px, 1.3vw, 20px); font-weight: 800; font-stretch: 84%; line-height: 1.15; }
 .gcount { position: absolute; top: 10px; left: 10px; background: rgba(20, 24, 58, 0.82); color: #fff; font-size: 14px; font-weight: 700; padding: 3px 10px; border-radius: 999px; pointer-events: none; transition: transform 0.13s; }
-.gneuf { position: absolute; z-index: 2; top: 10px; right: 10px; background: var(--sun); color: #14183a; font-size: 14px; font-weight: 800; padding: 3px 10px; border-radius: 999px; pointer-events: none; transition: transform .15s; }
-.gplay:hover ~ .gneuf, .gneuf:has(~ .gplay:hover) { transform: translateY(-4px); }
 .gcount.live { background: #14834f; }
 .gplay:hover ~ .gcount { transform: translateY(-4px); }
 .ginfo { position: absolute; right: 12px; bottom: 9px; width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid var(--ink); background: transparent; color: var(--ink); font-weight: 800; font-family: Georgia, serif; font-style: italic; line-height: 1; padding: 0; }

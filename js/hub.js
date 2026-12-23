@@ -31,8 +31,8 @@
         <button type="button" class="gplay" aria-label="Aléatoire : un jeu au hasard">${art({ art: HASARD })}<span class="gname">Aléatoire</span></button>
         <button type="button" class="ginfo" aria-label="À propos de Aléatoire">i</button>
         <div class="gtip" role="tooltip"><p>Un jeu tiré au hasard dans la catégorie affichée.</p><small>${GM.GAMES.length} jeux possibles</small></div>
-      </div>` + GM.GAMES.slice().sort((a, b) => !!b.neuf - !!a.neuf).map((g) => `
-      <div class="gcard" role="listitem" data-game="${g.id}" style="--bg:${g.bg}">${g.neuf ? '<span class="gneuf">Nouveau</span>' : ''}
+      </div>` + GM.GAMES.map((g) => `
+      <div class="gcard" role="listitem" data-game="${g.id}" style="--bg:${g.bg}">
         <button type="button" class="gplay" aria-label="${esc(g.nom)}">${art(g)}<span class="gname">${esc(g.nom)}</span></button>
         <span class="gcount" title="Joueurs en attente dans la partie publique / places"><b>0</b>/${g.max}</span>
         <button type="button" class="ginfo" aria-label="À propos de ${esc(g.nom)}">i</button>
