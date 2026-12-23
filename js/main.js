@@ -148,6 +148,16 @@
     tryPublic(game, 0);
   }
 
+  /** Vignette « Aléatoire » : un jeu au hasard parmi « ids » (catégorie affichée), jamais deux fois de suite le même, et avec assez de places pour le groupe. */
+  let dernierHasard = null;
+  function pickRandom(ids) {
+    const n = sess && sess.kind === 'host' ? sess.members.filter((m) => !m.manualSpec).length : 1;
+    const places = GM.GAMES.filter((g) => g.max >= n), choix = places.filter((g) => !ids || ids.includes(g.id)), l = choix.length ? choix : places.length ? places : GM.GAMES;
+    const neuf = l.filter((g) => g.id !== dernierHasard && !(sess && g.id === sess.gameId)), game = GM.U.pick(neuf.length ? neuf : l);
+    if (!sess || sess.kind === 'host') dernierHasard = game.id;
+    pick(game);
+  }
+
   function chooseGame(game) {
     if (!sess || sess.kind !== 'host') return;
     sess.gameId = game.id;
@@ -1800,7 +1810,7 @@
   }
 
   // Points d'entrée utilisés par le hub (hub.js)
-  GM.App = { pick, openModal, closeModal, code: (k) => codeKey('UDLR'.includes(k) ? k : null) };
+  GM.App = { pick, pickRandom, openModal, closeModal, code: (k) => codeKey('UDLR'.includes(k) ? k : null) };
 
   window.addEventListener('DOMContentLoaded', () => {
     startBackgroundClock();
