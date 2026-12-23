@@ -204,3 +204,22 @@ body.inarcade:has(#apad:not([hidden])) #chat { bottom: auto; top: 96px; }
 @media (max-width: 760px) { #arcade.g-patates:has(#apad:not([hidden])) #ainfo { bottom: 176px; max-width: none; } }
 .g-souris .ac, .g-souris #ainfo, .g-souris #akeys { border: 2px solid #d63cff; font-size: 10px; line-height: 1.6; } .g-souris .ac { border-left: 8px solid var(--c); }
 #hubApp { margin: 28px 0 8px; text-align: center; color: #DCE2FF; } #hubApp a { color: var(--sun); font-weight: 700; font-size: 18px; } #hubApp small { display: block; margin-top: 3px; } #hubApp[hidden] { display: none; }
+
+/* ===== Jeux de soirée (écrans en HTML) ===== */
+.soir { position: absolute; inset: 64px 14px 54px 214px; display: flex; justify-content: center; align-items: safe center; overflow: auto; }
+.feuille { width: min(640px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box; background: var(--panel); color: var(--fg); border-radius: var(--rad); padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; box-shadow: 0 12px 30px rgba(0, 0, 0, .35); }
+.feuille > * { flex-shrink: 0; max-width: 100%; } .feuille h3 { margin: 0; font-size: 24px; } .feuille p { margin: 0; }
+.feuille form { display: flex; gap: 8px; width: 100%; } .feuille input[name]:not([type=range]) { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 9px 12px; border: 2px solid var(--ac); border-radius: 10px; background: #fff; color: #1d1d28; }
+.soir button { font: inherit; border: 2px solid rgba(0, 0, 0, .25); border-radius: 10px; padding: 7px 12px; background: #fff; color: #1d1d28; } .soir button.go { background: var(--ac); border-color: var(--ac); color: #1d1d28; font-weight: 700; }
+.soir button:disabled { opacity: .65; }
+.feuille canvas { width: 100%; max-width: 440px; height: auto; background: #fff; border: 3px solid #1d1d28; border-radius: 8px; touch-action: none; } #pad { cursor: crosshair; max-height: 46vh; width: auto; }
+.outils { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; } .soir .pot { width: 32px; height: 32px; padding: 0; border-radius: 50%; background: var(--k); } .soir .pot.on { outline: 3px solid var(--ac); }
+.fil { width: 100%; overflow: auto; max-height: 58vh; } .maillon { padding: 8px 0; border-bottom: 2px dashed rgba(0, 0, 0, .2); } .maillon small { display: block; opacity: .7; } .maillon p { font-size: 22px; } .maillon canvas { max-width: 300px; } .coeur { margin-top: 4px; }
+.indice { font-size: 28px; font-weight: 700; }
+.cadran { position: relative; width: 100%; height: 66px; background: #fff; border: 4px solid #6b4a32; border-radius: 12px; margin-bottom: 22px; } .cadran .zone { position: absolute; top: 0; bottom: 0; } .cadran .pion { position: absolute; top: 100%; transform: translateX(-50%); font-size: 12px; white-space: nowrap; border-top: 8px solid var(--c); }
+.radio input[type=range] { width: 100%; accent-color: var(--ac); } .bouts { display: flex; justify-content: space-between; width: 100%; font-weight: 700; }
+.choix { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; width: 100%; } .choix button small { display: block; font-size: 13px; } .choix button.pris { outline: 3px solid var(--ac); } .choix button.vrai { background: #9ef0b0; opacity: 1; }
+.lettre { font-size: 46px; font-weight: 800; line-height: 1; color: var(--ac); border: 3px solid var(--ac); border-radius: 50%; width: 66px; height: 66px; display: grid; place-items: center; }
+.feuille form.bac { flex-direction: column; } .bac label { display: flex; align-items: center; gap: 10px; text-align: left; } .bac label input[name] { margin-left: auto; max-width: 68%; }
+.corrige { width: 100%; } .corrige h4 { margin: 8px 0 4px; } .corrige div { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; } .soir .corrige button { border-left: 7px solid var(--c); opacity: 1; } .corrige small { display: block; opacity: .65; font-size: 12px; } .corrige button.barre { text-decoration: line-through; background: #f6c1c1; }
+@media (max-width: 760px), (max-height: 500px) { .soir { inset: 44px 6px 132px 6px; } .feuille { padding: 12px; } }

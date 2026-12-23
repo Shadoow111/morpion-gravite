@@ -1,6 +1,6 @@
 # MultiJeux
 
-Trente-six jeux multijoueurs dans le navigateur, sans installation ni compte : entre amis, avec des inconnus ou contre des bots.
+Quarante-quatre jeux multijoueurs dans le navigateur, sans installation ni compte : entre amis, avec des inconnus ou contre des bots.
 
 **Jouer :** https://shadoow111.github.io/morpion-gravite/
 
@@ -18,6 +18,8 @@ Les places libres sont jouées par des bots, dont l'hôte peut choisir le niveau
 Morpion sans gravité, Tetris, Pac-Man, Riposte (tir 3D), Chars, Escadre Stellaire, Parmi nous (rôle caché), Bowling, Docteur barjo, et aussi : mini-golf, palet, bataille navale mobile, serpents, raquettes, taupes, Le Mot de Trop, couteaux, toupies, Qui se cache ?, fléchettes, Phrases à Trous (humour adulte), A boule clicker (avec un mode solo et une sauvegarde par code).
 
 Et depuis la deuxième fournée : Grand Prix du Salon (karts), Cave à Pétards, Coup de Peinture, Le Sol est en Lave, Foot de Poche, Patates en Guerre (artillerie), Pictionnary (dessine et devine), Question Express (quiz), Dactylo Turbo, Paires Cachées, Échecs, Retourne-Jetons (reversi), Huit Américain, Cinq Dés.
+
+Troisième fournée : Le Téléphone Dessiné, Sur la Même Longueur, Le Grand Bluff, Petit Bac, La Patate Chaude, Cache-Objets (vue 2D ou 3D), et deux jeux en coopération, Cuisine en Folie et Le Sous-Marin.
 
 L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
 

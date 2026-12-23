@@ -125,6 +125,22 @@
     }
   };
 
+  /** Écran en HTML : redessiné seulement quand « cle » change, sans perdre ce qu'on est en train de taper. */
+  GM.ecran = (C) => {
+    let sig = ''; const mem = {};
+    return (cle, html, brancher) => {
+      const k = JSON.stringify(cle); if (k === sig) return false; sig = k;
+      const a = document.activeElement, foc = a && C.ui.contains(a) ? a.name : null;
+      C.ui.innerHTML = `<div class="soir">${html()}</div>`;
+      C.ui.querySelectorAll('input[name]').forEach((e) => { if (mem[e.name] !== undefined && e.type !== 'range') e.value = mem[e.name]; e.addEventListener('input', () => { mem[e.name] = e.value; }); if (e.name === foc) e.focus(); });
+      if (brancher) brancher(C.ui, mem); return true;
+    };
+  };
+  /** Texte venu d'un joueur : une ligne, taille bornée. */
+  U.ligne = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n || 60);
+  /** Comparaison sans accents ni majuscules. */
+  U.norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
   /* ================= Sons (synthèse, aucun fichier) ================= */
   let AC = null;
   const SND = {
