@@ -27,7 +27,7 @@ Ensuite quatre jeux de société : Loup-garou (4 à 18 joueurs, 28 cartes décri
 
 À jouer seul aussi : contre-la-montre du Grand Prix du Salon (fantôme du meilleur tour, classement derrière le bouton podium) et problèmes d'échecs (mats en 1, 2 ou 3 coups). Au Pictionnary, au Pendu et au Petit Bac, l'hôte peut écrire ses mots ou ses catégories.
 
-« Belek à la corde », en fin de grille, est un faux jeu : une liste de blagues (`js/belek.js`).
+« Belek à la corde », en fin de grille, est un faux jeu : recopier un code en quatre secondes, pour échouer dans tous les cas (`js/belek.js`).
 
 L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
 
