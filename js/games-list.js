@@ -208,17 +208,22 @@
       desc: 'Le Texas Hold’em : deux cartes en main, cinq au milieu. Mise, bluffe ou couche-toi. Le dernier avec des jetons gagne. Une aide rappelle les combinaisons.',
       art: '<path d="M0 0h160v90H0z" fill="#14151a"/><ellipse cx="80" cy="50" rx="70" ry="34" fill="#8d172d" stroke="#3a3c48" stroke-width="6"/><g transform="rotate(-10 66 40)"><rect x="50" y="17" width="32" height="46" rx="4" fill="#fff"/><text x="66" y="48" text-anchor="middle" font-size="22" font-weight="900" fill="#15161b">A♠</text></g><g transform="rotate(10 96 42)"><rect x="80" y="19" width="32" height="46" rx="4" fill="#fff"/><text x="96" y="50" text-anchor="middle" font-size="22" font-weight="900" fill="#d1182f">R♥</text></g><g stroke="#fff" stroke-width="3" stroke-dasharray="5 4"><circle cx="124" cy="68" r="10" fill="#e0283c"/><circle cx="36" cy="66" r="10" fill="#1668d8"/></g>',
       params: [R('stack', 'Jetons de départ', 100, 100000, 1500, 100), R('blind', 'Grosse blinde de départ (la petite vaut la moitié)', 2, 1000, 20, 2), R('mult', 'Hausse des blindes : multiplicateur', 1, 3, 1.5, 0.25, '×', '1 = les blindes ne montent jamais.'), R('every', 'Hausse des blindes : toutes les', 1, 30, 8, 1, ' mains'), R('turnTime', 'Temps par tour', 10, 180, 60, 5, ' s'), R('maxHands', 'Nombre de mains maximum', 0, 200, 0, 5, '', '0 = jusqu’au dernier joueur.')] },
+    { id: 'pendu', nom: 'Le Pendu', min: 1, max: 8, reco: 3, bg: '#24392f', modes: [M('ffa', 'Chacun son tour')],
+      desc: 'Un mot est caché au tableau. Chacun son tour, propose une lettre : bien vu, elle s’affiche et te rapporte des points ; raté, le dessin avance d’un trait. Trouvez le mot avant le pendu !',
+      art: '<path d="M0 0h160v90H0z" fill="#8a5a34"/><path d="M6 6h148v78H6z" fill="#1c2e26"/><g fill="none" stroke="#f4f1e6" stroke-width="3" stroke-linecap="round"><path d="M18 76h36M28 76V16h30M28 28l11-12M58 16v9"/><circle cx="58" cy="32" r="7"/><path d="M58 39v18M58 44l-9 9M58 44l9 9M58 57l-7 12M58 57l7 12"/><path d="M80 56h12M97 56h12M114 56h12M131 56h12"/></g><g font-size="19" font-weight="900" text-anchor="middle" fill="#ffd75e"><text x="86" y="51">M</text><text x="120" y="51">T</text></g>',
+      params: [R('rounds', 'Mots à trouver', 1, 20, 5, 1), R('erreurs', 'Erreurs permises', 4, 11, 8, 1, '', 'Le mot est perdu à la dernière. Les erreurs de tout le monde comptent ensemble.'), S('theme', 'Thème', [['tous', 'Tous'], ['0', 'Animaux'], ['1', 'À table'], ['2', 'À la maison'], ['3', 'Métiers'], ['4', 'Nature'], ['5', 'Pays et villes'], ['6', 'Sports et jeux'], ['7', 'Transports'], ['8', 'Musique et arts'], ['9', 'Contes'], ['10', 'Corps et habits'], ['11', 'École et bureau']], 'tous'), S('taille', 'Longueur des mots', [['tous', 'Toutes'], ['courts', 'Courts (6 lettres au plus)'], ['moyens', 'Moyens (7 à 9)'], ['longs', 'Longs (10 et plus)']], 'tous'), B('indice', 'Afficher le thème du mot', true), B('rejouer', 'Rejouer après une bonne lettre', false), R('turnTime', 'Temps par lettre', 5, 60, 20, 5, ' s', 'Trop tard = une erreur.'),
+        X('mots', 'Tes mots à deviner', /[\n,;]+/, 'Un mot par ligne, ou séparés par des virgules', 'Facultatif. Les invités ne voient que le nombre de mots. Toi, tu les connais : l’idéal est d’en écrire beaucoup, ou de regarder les autres jouer.'), S('melange', 'Avec tes mots', [['seuls', 'Seulement les miens'], ['mix', 'Mélangés à ceux du jeu']], 'seuls', 'Sans effet si ta liste est vide.')] },
   ];
   /** Filtres de l'accueil : un jeu peut être dans plusieurs catégories. */
   GM.CATS = [
     ['Tous', null],
     ['Action', ['souris', 'chaude', 'cache', 'riposte', 'chars', 'essaim', 'karts', 'petards', 'peinture', 'lave', 'patates', 'serpents', 'toupies']],
     ['Sport et adresse', ['bowling', 'boulon', 'golf', 'hockey', 'raquettes', 'taupes', 'couteaux', 'flechettes', 'foot', 'boule', 'dactylo']],
-    ['Réflexion', ['bluff', 'bac', 'gravity-tictactoe', 'briques', 'navale', 'quicache', 'quiz', 'paires', 'echecs', 'reversi', 'murs']],
+    ['Réflexion', ['pendu', 'bluff', 'bac', 'gravity-tictactoe', 'briques', 'navale', 'quicache', 'quiz', 'paires', 'echecs', 'reversi', 'murs']],
     ['Cartes et dés', ['poker', 'huit', 'des', 'phrases', 'paires']],
-    ['Soirée entre amis', ['poker', 'telephone', 'longueur', 'bluff', 'bac', 'chaude', 'cache', 'abysse', 'intrus', 'phrases', 'dessin', 'quiz', 'petards', 'huit']],
+    ['Soirée entre amis', ['pendu', 'poker', 'telephone', 'longueur', 'bluff', 'bac', 'chaude', 'cache', 'abysse', 'intrus', 'phrases', 'dessin', 'quiz', 'petards', 'huit']],
     ['Coopération', ['cuisine', 'sousmarin']],
-    ['À deux', ['gravity-tictactoe', 'navale', 'quicache', 'echecs', 'reversi', 'murs', 'raquettes', 'hockey', 'couteaux', 'flechettes', 'paires', 'des', 'boulon', 'golf']],
+    ['À deux', ['pendu', 'gravity-tictactoe', 'navale', 'quicache', 'echecs', 'reversi', 'murs', 'raquettes', 'hockey', 'couteaux', 'flechettes', 'paires', 'des', 'boulon', 'golf']],
   ];
   /** Un réglage peut n'exister que dans certains modes. */
   GM.paramOn = (p, mode) => !p.only || [].concat(p.only).includes(mode);

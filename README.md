@@ -21,9 +21,9 @@ Morpion sans gravité, Tetris, Pac-Man, Riposte (tir 3D), Chars, Escadre Stellai
 
 Et depuis la deuxième fournée : Grand Prix du Salon (karts), Cave à Pétards, Coup de Peinture, Le Sol est en Lave, Foot de Poche, Patates en Guerre (artillerie), Pictionnary (dessine et devine), Question Express (quiz), Dactylo Turbo, Paires Cachées, Échecs, Retourne-Jetons (reversi), Huit Américain, Cinq Dés.
 
-Troisième fournée : Le Téléphone Dessiné, Sur la Même Longueur, Le Grand Bluff, Petit Bac, La Patate Chaude, Cache-Objets (vue 2D ou 3D ; bibliothèque, restaurant, école, entrepôt, supermarché, musée, maison hantée ; la tenue des chercheurs change avec le lieu), et deux jeux en coopération, Cuisine en Folie et Le Sous-Marin. Puis le Poker (Texas Hold’em sans limite) et Arène de Murs (pions et murs, à deux ou à quatre, cases spéciales en option).
+Troisième fournée : Le Téléphone Dessiné, Sur la Même Longueur, Le Grand Bluff, Petit Bac, La Patate Chaude, Cache-Objets (vue 2D ou 3D ; bibliothèque, restaurant, école, entrepôt, supermarché, musée, maison hantée ; la tenue des chercheurs change avec le lieu), et deux jeux en coopération, Cuisine en Folie et Le Sous-Marin. Puis le Poker (Texas Hold’em sans limite) et Arène de Murs (pions et murs, à deux ou à quatre, cases spéciales en option), et Le Pendu (une lettre chacun son tour, 12 thèmes, seul ou jusqu'à 8).
 
-À jouer seul aussi : contre-la-montre du Grand Prix du Salon (fantôme du meilleur tour, classement derrière le bouton podium) et problèmes d'échecs (mats en 1, 2 ou 3 coups). Au Pictionnary et au Petit Bac, l'hôte peut écrire ses mots ou ses catégories.
+À jouer seul aussi : contre-la-montre du Grand Prix du Salon (fantôme du meilleur tour, classement derrière le bouton podium) et problèmes d'échecs (mats en 1, 2 ou 3 coups). Au Pictionnary, au Pendu et au Petit Bac, l'hôte peut écrire ses mots ou ses catégories.
 
 L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
 

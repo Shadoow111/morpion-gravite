@@ -32,7 +32,7 @@
   U.bits = (x, y) => (x < -0.35 ? K.L : x > 0.35 ? K.R : 0) | (y < -0.35 ? K.U : y > 0.35 ? K.D : 0);
 
   GM.ENG = {};
-  const COUPS = ['echecs', 'reversi', 'murs', 'navale', 'huit', 'paires', 'quicache', 'des', 'poker']; // rediffusion coup par coup
+  const COUPS = ['echecs', 'reversi', 'murs', 'navale', 'huit', 'paires', 'quicache', 'des', 'poker', 'pendu']; // rediffusion coup par coup
   GM.engine = (id, def) => { def.id = id; def.coups = COUPS.includes(id); GM.ENG[id] = def; };
 
   /** Base de toutes les règles de jeu (tourne chez l'hôte, sans aucun accès à la page). */
