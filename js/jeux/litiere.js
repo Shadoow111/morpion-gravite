@@ -35,11 +35,12 @@
         if (this.tm > 2 && this.active().every((i) => this.rep[i] !== null)) this.tm = 2;
         this.info = `${M} · ${Math.max(0, Math.ceil(this.tm))} s`;
         if (this.tm <= 0) { this.ph = 'fin'; this.tm = 0; this.pas = Math.min(0.55, 5 / Math.max(1, this.n)); }
+      } else if (this.ph === 'blague') { this.info = ''; if (this.tm <= 0) this.finish();
       } else { // la porte s'ouvre : les chats sont comptés un par un
         const e = -this.tm, k = U.clamp(Math.floor((e - 1) / this.pas), 0, this.n); if (k > this.vu) { this.vu = k; this.ev('pop'); }
         const f = 1.6 + this.n * this.pas; this.info = M;
         if (e >= f && !this.total) { this.total = true; let bien = false; for (const i of this.active()) { const r = this.rep[i]; if (r === null) continue; const d = Math.abs(r - this.n); this.gain[i] = d ? (d === 1 ? 1 : 0) : 3; this.sc[i] += this.gain[i]; if (!d) bien = true; } this.ev(bien ? 'pick' : 'bad'); }
-        if (e >= f + 5) { this.total = false; if (this.no >= this.cfg.rounds) this.finish(); else this.manche(); }
+        if (e >= f + 5) { this.total = false; if (this.no >= this.cfg.rounds) { this.ph = 'blague'; this.tm = 6; this.ev('miaou'); } else this.manche(); }
       }
     }
     view(i) {
@@ -85,6 +86,14 @@
     c.fillStyle = '#3b86a8'; U.rr(c, 40, 534, 920, 42, 18); c.fill();
     c.textAlign = 'center'; c.lineJoin = 'round'; c.strokeStyle = '#23303a'; c.lineWidth = 14; c.fillStyle = g.n !== undefined ? '#ffd84a' : '#fff'; c.font = '700 116px Fredoka,sans-serif'; c.strokeText(n, PX, 128); c.fillText(n, PX, 128); if (g.n !== undefined) { c.font = '700 38px Fredoka,sans-serif'; c.lineWidth = 9; const s = `Ulya dans la litière`; c.strokeText(s, PX, 182); c.fillText(s, PX, 182); }
   }
+  /** Le mot de la fin, avant le classement. */
+  function blague(c, fond, t) {
+    c.drawImage(fond, 0, 0); trou(c); battant(c, 0); pancarte(c); ulya(c, 520, 575, 2.3, 1, t, false);
+    c.strokeStyle = '#7fae3a'; c.lineWidth = 9; c.lineCap = 'round'; for (let k = 0; k < 3; k++) { c.globalAlpha = 0.55 + 0.35 * Math.sin(t * 3 + k * 2); c.beginPath(); for (let q = 0; q <= 12; q++) c.lineTo(120 + k * 58 + Math.sin(q * 0.9 + t * 4 + k) * 13, 500 - q * 13); c.stroke(); } c.globalAlpha = 1;
+    for (let k = 0; k < 4; k++) { const x = 215 + Math.cos(t * (2.3 + k * 0.4) + k * 1.7) * (70 + k * 14), y = 400 + Math.sin(t * (3.1 + k * 0.3) + k) * 62; c.fillStyle = 'rgba(255,255,255,.8)'; U.circ(c, x - 5, y - 6, 5); c.fill(); U.circ(c, x + 5, y - 6, 5); c.fill(); c.fillStyle = '#23303a'; U.circ(c, x, y, 6); c.fill(); }
+    c.fillStyle = '#fff'; c.strokeStyle = '#23303a'; c.lineWidth = 6; c.lineJoin = 'round'; U.rr(c, 90, 34, 820, 168, 30); c.fill(); c.stroke(); c.beginPath(); c.moveTo(690, 199); c.lineTo(700, 246); c.lineTo(750, 199); c.fill(); c.beginPath(); c.moveTo(690, 202); c.lineTo(700, 246); c.lineTo(750, 202); c.stroke();
+    c.fillStyle = '#23303a'; c.textAlign = 'center'; c.font = '500 34px Fredoka,sans-serif'; c.fillText('Au fait, si ça sent aussi fort…', PX, 98); c.font = '700 42px Fredoka,sans-serif'; c.fillText('c’est qu’Ulya ne se lave jamais le trdc !', PX, 158);
+  }
 
   GM.engine('litiere', {
     create: (c, P) => new G(c, P), lerp: ['k'], jump: 200, hud: 'top', perPlayer: true, rejeu: false, score: (s) => `${s} pt${s > 1 ? 's' : ''}`,
@@ -96,7 +105,8 @@
         t += dt; if (!fond) fond = couloir(); if (no !== g.no) { no = g.no; pop = []; } while (g.vu > pop.length) pop.push(t);
         c.fillStyle = '#23303a'; c.fillRect(0, 0, w, h); C.fit(c, W, H); U.rr(c, 0, 0, W, H, 18); c.clip();
         const but = g.ph === 'fin' ? 1 : g.k.some((k) => k.z < 0.99 || Math.abs(k.x - PX) < 150) ? 1 : 0; o += (but - o) * (1 - Math.exp(-9 * dt));
-        if (g.ph === 'fin' && (g.vu || o > 0.97)) litiere(c, g, t, pop);
+        if (g.ph === 'blague') blague(c, fond, t);
+        else if (g.ph === 'fin' && (g.vu || o > 0.97)) litiere(c, g, t, pop);
         else {
           c.drawImage(fond, 0, 0); trou(c); const l = g.k.slice().sort((a, b) => a.y - b.y);
           // dans l'encadrement, un chat ne dépasse pas de la porte
