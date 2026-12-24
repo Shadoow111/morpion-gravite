@@ -69,7 +69,7 @@
     nom: 'Belek à la corde', bg: '#2f5d62', blagues: BLAGUES,
     art: `<path d="M0 0h160v90H0z" fill="#2f5d62"/><g fill="none" stroke-linecap="butt" stroke-linejoin="round">${effile(18, -1)}${effile(142, 1)}${brin('M18 56C48 56 60 58 80 42S116 14 92 13S62 26 80 42S112 56 142 56')}</g>`,
     ouvrir() {
-      GM.App.openModal(`<div id="belek"><h3>Belek à la corde</h3><p class="hint">Le jeu n’a jamais marché. Il reste les blagues.</p><ul>${melanger(BLAGUES).map((b) => `<li>${esc(b)}</li>`).join('')}</ul><div class="actions"><button type="button" id="belekOk">J’ai assez ri</button></div></div>`);
+      GM.App.openModal(`<div id="belek"><h3>Belek à la corde</h3><p class="hint">Le jeu n’a jamais marché. Il reste les blagues.</p><ul>${melanger(BLAGUES).map((b) => `<li>${esc(b.replace(/ (?=[:;?!»€])|(?<=«) /g, '\u00a0'))}</li>`).join('')}</ul><div class="actions"><button type="button" id="belekOk">J’ai assez ri</button></div></div>`);
       document.getElementById('modalCard').scrollTop = 0; document.getElementById('belekOk').onclick = () => GM.App.closeModal();
     },
   };
