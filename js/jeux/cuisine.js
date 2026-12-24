@@ -256,9 +256,9 @@
         key(k, e) { if (!e.repeat && k === 'F') C.send({ t: 'f' }); },
         draw(c, w, h, g, dt) {
           t += dt; const cl = g.n + ':' + g.o; if (cl !== cle) { cle = cl; S = salle(g.n, !!g.o); } const N = S.N;
-          c.fillStyle = N.pal[4]; c.fillRect(0, 0, w, h); C.fit(c, W * Q, (H + 1.5) * Q);
-          g.c.forEach(([p, k], n) => { const x = n * 165, l = PLATS[p][1], e = l.length > 4 ? 27 : 32; c.fillStyle = '#fffcf3'; U.rr(c, x, 0, 155, 78, 10); c.fill(); c.fillStyle = '#23303d'; F(c, 700, 15); c.textAlign = 'center'; c.fillText(PLATS[p][0], x + 77, 20); l.forEach((q, j) => aliment(c, { t: q, pret: 1 }, x + 77 + (j - (l.length - 1) / 2) * e, 46, 11)); c.fillStyle = k > 0.5 ? '#70c14a' : k > 0.25 ? '#ffb703' : '#e63946'; c.fillRect(x + 8, 65, 139 * k, 7); });
-          c.translate(0, 1.5 * Q); c.save(); c.beginPath(); c.rect(0, 0, W * Q, H * Q); c.clip(); sols(c, g); for (const m of S.meubles) meuble(c, m);
+          c.fillStyle = N.pal[4]; c.fillRect(0, 0, w, h); const debout = C.touch && C.W < C.H, tete = debout ? 4.3 : 1.5; /* téléphone tenu droit : commandes agrandies, sur deux rangs */ C.fit(c, W * Q, (H + tete) * Q); c.save(); if (debout) c.scale(1.66, 1.66);
+          g.c.forEach(([p, k], n) => { const x = (debout ? n % 3 : n) * 165, l = PLATS[p][1], e = l.length > 4 ? 27 : 32; if (debout && n === 3) c.translate(0, 83); c.fillStyle = '#fffcf3'; U.rr(c, x, 0, 155, 78, 10); c.fill(); c.fillStyle = '#23303d'; F(c, 700, 15); c.textAlign = 'center'; c.fillText(PLATS[p][0], x + 77, 20); l.forEach((q, j) => aliment(c, { t: q, pret: 1 }, x + 77 + (j - (l.length - 1) / 2) * e, 46, 11)); c.fillStyle = k > 0.5 ? '#70c14a' : k > 0.25 ? '#ffb703' : '#e63946'; c.fillRect(x + 8, 65, 139 * k, 7); });
+          c.restore(); c.translate(0, tete * Q); c.save(); c.beginPath(); c.rect(0, 0, W * Q, H * Q); c.clip(); sols(c, g); for (const m of S.meubles) meuble(c, m);
           for (const [k, o, av] of g.on) {
             const m = S.par.get(k); if (!m) continue; const T = TAPIS[m.ch] || [0, 0], x = (m.x + T[0] * av) * Q + Q / 2, y = (m.y + T[1] * av) * Q + Q / 2 - 3; aliment(c, o, x, y, 14);
             if (o.t && (m.ch === 'D' || m.ch === 'F')) { const max = m.ch === 'D' ? 1 : o.pret ? 3 : 1, v = Math.min(1, o.q / max); c.fillStyle = '#23303d'; c.fillRect(x - 24, y + 22, 48, 7); c.fillStyle = o.brule ? '#000' : m.ch === 'F' && o.pret ? (v > 0.66 ? '#e63946' : '#ffb703') : '#70c14a'; c.fillRect(x - 23, y + 23, 46 * v, 5); }
@@ -269,7 +269,7 @@
             const trou = (x, y, r) => { const d = n.createRadialGradient(x * 32, y * 32, r * 10, x * 32, y * 32, r * 32); d.addColorStop(0, '#000'); d.addColorStop(1, 'transparent'); n.fillStyle = d; n.fillRect((x - r) * 32, (y - r) * 32, r * 64, r * 64); }; for (const p of g.p) if (!C.P[p.i].out) trou(p.x, p.y, p.i === C.me ? 2.7 : 1.9); for (const m of S.meubles) if (m.ch === 'F' || m.ch === 'L') trou(m.x + 0.5, m.y + 0.5, 1.2); c.drawImage(nuit, 0, 0, W * Q, H * Q);
           }
           c.restore();
-if (!C.snap.ov && g.ph !== 'jeu') carton(c, g);
+          if (!C.snap.ov && g.ph !== 'jeu') { if (debout) { c.translate(W * Q / 2, H * Q / 2); c.scale(1.36, 1.36); c.translate(-W * Q / 2, -H * Q / 2); } carton(c, g); }
         },
       };
     },
