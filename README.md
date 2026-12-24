@@ -23,6 +23,8 @@ Et depuis la deuxième fournée : Grand Prix du Salon (karts), Cave à Pétards,
 
 Troisième fournée : Le Téléphone Dessiné, Sur la Même Longueur, Le Grand Bluff, Petit Bac, La Patate Chaude, Cache-Objets (vue 2D ou 3D ; bibliothèque, restaurant, école, entrepôt, supermarché, musée, maison hantée ; la tenue des chercheurs change avec le lieu), et deux jeux en coopération, Cuisine en Folie et Le Sous-Marin. Puis le Poker (Texas Hold’em sans limite) et Arène de Murs (pions et murs, à deux ou à quatre, cases spéciales en option), et Le Pendu (une lettre chacun son tour, 12 thèmes, seul ou jusqu'à 8 ; ou un joueur écrit le mot et les autres le devinent), et le Mastermind (chacun son plateau, même code pour tous, choisi par le jeu ou composé par un joueur).
 
+Ensuite quatre jeux de société : Loup-garou (4 à 18 joueurs, 28 cartes décrites ; l'hôte les fait glisser entre « En jeu » et « Pas en jeu », composition conseillée selon le nombre de joueurs, points de règle discutés en réglages), Love Letter, Codenames (1 289 mots) et Time's Up (trois manches, mime avec un pantin ou en vocal).
+
 À jouer seul aussi : contre-la-montre du Grand Prix du Salon (fantôme du meilleur tour, classement derrière le bouton podium) et problèmes d'échecs (mats en 1, 2 ou 3 coups). Au Pictionnary, au Pendu et au Petit Bac, l'hôte peut écrire ses mots ou ses catégories.
 
 « Belek à la corde », en fin de grille, est un faux jeu : une liste de blagues (`js/belek.js`).
@@ -86,7 +88,7 @@ Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:
 - `node tests/cartes.js [jeu…]` : cartes personnalisées, règles de l'éditeur et fichiers abîmés.
 - `node tests/visuel.js <dossier> [jeu…]` : une capture par jeu.
 - `node tests/fantome.js` : l’hébergeur d’une partie publique disparaît brutalement, les autres se retrouvent.
-- `node tests/reseau.js prive`, `public`, `jeux <jeu…>`, `actions 1|2`, `tournoi`, `revanche`, `records`, `listes` ou `carte <fichier>` : plusieurs navigateurs en vrai réseau.
+- `node tests/reseau.js prive`, `public`, `jeux <jeu…>`, `actions 1|2|3|4|5`, `tournoi`, `revanche`, `records`, `listes` ou `carte <fichier>` : plusieurs navigateurs en vrai réseau.
 
 ## Appli Android
 

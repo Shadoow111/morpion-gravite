@@ -450,6 +450,7 @@
     } else if (m.t === 'chat') {
       const mm = member(id);
       if (isMuted(mm)) { sess.net.send(conn, { t: 'muted', on: true }); return; }
+      const non = chutPartie(id); if (non) { sess.net.send(conn, { t: 'annonce', x: non }); return; }
       postChat(mm.name, mm.color, m.text, false);
     }
   }
@@ -771,12 +772,14 @@
   }
 
   /* ---------- Réglages des jeux du catalogue ---------- */
-  const visible = (g, st) => g.params.filter((p) => GM.paramOn(p, GM.modeOf(g, st).v) && (p.t === 'f' ? GM.Perso.actif(g, st) : !p.sansPerso || !GM.Perso.actif(g, st)));
-  const shown_ = (p, v) => (p.t === 'b' ? (v ? 'oui' : 'non') : p.t === 's' ? (p.opts.find((o) => o.v === v) || {}).l || v : p.t === 'x' ? String(GM.compte(p, v) || 'aucune entrée') : p.t === 'f' ? (v && v.nom) || v || 'aucune' : p.inf && v >= p.max ? 'Infinie' : `${Math.round(v * 100) / 100}${p.unit}`);
+  const nbPlaces = () => (!sess ? 8 : sess.kind === 'host' ? sess.seats.length : sess.room ? sess.room.seats.length : 8);
+  const visible = (g, st) => g.params.filter((p) => GM.paramOn(p, GM.modeOf(g, st).v) && (!p.si || GM.LG.compo(st, nbPlaces())[p.si]) && (p.t === 'f' ? GM.Perso.actif(g, st) : !p.sansPerso || !GM.Perso.actif(g, st)));
+  const shown_ = (p, v) => (p.t === 'c' ? GM.LG.resume({ compo: v }, nbPlaces()) : p.t === 'b' ? (v ? 'oui' : 'non') : p.t === 's' ? (p.opts.find((o) => o.v === v) || {}).l || v : p.t === 'x' ? String(GM.compte(p, v) || 'aucune entrée') : p.t === 'f' ? (v && v.nom) || v || 'aucune' : p.inf && v >= p.max ? 'Infinie' : `${Math.round(v * 100) / 100}${p.unit}`);
   const tip = (t) => (t ? `<span class="itip" tabindex="0" aria-label="${esc(t)}">i<span>${esc(t)}</span></span>` : '');
   function paramsHtml(g, st, admin) {
     return visible(g, st).map((p) => {
       const v = st[p.k];
+      if (p.t === 'c') return admin ? '' : `<div class="prm"><b>${esc(p.l)}</b> ${tip(p.help)}${GM.LG.rangee(st, nbPlaces())}<p class="hint">${esc(GM.LG.bilan(st, nbPlaces()).t)}</p><button type="button" class="big" data-cartes>Choisir les cartes</button></div>`;
       if (p.t === 'f') return admin ? '' : `<div class="prm carte-f"><b class="${v ? '' : 'vide'}">${v ? esc(v.nom) : 'Aucune carte ouverte'}</b><button type="button" data-f="${p.jeu}">${v ? 'Changer de fichier' : 'Ouvrir un fichier'}</button></div>`;
       if (p.t === 'r') return `<div class="prm"><label>${esc(p.l)} ${tip(p.help)}<output>${esc(shown_(p, v))}</output><input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${v}" data-p="${p.k}"></label></div>`;
       if (p.t === 's') return `<div class="prm sel"><label>${esc(p.l)} ${tip(p.help)}<select data-p="${p.k}">${p.opts.filter((o) => !admin || o.v !== 'perso' || v === 'perso').map((o) => `<option value="${o.v}" ${o.v === v ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select></label></div>`;
@@ -797,14 +800,15 @@
     for (let i = mode.n || g.min; i <= (mode.n || g.max); i++) sel.append(new Option(`${i} place${i > 1 ? 's' : ''}`, i));
     sel.value = sess.seats.length;
     sel.disabled = !!mode.n;
-    sel.onchange = () => { resizeSeats(+sel.value); autofill(); broadcastRoom(); };
+    sel.onchange = () => { resizeSeats(+sel.value); autofill(); if (g.params.some((p) => p.t === 'c')) buildSettingsForm(); broadcastRoom(); };
     box.innerHTML = (g.modes.length > 1 ? `<div class="modes gmodes">${g.modes.map((m) => `<button type="button" class="mode ${m === mode ? 'on' : ''}" data-m="${m.v}">${esc(m.l)}</button>`).join('')}</div>` : `<p class="hint">Mode : ${esc(mode.l)}</p>`) +
       paramsHtml(g, st) + `<div class="prm sel"><label>Mot de passe de la partie<input id="roomPass" maxlength="32" placeholder="Aucun" autocomplete="off" value="${esc(sess.password)}"></label></div><button type="button" class="link" id="gReset">Remettre les réglages par défaut</button>`;
     box.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { st.mode = b.dataset.m; afterMode(); }));
     box.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => ouvrirPerso(g)));
+    box.querySelectorAll('[data-cartes]').forEach((b) => (b.onclick = () => GM.LG.ouvrir({ st, n: nbPlaces(), set: (v) => { st.compo = v; saveSettings(); buildSettingsForm(); broadcastRoom(); } })));
     bindParams(box, g, (k, v) => {
       if (v === 'perso' && g.params.find((p) => p.k === k).perso) { const c = GM.Perso.memoire[g.id]; st[k] = v; if (c) return prendrePerso(g, c); buildSettingsForm(); broadcastRoom(); return ouvrirPerso(g); }
-      const avant = GM.Perso.actif(g, st); st[k] = v; if (avant !== GM.Perso.actif(g, st)) setTimeout(buildSettingsForm);
+      const avant = GM.Perso.actif(g, st); st[k] = v; if (avant !== GM.Perso.actif(g, st) || (k === 'voleur' && g.id === 'loupgarou')) setTimeout(buildSettingsForm);
       if (g.params.find((p) => p.k === k).eq) fixTeams(true); saveSettings(); broadcastRoom(); });
     byId('roomPass').onchange = (e) => { sess.password = e.target.value.trim(); broadcastRoom(); };
     byId('gReset').onclick = () => { sess.settings = GM.gameDefaults(g, st.mode); afterMode(); };
@@ -834,7 +838,7 @@
   function renderGenericSettingsView(st) {
     const g = GM.GAME_BY_ID[gameIdOf()];
     if (!g) return;
-    byId('settingsView').innerHTML = `<p><b>Mode</b> ${esc(GM.modeOf(g, st).l)}</p>` + visible(g, st).map((p) => `<p><b>${esc(p.l)}</b> ${esc(shown_(p, GM.cleanParam(p, st[p.k])))}</p>`).join('') +
+    byId('settingsView').innerHTML = `<p><b>Mode</b> ${esc(GM.modeOf(g, st).l)}</p>` + visible(g, st).map((p) => (p.t === 'c' ? `<p><b>${esc(p.l)}</b></p>${GM.LG.rangee(st, nbPlaces())}` : `<p><b>${esc(p.l)}</b> ${esc(shown_(p, GM.cleanParam(p, st[p.k])))}</p>`)).join('') +
       `<p class="hint">${sess.pub ? 'Partie publique : réglages par défaut.' : 'Seul l’hôte peut modifier les réglages.'}</p>`;
   }
 
@@ -845,7 +849,7 @@
     const g = GM.GAME_BY_ID[sess.gameId];
     if (!g || g.special) return;
     const p = g.params.find((x) => x.k === m.k);
-    if (p && (p.t === 'f' || (m.v === 'perso' && !sess.settings.perso))) return; // une carte personnalisée s'ouvre dans le salon
+    if (p && (p.t === 'f' || p.t === 'c' || (m.v === 'perso' && !sess.settings.perso))) return; // une carte personnalisée s'ouvre dans le salon
     if (p) {
       const v = sess.settings[p.k] = GM.cleanParam(p, m.v);
       if (p.eq) fixTeams(true);
@@ -1471,6 +1475,8 @@
     box.append(d); while (box.children.length > 14) box.firstChild.remove(); setTimeout(() => d.remove(), 3200); GM.sfx('pop');
   }
   /** Côté hôte : ajoute et diffuse un message. */
+  /** Raison pour laquelle la partie coupe la parole à ce membre (nuit du Loup-garou, joueurs éliminés), ou ''. */
+  function chutPartie(id) { const g = sess.game && sess.game.g, i = sess.seatMap ? sess.seatMap[id] : null; return g && g.muet && i != null ? g.muet(i) : ''; }
   function postChat(name, color, text) {
     text = String(text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200);
     if (!text) return;
@@ -1497,6 +1503,7 @@
       e.preventDefault();
       const text = $('chatInput').value.trim();
       if (!text || !sess) return;
+      const non = sess.kind === 'host' ? chutPartie('host') : ''; if (non) { GM.Arcade.toast(non); return; }
       $('chatInput').value = '';
       if (sess.kind === 'host') postChat(ME.name, ME.color, text);
       else sess.net.send({ t: 'chat', text });
