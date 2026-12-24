@@ -31,6 +31,15 @@ adb shell input swipe 540 1900 540 900 400; sleep 3; cap 2-defile
 adb shell input tap 540 1300; sleep 6; cap 3-jeu; sleep 25; cap 4-jeu; vivante "jeu"
 adb shell input keyevent BACK; sleep 1; vivante "un seul retour ne quitte pas"; cap 5-retour
 adb shell am force-stop fr.multijeux; adb shell am start -W -a android.intent.action.VIEW -d "https://shadoow111.github.io/morpion-gravite/?join=ABCDE" fr.multijeux; sleep 12; vivante "lien d'invitation"; cap 6-lien
+# En ligne : recherche au clavier du téléphone, puis une partie debout et couchée
+for J in cuisine loupgarou navale; do
+  M=$J; [ $J = loupgarou ] && M=loup; [ $J = navale ] && M=bataille
+  adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
+  adb shell am force-stop fr.multijeux; adb shell am start -W -n fr.multijeux/.Jeu; sleep 12
+  toucher 'Rechercher|Cherche|recherche'; sleep 2; adb shell input text "$M"; sleep 2; cap "r-$J-1-recherche"; adb shell input keyevent ENTER; sleep 4; cap "r-$J-2-salon"
+  toucher 'Lancer la partie'; sleep 12; cap "r-$J-3-debout"; adb shell settings put system user_rotation 1; sleep 5; cap "r-$J-4-couche"; vivante "$J"
+done
+adb shell settings put system user_rotation 0
 adb shell am force-stop fr.multijeux; adb shell svc wifi disable; adb shell svc data disable; sleep 5
 adb shell am start -W -n fr.multijeux/.Jeu; sleep 12; vivante "hors ligne"; cap 7-hors-ligne
 # Partie hors ligne contre des bots
