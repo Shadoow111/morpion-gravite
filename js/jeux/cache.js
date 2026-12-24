@@ -118,11 +118,11 @@
 
   /* ---------- Vue de dessus : vignettes tirées des modèles, triées du fond vers l'avant ---------- */
   const MURH = 0.9, CRAN = 64; // hauteur dessinée du mur du fond ; angles arrondis pour garder les vignettes en mémoire
-  const cale = (v) => Math.round(v * 32) / 32, modele = ([g, , , w, d], n, id) => `${g},${w},${d},${g === 'etagere' || g === 'rack' ? n % 2 : 0},${id}`;
+  const cale = (v) => Math.round(v * 32) / 32, modele = ([g, , , w, d], n, id) => `${g},${w},${d},${['etagere', 'rack', 'vitrine', 'etal'].includes(g) ? n % 2 : 0},${id}`;
   const vus = new Map(), garde = (k, f) => { let v = vus.get(k); if (!v) { if (vus.size > 900) vus.clear(); vus.set(k, (v = f())); } return v; };
   const cran = (a) => ((Math.round((a / TAU) * CRAN) % CRAN) + CRAN) % CRAN;
   const vObjet = (t, a) => { const q = cran(a); return garde(`o${t},${q}`, () => GM.CV.vignette(GM.CV.objet(t), (q / CRAN) * TAU, 0.28)); };
-  const vPerso = (i, col, pose, a) => { const q = cran(a) >> 1; return garde(`p${i},${col},${pose},${q}`, () => GM.CV.vignette(garde(`m${i},${col},${pose}`, () => GM.CV.perso(i, col, pose)), (q / CRAN) * 2 * TAU, 0.62)); };
+  const vPerso = (map, i, col, pose, a) => { const q = cran(a) >> 1; return garde(`p${map},${i},${col},${pose},${q}`, () => GM.CV.vignette(garde(`m${map},${i},${col},${pose}`, () => GM.CV.perso(i, col, pose, map)), (q / CRAN) * 2 * TAU, 0.62)); };
   const poser = (c, v, x, y, S, im = v.im) => c.drawImage(im, (cale(x) + v.x) * S, (cale(y) + v.y) * S, v.w * S, v.h * S);
   /** Sol peint avec les tapis et les ombres, mur du fond, et liste des meubles et objets fixes. */
   function plan(m, id) {
@@ -190,7 +190,7 @@
       addEventListener('mousemove', souris);
       /** Pose de marche d'un personnage, d'après la distance parcourue. */
       const allure = (p, dt) => { const q = pas[p.i] || (pas[p.i] = { x: p.x, y: p.y, d: 0, r: 0 }), e = Math.hypot(p.x - q.x, p.y - q.y); q.x = p.x; q.y = p.y; if (e > 0.002 && e < 1) { q.d += e; q.r = 0.12; } else q.r -= dt; return q.r > 0 ? [1, 0, 2, 0][Math.floor(q.d / 0.34) % 4] : 0; };
-      const corps = (i) => { const col = C.P[i].color, z = gens[i]; if (z && z.col === col) return z; if (z) gl.liberer(z.lot); const P = new GM.CV.Planche(), po = [0, 1, 2].map((n) => GM.CV.mailler(GM.CV.perso(i, col, n), P)); return (gens[i] = { col, po, lot: gl.charger(P.finir()) }); };
+      const corps = (i) => { const col = C.P[i].color, z = gens[i]; if (z && z.col === col && z.map === C.v.map) return z; if (z) gl.liberer(z.lot); const P = new GM.CV.Planche(), po = [0, 1, 2].map((n) => GM.CV.mailler(GM.CV.perso(i, col, n, C.v.map), P)); return (gens[i] = { col, map: C.v.map, po, lot: gl.charger(P.finir()) }); };
       const agir = () => C.send(v3 ? { t: 'f', a: yaw } : { t: 'f' });
       return {
         close() { removeEventListener('mousemove', souris); if (gl) gl.fermer(); gl = null; },
@@ -220,7 +220,7 @@
             gl.dessiner(Math.round(w * d), Math.round(h * d), oeil, moi ? yaw : suivi.a, t, v);
             if (moi && moi.c === 1) { c.strokeStyle = '#fff1d6'; c.lineWidth = 2; U.circ(c, w / 2, h / 2, 7); c.stroke(); }
             c.fillStyle = '#fff1d6'; c.textAlign = 'center'; c.font = '700 15px Fredoka,sans-serif';
-            if (moi) c.fillText(moi.c ? 'Chercheur : vise un objet suspect et fouille' : `Tu es : ${NOMS[moi.t]}`, w / 2, 58);
+            if (moi) c.fillText(moi.c ? `Chercheur (${GM.CV.TENUES[g.map].nom}) : vise un objet suspect et fouille` : `Tu es : ${NOMS[moi.t]}`, w / 2, 58);
             if (moi && !C.touch && document.pointerLockElement !== C.cv) c.fillText('Clique pour prendre la souris', w / 2, h / 2 + 40);
             return;
           }
@@ -230,7 +230,7 @@
           c.drawImage(img.fond, 0, 0, m.W * S, m.H * S); c.drawImage(img.mur, 0, -MURH * S, m.W * S, MURH * S);
           const vifs = [];
           for (const o of g.o) vifs.push({ v: vObjet(o.t, o.r), x: o.x, y: o.y, k: PASSE.includes(o.t) ? o.y - 0.3 : o.y });
-          for (const p of g.ch) { vifs.push({ v: vPerso(p.i, C.P[p.i].color, allure(p, dt), p.a), x: p.x, y: p.y, k: p.y + 0.01 }); const x = p.x * S, y = p.y * S; c.fillStyle = 'rgba(255,230,160,.2)'; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 1.9 * S, p.a - 0.6, p.a + 0.6); c.fill(); }
+          for (const p of g.ch) { vifs.push({ v: vPerso(g.map, p.i, C.P[p.i].color, allure(p, dt), p.a), x: p.x, y: p.y, k: p.y + 0.01 }); const x = p.x * S, y = p.y * S; c.fillStyle = 'rgba(255,230,160,.2)'; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 1.9 * S, p.a - 0.6, p.a + 0.6); c.fill(); }
           vifs.sort((a, b) => a.k - b.k); for (const o of vifs) poser(c, o.v, o.x, o.y, S, o.v.om);
           let n = 0; for (const f of img.fixes) { while (n < vifs.length && vifs[n].k < f.k) { poser(c, vifs[n].v, vifs[n].x, vifs[n].y, S); n++; } poser(c, f.v, f.x, f.y, S); } for (; n < vifs.length; n++) poser(c, vifs[n].v, vifs[n].x, vifs[n].y, S);
           for (const o of g.o) if (o.moi) { c.strokeStyle = C.P[C.me].color; c.lineWidth = 2; c.setLineDash([5, 4]); U.circ(c, o.x * S, o.y * S, S * 0.65); c.stroke(); c.setLineDash([]); }

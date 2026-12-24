@@ -2,13 +2,13 @@
 (function () {
   'use strict';
   const { GM } = window, U = GM.U;
-  const T = { caisse: 0, chaise: 1, plante: 2, tonneau: 3, lampe: 4, pile: 5, tabouret: 6, escabeau: 7, livre: 8, table: 9, globe: 10, carton: 11, poubelle: 12, chariot: 13 };
-  const NOMS = ['Caisse', 'Chaise', 'Plante', 'Tonneau', 'Lampe', 'Pile de livres', 'Tabouret', 'Escabeau', 'Livre tombé', 'Table ronde', 'Globe', 'Carton', 'Poubelle', 'Chariot'];
+  const T = { caisse: 0, chaise: 1, plante: 2, tonneau: 3, lampe: 4, pile: 5, tabouret: 6, escabeau: 7, livre: 8, table: 9, globe: 10, carton: 11, poubelle: 12, chariot: 13, cageot: 14, vase: 15, buste: 16, poteau: 17, citrouille: 18, chandelier: 19 };
+  const NOMS = ['Caisse', 'Chaise', 'Plante', 'Tonneau', 'Lampe', 'Pile de livres', 'Tabouret', 'Escabeau', 'Livre tombé', 'Table ronde', 'Globe', 'Carton', 'Poubelle', 'Chariot', 'Cageot de fruits', 'Vase', 'Buste', 'Poteau à corde', 'Citrouille', 'Chandelier'];
   /** Encombrement au sol ; un livre tombé s'enjambe. */
-  const RAYON = [0.5, 0.36, 0.36, 0.4, 0.3, 0.34, 0.28, 0.4, 0.3, 0.62, 0.34, 0.4, 0.3, 0.5], PASSE = [8];
+  const RAYON = [0.5, 0.36, 0.36, 0.4, 0.3, 0.34, 0.28, 0.4, 0.3, 0.62, 0.34, 0.4, 0.3, 0.5, 0.42, 0.34, 0.36, 0.24, 0.36, 0.3], PASSE = [8];
 
   /* ---------- Gros meubles : [genre, x, y, largeur, profondeur] (coin haut gauche) ---------- */
-  const HAUT = { etagere: 1, rack: 1, mur: 1, tableau: 1 }, PLAT = { tapis: 1 };
+  const HAUT = { etagere: 1, rack: 1, mur: 1, tableau: 1, frigo: 1, cheminee: 1 }, PLAT = { tapis: 1 };
 
   /** Chaises (ou tabourets) tournées vers le centre d'une table. */
   const autour = (l, t, x, y, n, dist, a0 = 0) => { for (let k = 0; k < n; k++) { const a = a0 + (k / n) * 6.2832; l.push([x + Math.cos(a) * dist, y + Math.sin(a) * dist, t, a + Math.PI]); } };
@@ -59,6 +59,44 @@
       l.push([28.6, 16.4, T.tabouret, 0], [28.9, 13.6, T.poubelle, 0], [1, 5, T.poubelle, 0], [13.5, 17, T.poubelle, 0], [4.4, 15.8, T.table, 0], [28.9, 17.1, T.plante, 0]); autour(l, T.chaise, 4.4, 15.8, 3, 1.05, 0.5);
       plus.push([12.8, 5.8, T.caisse, 0], [16.3, 11.6, T.tonneau, 0], [23, 16.6, T.caisse, 0.1], [27.6, 5, T.carton, 0.5], [1.2, 12.4, T.caisse, 0], [6.6, 16.8, T.tonneau, 0], [18.2, 1, T.tonneau, 0], [24.6, 13.2, T.escabeau, 1.57]);
       return { nom: 'L’Entrepôt', W: 30, H: 18, s: [14.6, 9], sol: ['#a7a9a6', '#9b9d9b'], mur: '#8c9aa3', d, l, plus };
+    },
+    supermarche() {
+      const d = [['frigo', 3.2, 0, 11, 0.9]], l = [], plus = [];
+      for (const y of [3.4, 6.8, 10.2, 13.6]) d.push(['etagere', 3.4, y, 5.4, 1], ['etagere', 10.4, y, 5.4, 1]);
+      for (const x of [19.4, 22.8, 26.2]) { d.push(['caissier', x, 11.2, 0.9, 3.6]); l.push([x + 1.5, 12.2, T.tabouret, 0]); }
+      for (const [x, y] of [[18.6, 2.6], [23.6, 2.6], [18.6, 6], [23.6, 6]]) d.push(['etal', x, y, 3.4, 1.5]);
+      const tas = (t, pts) => { for (const [x, y, a] of pts) l.push([x, y, t, a || 0]); };
+      tas(T.chariot, [[20, 16.9, 0], [21.4, 16.9, 0], [22.8, 16.9, 0], [17.4, 8.8, 1.57], [9.6, 9, 0.2], [2.2, 12.2, 1.4]]);
+      tas(T.cageot, [[17.4, 1, 0.1], [22.8, 3.2, 1.5], [22.8, 6.8, 0.2], [28.4, 3, 1.57], [28.4, 6.6, 1.4], [20, 8.4, 0.1], [25.4, 8.4, 0], [15.6, 1.8, 0.3]]);
+      tas(T.carton, [[1, 1, 0.1], [1, 2, 0.4], [2, 1, 0], [9.6, 4, 0.5], [16.7, 14, 0.2], [4.4, 15.7, 0.3], [12.2, 5.4, 0.1]]);
+      tas(T.caisse, [[1, 16.9], [2.1, 16.9], [16.6, 17]]); tas(T.poubelle, [[28.9, 16.9], [18.6, 15.6], [16.8, 5]]); tas(T.escabeau, [[6.2, 5.6, 0], [13, 12.5, 3.14], [2, 8.6, 1.57]]);
+      tas(T.plante, [[29, 1], [29, 10.2], [18, 11]]); tas(T.tonneau, [[1, 5.4], [1, 10.2], [21.2, 1]]); tas(T.lampe, [[1, 13.6]]);
+      plus.push([26, 9.8, T.chariot, 0.4], [8, 2.2, T.carton, 0.2], [9.6, 12.2, T.cageot, 0.4], [16.8, 11.4, T.caisse, 0], [6, 9, T.escabeau, 0], [22, 9.8, T.poubelle, 0], [13.6, 15.8, T.carton, 0.6], [26.2, 16.8, T.cageot, 0.1]);
+      return { nom: 'Le Supermarché', W: 30, H: 18, s: [17.2, 9.9], carreaux: 1, sol: ['#eef1f2', '#dde4e8'], mur: '#e9eef2', d, l, plus };
+    },
+    musee() {
+      const d = [['tapis', 9, 5.4, 10, 5.6], ['dino', 10.6, 6.8, 6.8, 2.4], ['mur', 7.4, 0, 0.3, 5], ['mur', 7.4, 13, 0.3, 5], ['mur', 20.4, 0, 0.3, 5], ['mur', 20.4, 13, 0.3, 5], ['comptoir', 11.6, 15.4, 4.8, 0.9]], l = [], plus = [];
+      for (const [x, y] of [[1.8, 2.4], [4.4, 2.4], [1.8, 14.4], [4.4, 14.4], [22.2, 2.4], [24.8, 2.4], [22.2, 14.4], [24.8, 14.4], [9.6, 1.6], [16.8, 1.6]]) d.push(['vitrine', x, y, 1.5, 1]);
+      d.push(['banc', 2, 8.4, 2.6, 0.7], ['banc', 23.4, 8.4, 2.6, 0.7]);
+      for (const x of [9.6, 11.8, 14, 16.2, 18.4]) l.push([x, 5.7, T.poteau, 0], [x, 10.7, T.poteau, 0]); l.push([9.4, 8.2, T.poteau, BA], [18.6, 8.2, T.poteau, BA]);
+      const tas = (t, pts) => { for (const [x, y, a] of pts) l.push([x, y, t, a || 0]); };
+      tas(T.buste, [[1, 5.6], [1, 11.6], [27, 5.6, 3.14], [27, 11.6, 3.14], [8.6, 0.9, BA], [19.4, 0.9, BA], [14, 1, BA], [6.4, 6.2, BA], [21.8, 6.2, BA]]);
+      tas(T.vase, [[1, 1], [6.5, 1], [1, 17], [6.5, 17], [21.6, 1], [27, 1], [21.6, 17], [27, 17], [12.6, 1], [15.4, 1.2], [6.4, 11.6], [21.8, 11.6]]);
+      tas(T.plante, [[8.6, 17], [19.4, 17], [8.6, 4.2], [19.4, 4.2]]); tas(T.tabouret, [[13, 17], [15, 17], [5.4, 9]]); tas(T.globe, [[3.6, 5.6], [24.6, 11.8]]); tas(T.caisse, [[10.2, 13.6, 0.1], [18.2, 13.4]]); tas(T.escabeau, [[3.9, 0.9, BA]]); tas(T.poubelle, [[9.6, 17], [18.4, 17]]); tas(T.livre, [[12.4, 13.2, 0.4], [23.4, 6, 1.2], [5.6, 12.4, 2.2]]);
+      plus.push([4, 11.8, T.vase, 0], [24.2, 5.8, T.vase, 0], [12, 3.4, T.buste, BA], [16.2, 3.6, T.poteau, 0], [22, 9.4, T.tabouret, 0], [16.6, 13, T.caisse, 0.2], [3.3, 16.6, T.escabeau, HB], [25.2, 16.8, T.globe, 0]);
+      return { nom: 'Le Musée', W: 28, H: 18, s: [14, 12.4], carreaux: 1, sol: ['#e6dfd0', '#c9c2b6'], mur: '#efe9dc', d, l, plus };
+    },
+    hantee() {
+      const d = [['cheminee', 11.6, 0, 3.6, 1], ['tapis', 10, 2.8, 7, 5], ['etagere', 0, 1.8, 1, 5.2], ['etagere', 3.8, 1.8, 1, 5.2], ['mur', 7.6, 0, 0.3, 4], ['mur', 7.6, 7, 0.3, 3.4], ['mur', 19.4, 0, 0.3, 4], ['mur', 19.4, 7, 0.3, 3.4], ['mur', 0, 10.4, 4.4, 0.3], ['mur', 22.6, 10.4, 4.4, 0.3], ['grandetable', 10.6, 12.4, 5.8, 1.5]], l = [], plus = [];
+      for (const [x, y] of [[21.4, 2], [24, 2], [21.4, 6.2], [24, 6.2]]) d.push(['cercueil', x, y, 1, 2.3]);
+      for (const x of [11.4, 12.9, 14.4, 15.6]) l.push([x, 11.9, T.chaise, BA], [x, 14.4, T.chaise, HB]); l.push([10.1, 13.1, T.chaise, 0], [17, 13.1, T.chaise, 3.14]);
+      const tas = (t, pts) => { for (const [x, y, a] of pts) l.push([x, y, t, a || 0]); };
+      tas(T.citrouille, [[10.8, 0.9, BA], [16, 0.9, BA], [8.6, 8.8, 0.4], [18.6, 9.4, 2.4], [1, 11.6, 0.6], [26, 11.6, 2.6], [9.2, 16, HB], [18, 16, HB], [23.4, 9.4, HB], [6.6, 0.9, BA]]);
+      tas(T.chandelier, [[10, 2.4], [17, 2.4], [10, 8.2], [17, 8.2], [20.4, 0.8], [26.2, 0.8], [8.8, 13.2], [18.4, 13.2], [6.8, 9.6]]);
+      tas(T.tonneau, [[1, 16], [2, 16], [1, 15], [26, 16]]); tas(T.caisse, [[3.4, 15.9, 0.1], [23.6, 15.8, 0.2]]); tas(T.livre, [[2.4, 3.2, 0.6], [6, 5.2, 2], [2.3, 8.4, 4], [13, 5.4, 1.2], [6.2, 14, 0.3]]); tas(T.pile, [[2.4, 0.9, 0.3], [6.6, 3.4, 1.2], [5.4, 9.5, 0.1]]);
+      tas(T.vase, [[8.6, 0.9], [18.6, 0.9], [22.9, 4.8]]); tas(T.globe, [[1, 9.4]]); tas(T.escabeau, [[2.9, 6.2, 3.14]]); l.push([4.6, 12.8, T.table, 0]); autour(l, T.tabouret, 4.6, 12.8, 3, 1.05, 0.4); tas(T.lampe, [[13.4, 15.9]]); tas(T.buste, [[20.6, 9.2, -0.8], [22, 13.4, 3.14]]); tas(T.plante, [[20.4, 16]]);
+      plus.push([13.4, 9.6, T.citrouille, BA], [5.8, 7.4, T.pile, 0.5], [25.8, 4.8, T.chandelier, 0], [21, 12.4, T.tonneau, 0], [7, 16, T.caisse, 0.2], [15.6, 6.6, T.livre, 0.7], [24.2, 13.2, T.citrouille, 1], [18.6, 6.4, T.vase, 0]);
+      return { nom: 'La Maison Hantée', W: 27, H: 17, s: [13.5, 10.4], sol: ['#5b4a44', '#4d3e3b'], mur: '#4a3f5c', d, l, plus };
     },
   };
 
