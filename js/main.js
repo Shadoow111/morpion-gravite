@@ -125,7 +125,7 @@
     sess = {
       kind: 'host', phase: 'lobby', net: null, offline: false, code: null, password: '', pub: !!o.pub,
       settings: {},
-      members: [{ id: 'host', name: ME.name, color: ME.color, skin: ME.skin, isHost: true, manualSpec: false }],
+      members: [{ id: 'host', name: ME.name, color: ME.color, skin: ME.skin, perso: monPerso(), isHost: true, manualSpec: false }],
       seats: [], conns: new Map(), pending: new Set(), bans: new Set(), nextId: 1, seatMap: {},
       game: null, view: null, chat: [], mutedKeys: new Set(), solo: new Set(), cdAt: 0, gameId: null,
     };
@@ -225,7 +225,7 @@
     const code = `PUB-${game.id.toUpperCase()}-${n}`;
     sess = { kind: 'client', pub: true, code, room: null, myId: null, myIdx: -1, view: null, net: null, phase: 'connecting', chat: [], gameId: game.id, next: () => tryPublic(game, n + 1, true) };
     const mySess = sess;
-    sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, skin: ME.skin, cid: ME.cid }, {
+    sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, skin: ME.skin, perso: monPerso(), cid: ME.cid }, {
       onData(m) { if (sess === mySess && m) clientOnData(m); },
       onClose() {
         if (sess !== mySess) return;
@@ -371,17 +371,41 @@
     return (l.length ? l : GM.COLORS)[bots % (l.length || 8)];
   }
 
+  /* ---------- Personnages (jeux « persos ») : un différent par joueur, l'hôte tranche ---------- */
+  const monPerso = () => GM.Belek.valide(localStorage.getItem('mg-perso'));
+  const sansMembre = () => sess.seats.filter((s) => s.kind !== 'member');
+  /** Donne un personnage libre à qui n'en a pas ; les bots cèdent le leur. */
+  function habiller() {
+    const g = GM.GAME_BY_ID[sess.gameId]; if (!g || !g.persos || sess.phase !== 'lobby') return;
+    const tous = [...sess.members, ...sansMembre().sort((a, b) => (a.kind === 'local' ? 0 : 1) - (b.kind === 'local' ? 0 : 1))], pris = new Set();
+    for (const x of tous) { if (!x.perso || pris.has(x.perso)) x.perso = null; else pris.add(x.perso); }
+    for (const x of tous) if (!x.perso) { const l = GM.Belek.PERSOS.map((p) => p.id), n = l.filter((p) => !pris.has(p)); x.perso = GM.U.pick(n.length ? n : l); pris.add(x.perso); }
+  }
+  /** x : membre ou place de l'écran de l'hôte. */
+  function prendrePersonnage(x, id) { if (!x || !GM.Belek.valide(id) || [...sess.members, ...sess.seats.filter((s) => s.kind === 'local')].some((y) => y !== x && y.perso === id)) return; x.perso = id; broadcastRoom(); }
+  /** Dans le salon : mon personnage, et ceux des places jouées sur l'écran de l'hôte. */
+  function salonPersos(g, room, me, edit) {
+    const box = byId('persoBox'), m = room.members.find((x) => x.id === me); box.hidden = !g || !g.persos || !m; if (box.hidden) return;
+    const pris = () => { const r = currentRoom(), o = {}; for (const x of r.members) o[x.perso] = x.name; for (const s of r.seats) if (s.kind === 'local') o[s.perso] = s.name; return o; };
+    box.innerHTML = `<img src="${GM.Belek.img(m.perso)}" alt=""><div><b>${esc(GM.Belek.nomPerso(m.perso))}</b><button type="button" id="persoBtn">Changer de personnage</button><button type="button" class="link" id="persoRegles">Règles du jeu</button></div>`;
+    byId('persoRegles').onclick = GM.Belek.regles;
+    byId('persoBtn').onclick = () => GM.Belek.choisir('Ton personnage', () => ({ pris: pris(), moi: (currentRoom().members.find((x) => x.id === myMemberId()) || {}).perso }), (id) => { localStorage.setItem('mg-perso', id); if (sess.kind === 'host') prendrePersonnage(member('host'), id); else sess.net.send({ t: 'perso', v: id }); });
+    if (edit) byId('seatList').querySelectorAll('[data-pl]').forEach((b) => (b.onclick = () => { const s = sess.seats[+b.dataset.pl]; GM.Belek.choisir(`Personnage de ${s.name}`, () => ({ pris: pris(), moi: s.perso }), (id) => prendrePersonnage(s, id)); }));
+    GM.Belek.rafraichir();
+  }
+
   function roomPublic() {
     return {
       code: sess.code, hasPassword: !!sess.password, phase: sess.phase, settings: GM.masque(GM.GAME_BY_ID[sess.gameId], sess.settings), offline: sess.offline,
       pub: sess.pub, cd: sess.cdAt ? Math.max(0, sess.cdAt - Date.now()) : 0, solo: [...sess.solo],
-      members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, skin: m.skin || '', isHost: !!m.isHost, muted: isMuted(m), camp: m.camp >= 0 ? m.camp : -1 })),
-      seats: sess.seats.map((s, i) => Object.assign({ kind: s.kind, id: s.id, team: s.team, lv: s.lv }, seatPlayer(s, i))),
+      members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, skin: m.skin || '', perso: m.perso, isHost: !!m.isHost, muted: isMuted(m), camp: m.camp >= 0 ? m.camp : -1 })),
+      seats: sess.seats.map((s, i) => Object.assign({ kind: s.kind, id: s.id, team: s.team, lv: s.lv, perso: s.perso }, seatPlayer(s, i))),
       seatMap: sess.seatMap, gameId: sess.gameId, rev: [...sess.rev || []], tour: tourPublic(),
     };
   }
 
   function broadcastRoom() {
+    habiller();
     if (sess.net) {
       const room = roomPublic();
       for (const [conn, id] of sess.conns) sess.net.send(conn, { t: 'room', room, you: id });
@@ -418,7 +442,7 @@
       sess.pending.delete(conn);
       const id = 'm' + sess.nextId++;
       const nm = uniqueName(cleanName(m.name, 'Invité'), null);
-      sess.members.push({ id, cid, conn, name: nm, color: uniqueColor(cleanColor(m.color, GM.COLORS[sess.members.length % 8]), null), skin: cleanSkin(m.skin), manualSpec: false });
+      sess.members.push({ id, cid, conn, name: nm, color: uniqueColor(cleanColor(m.color, GM.COLORS[sess.members.length % 8]), null), skin: cleanSkin(m.skin), perso: GM.Belek.valide(m.perso), manualSpec: false });
       sess.conns.set(conn, id);
       if (sess.phase === 'lobby') autofill();
       broadcastRoom();
@@ -437,7 +461,8 @@
       mm.color = uniqueColor(cleanColor(m.color, mm.color), id);
       mm.skin = cleanSkin(m.skin);
       broadcastRoom();
-    } else if (m.t === 'solo') wantBots(id);
+    } else if (m.t === 'perso' && sess.phase === 'lobby') prendrePersonnage(member(id), m.v);
+    else if (m.t === 'solo') wantBots(id);
     else if (m.t === 'rev') voteRev(id);
     else if (m.t === 'react') { const mm = member(id), now = Date.now(); if (!isMuted(mm) && now - (mm.rt || 0) > 300) { mm.rt = now; postReact(mm.name, mm.color, m.e); } }
     else if (m.t === 'camp') choisirCamp(id, m.v);
@@ -463,7 +488,7 @@
     removeMember(id, 'est parti');
   }
 
-  /** drop : le joueur quitte aussi la partie en cours (exclusion). Sinon (déconnexion) un bot reprend sa place. */
+  /** drop : le joueur quitte aussi la partie en cours (exclusion). Sinon (déconnexion) un bot reprend sa place, sauf si le jeu élimine les absents (« depart »). */
   function removeMember(id, why, drop) {
     const m = member(id);
     if (!m) return;
@@ -475,7 +500,7 @@
     if (sess.game && sess.seatMap[id] != null) {
       const idx = sess.seatMap[id];
       delete sess.seatMap[id];
-      if (drop) sess.game.removePlayer(idx, why);
+      if (drop || (GM.GAME_BY_ID[sess.gameId] || {}).depart) sess.game.removePlayer(idx, why);
       else {
         const p = sess.game.players[idx];
         if (sess.game.toBot) sess.game.toBot(idx); else p.type = 'bot';
@@ -591,10 +616,11 @@
     sess.seatMap = {};
     const order = GM.U.shuffle(sess.seats.map((_, i) => i));
     const players = order.map((si, k) => {
-      const s = sess.seats[si], p = seatPlayer(s, si), o = { name: p.name, color: p.color, skin: p.skin, sym: si % 8, si, team: s.team || 0, type: 'bot', lv: s.kind === 'bot' ? s.lv : undefined };
+      const s = sess.seats[si], p = seatPlayer(s, si), o = { name: p.name, color: p.color, skin: p.skin, sym: si % 8, si, team: s.team || 0, perso: s.kind === 'member' ? member(s.id).perso : s.perso, type: s.kind === 'local' ? 'human' : 'bot', lv: s.kind === 'bot' ? s.lv : undefined };
       if (s.kind === 'member') { sess.seatMap[s.id] = k; o.type = s.id === 'host' ? 'human' : 'online'; }
       return o;
     });
+    if (sess.seatMap.host == null) { const k = players.findIndex((p) => p.type === 'human'); if (k >= 0) sess.seatMap.host = k; } // l'hôte ne joue pas, mais prête son écran
     sess.phase = 'game';
     sess.view = null;
     sess.game = new GM.ArcadeHost(def, cfg, players);
@@ -998,7 +1024,8 @@
         const label = s.kind === 'open' ? 'Place libre (bot)' : s.kind === 'bot' ? `🤖 ${esc(s.name)}${s.lv && !edit ? ` <span class="badge">${{ easy: 'facile', normal: 'moyen', hard: 'difficile' }[s.lv] || ''}</span>` : ''}` : `${esc(s.name)} <span class="badge">écran de l’hôte</span>`;
         body = `<span class="nm">${label}</span>` + (edit ? seatKindSelect(i, s) : '');
       }
-      li.innerHTML = `<span class="sym" aria-hidden="true">${generic ? (s.kind === 'member' ? esc(s.skin || '🙂') : '🤖') : SYM[i]}</span>${body}` + (T && edit ? `<select class="seat-team" data-seat="${i}" aria-label="Équipe">${T.map((t, k) => `<option value="${k}" ${k === s.team ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>` : '');
+      const pers = generic && game && game.persos ? (s.kind === 'member' ? (room.members.find((x) => x.id === s.id) || {}).perso : s.perso) : null;
+      li.innerHTML = `${pers ? (edit && s.kind === 'local' ? `<button type="button" class="sym pers" data-pl="${i}" aria-label="Changer son personnage"><img src="${GM.Belek.img(pers)}" alt=""></button>` : `<span class="sym pers"><img src="${GM.Belek.img(pers)}" alt="${esc(GM.Belek.nomPerso(pers))}"></span>`) : `<span class="sym" aria-hidden="true">${generic ? (s.kind === 'member' ? esc(s.skin || '🙂') : '🤖') : SYM[i]}</span>`}${body}` + (T && edit ? `<select class="seat-team" data-seat="${i}" aria-label="Équipe">${T.map((t, k) => `<option value="${k}" ${k === s.team ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>` : '');
       if (edit && (s.kind === 'member' || T)) { li.draggable = true; li.dataset.member = s.kind === 'member' ? s.id : '#' + i; }
       ol.append(li);
     });
@@ -1040,7 +1067,7 @@
       msg = mySeat >= 0 ? 'Tu as une place. L’hôte va lancer la partie.' : 'Tu es spectateur. L’hôte peut te donner une place.';
     }
     if (msg.includes('<b id')) { $('lobbyMsg').innerHTML = msg; showCd(); } else $('lobbyMsg').textContent = msg;
-    bindLobbyControls();
+    bindLobbyControls(); salonPersos(generic ? game : null, room, me, edit);
   }
   /** Équipes telles que les voit cet écran (recalculées, jamais reprises telles quelles du réseau). */
   function curTeams2(room) {
@@ -1104,7 +1131,7 @@
   const BOTLV = [['bot', 'Bot'], ['bot-easy', 'Bot facile'], ['bot-normal', 'Bot moyen'], ['bot-hard', 'Bot difficile']];
   function seatKindSelect(i, s) {
     const kind = s.kind === 'bot' && s.lv ? 'bot-' + s.lv : s.kind;
-    const opts = [['open', 'Place libre']].concat(BOTLV).concat(isMorpion() ? [['local', 'Sur mon écran']] : []);
+    const opts = [['open', 'Place libre']].concat(BOTLV).concat(isMorpion() || (GM.GAME_BY_ID[gameIdOf()] || {}).local ? [['local', 'Sur mon écran']] : []);
     return `<select class="seat-kind" data-seat="${i}" aria-label="Type de la place ${i + 1}">${opts.map(([v, l]) => `<option value="${v}" ${kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   }
   function memberTools(id, isHost, seated) {
@@ -1208,7 +1235,7 @@
     sess = { kind: 'client', code, gameId: null, room: null, myId: null, myIdx: -1, view: null, net: null, phase: 'connecting', chat: [] };
     const mySess = sess;
     let opened = false;
-    sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, skin: ME.skin, cid: ME.cid }, {
+    sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, skin: ME.skin, perso: monPerso(), cid: ME.cid }, {
       onOpen() { opened = true; },
       onData(m) { if (sess === mySess && m) clientOnData(m); },
       onClose() { if (sess === mySess) backToMenu(sess.kicked ? sess.kicked : 'La connexion avec l’hôte est coupée.'); },
@@ -1229,7 +1256,7 @@
 
   function sendPassword() {
     if (!sess || sess.kind !== 'client') return;
-    sess.net.send({ t: 'hello', name: ME.name, color: ME.color, skin: ME.skin, cid: ME.cid, password: $('joinPass').value });
+    sess.net.send({ t: 'hello', name: ME.name, color: ME.color, skin: ME.skin, perso: monPerso(), cid: ME.cid, password: $('joinPass').value });
     setMsg('Vérification…');
   }
 

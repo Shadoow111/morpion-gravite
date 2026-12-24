@@ -27,7 +27,7 @@ Ensuite quatre jeux de société : Loup-garou (4 à 18 joueurs, 28 cartes décri
 
 À jouer seul aussi : contre-la-montre du Grand Prix du Salon (fantôme du meilleur tour, classement derrière le bouton podium) et problèmes d'échecs (mats en 1, 2 ou 3 coups). Au Pictionnary, au Pendu et au Petit Bac, l'hôte peut écrire ses mots ou ses catégories.
 
-« Belek à la corde », en fin de grille, est un faux jeu : recopier un code en quatre secondes, pour échouer dans tous les cas (`js/belek.js`).
+« Belek à la corde » (2 à 12 joueurs) : une catégorie, une réponse chacun son tour, et une corde qui lâche au bout d'une durée secrète. 225 catégories et 19 656 réponses, vote à l'unanimité pour les mots absents, mot pouvoir, challenge rapidité en option, équipes, 26 personnages à choisir dans le salon. Pour jouer à plusieurs sur un seul appareil, l'hôte met des places sur « Sur mon écran ». Un joueur qui se déconnecte est éliminé. Règles : `js/jeux/belek.js`, écran : `belek-ecran.js`, mots : `belek-mots.js` (chargé seulement chez l'hôte, au lancement).
 
 L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
 
@@ -88,7 +88,7 @@ Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:
 - `node tests/cartes.js [jeu…]` : cartes personnalisées, règles de l'éditeur et fichiers abîmés.
 - `node tests/visuel.js <dossier> [jeu…]` : une capture par jeu.
 - `node tests/fantome.js` : l’hébergeur d’une partie publique disparaît brutalement, les autres se retrouvent.
-- `node tests/reseau.js prive`, `public`, `jeux <jeu…>`, `actions 1` à `actions 6`, `tournoi`, `revanche`, `records`, `listes` ou `carte <fichier>` : plusieurs navigateurs en vrai réseau.
+- `node tests/reseau.js prive`, `public`, `jeux <jeu…>`, `actions 1` à `actions 7`, `tournoi`, `revanche`, `records`, `listes` ou `carte <fichier>` : plusieurs navigateurs en vrai réseau.
 
 ## Appli Android
 
