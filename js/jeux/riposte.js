@@ -4,10 +4,10 @@
   'use strict';
   const { GM } = window, U = GM.U, K = GM.K, R3 = GM.R3, EYE = 1.5, JUMP = R3.JUMP, TAU = 6.2832;
   // d dégâts, c cadence, m chargeur, r recharge, s dispersion, p plombs, a automatique, z lunette
-  const ARM = { fusil: { n: 'Fusil d’assaut', d: 17, c: 0.105, m: 30, r: 1.9, s: 0.018, p: 1, a: 1 }, pistolet: { n: 'Pistolet', d: 32, c: 0.26, m: 12, r: 1.2, s: 0.008, p: 1 }, pompe: { n: 'Fusil à pompe', d: 13, c: 0.85, m: 6, r: 2.4, s: 0.07, p: 8 }, precision: { n: 'Carabine', d: 85, c: 1.25, m: 5, r: 2.6, s: 0.001, p: 1, z: 1 }, roquette: { n: 'Lance-roquettes', d: 75, c: 0.7, m: 1, r: 3.6, s: 0.002, p: 1 }, patate: { n: 'Lance patate', d: 100, c: 0.7, m: 1, r: 5, s: 0.002, p: 1 } }, AK = Object.keys(ARM);
+  const ARM = { fusil: { n: 'Fusil d’assaut', d: 17, c: 0.105, m: 30, r: 1.9, s: 0.018, p: 1, a: 1 }, pistolet: { n: 'Pistolet', d: 32, c: 0.26, m: 12, r: 1.2, s: 0.008, p: 1 }, pompe: { n: 'Fusil à pompe', d: 13, c: 0.85, m: 6, r: 2.4, s: 0.07, p: 8 }, precision: { n: 'Carabine', d: 85, c: 1.25, m: 5, r: 2.6, s: 0.001, p: 1, z: 1 }, roquette: { n: 'Lance-roquettes', d: 75, c: 0.7, m: 1, r: 3.6, s: 0.002, p: 1 }, patate: { n: 'Lance patate', d: 100, c: 0.7, m: 1, r: 4, s: 0.002, p: 1 } }, AK = Object.keys(ARM);
   const BLAST = 5, ROCK = 27;
   // Lance patate : vitesse de départ, pesanteur, puis dégâts au corps : min jusqu'à `pres` mètres, max à partir de `loin`, en dégradé entre les deux ; à la tête, multipliés par `tete`
-  const PAT = { v: 26, g: 13, min: 50, max: 100, pres: 1.5, loin: 28, tete: 1.5 };
+  const PAT = { v: 26, g: 6.5, min: 58, max: 100, pres: 1.5, loin: 23.8, tete: 1.5 };
   const degats = (d, tete) => Math.round((PAT.min + (PAT.max - PAT.min) * U.clamp((d - PAT.pres) / (PAT.loin - PAT.pres), 0, 1)) * (tete ? PAT.tete : 1));
   /** Tangage qu'il faut donner à une patate pour toucher un point à d mètres et dz plus haut (tir tendu, 45° si c'est trop loin). */
   const cloche = (d, dz) => { const v2 = PAT.v * PAT.v, k = v2 * v2 - PAT.g * (PAT.g * d * d + 2 * dz * v2); return d < 0.3 ? Math.atan2(dz, d) : k < 0 ? Math.PI / 4 : Math.atan((v2 - Math.sqrt(k)) / (PAT.g * d)); };
