@@ -99,3 +99,12 @@ Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:
 HTML, CSS et JavaScript sans compilation. L'hôte fait tourner la partie et n'envoie à chacun que ce qu'il a le droit de voir ; si l'hôte part, la partie s'arrête. Moteur commun dans `js/arcade.js`, un fichier par jeu dans `js/jeux/`, catalogue et réglages dans `js/games-list.js`, réseau et annuaire des joueurs dans `js/net.js`, tournoi dans `js/tournoi.js`, rediffusion dans `js/rejeu.js`.
 
 Le classement des karts (`js/records.js`) n'est stocké sur aucun serveur : les navigateurs des visiteurs se le recopient. Il survit tant qu'un navigateur le garde, et un tricheur décidé pourrait le falsifier.
+
+## Licence
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md) : tu peux utiliser MultiJeux pour toi, le partager et le modifier gratuitement, à deux conditions.
+
+- **Aucun usage commercial** : ni vente, ni publicité, ni intégration dans un produit ou un service payant.
+- **Toujours me créditer** : garde le fichier de licence et la mention « MultiJeux, créé par Shadoow111 » avec un lien vers https://github.com/Shadoow111/morpion-gravite, même dans une version modifiée.
+
+Les composants d'autres auteurs gardent leur propre licence, indiquée dans le même fichier. Pour un autre usage, demande-moi d'abord.
