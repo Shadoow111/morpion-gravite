@@ -166,7 +166,7 @@
   }
   GM.sfx = sfx;
   /** Coup de feu : claquement (bruit filtré), corps grave et écho. v : volume de 0 à 1 selon la distance. */
-  const GUN = { fusil: [0.13, 2600, 150, 0.5, 0.3], pistolet: [0.15, 3200, 210, 0.5, 0.22], pompe: [0.32, 1500, 95, 0.9, 0.5], precision: [0.42, 2300, 80, 0.95, 0.75], roquette: [0.5, 700, 70, 0.7, 0.4], explosion: [1.1, 520, 46, 1.3, 0.9], vide: [0.03, 5000, 900, 0.12, 0] };
+  const GUN = { fusil: [0.13, 2600, 150, 0.5, 0.3], pistolet: [0.15, 3200, 210, 0.5, 0.22], pompe: [0.32, 1500, 95, 0.9, 0.5], precision: [0.42, 2300, 80, 0.95, 0.75], roquette: [0.5, 700, 70, 0.7, 0.4], patate: [0.24, 950, 120, 0.9, 0.25], splat: [0.14, 1500, 190, 0.55, 0], explosion: [1.1, 520, 46, 1.3, 0.9], vide: [0.03, 5000, 900, 0.12, 0] };
   let NB = null;
   GM.gun = function (n, v) {
     const d = GUN[n]; if (!d || GM.muted || v < 0.03 || !(window.AudioContext || window.webkitAudioContext)) return;
