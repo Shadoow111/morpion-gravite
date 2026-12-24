@@ -25,6 +25,8 @@ Troisième fournée : Le Téléphone Dessiné, Sur la Même Longueur, Le Grand B
 
 À jouer seul aussi : contre-la-montre du Grand Prix du Salon (fantôme du meilleur tour, classement derrière le bouton podium) et problèmes d'échecs (mats en 1, 2 ou 3 coups). Au Pictionnary, au Pendu et au Petit Bac, l'hôte peut écrire ses mots ou ses catégories.
 
+« Belek à la corde », en fin de grille, est un faux jeu : une liste de blagues (`js/belek.js`).
+
 L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
 
 ## Riposte

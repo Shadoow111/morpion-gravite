@@ -37,10 +37,13 @@
         <span class="gcount" title="Joueurs en attente dans la partie publique / places"><b>0</b>/${g.max}</span>
         <button type="button" class="ginfo" aria-label="À propos de ${esc(g.nom)}">i</button>
         <div class="gtip" role="tooltip"><p>${esc(g.desc)}</p><small>${g.min === g.max ? g.max : `${g.min} à ${g.max}`} places · ${g.modes.map((m) => esc(m.l)).join(', ')}</small></div>
-      </div>`).join('');
+      </div>`).join('') + `
+      <div class="gcard" role="listitem" data-faux style="--bg:${GM.Belek.bg}">
+        <button type="button" class="gplay" aria-label="${esc(GM.Belek.nom)}">${art(GM.Belek)}<span class="gname">${esc(GM.Belek.nom)}</span></button>
+      </div>`; // faux jeu : ni salon, ni tournoi, ni tirage au hasard
     grid.querySelectorAll('.gcard').forEach((c) => {
-      c.querySelector('.gplay').onclick = () => (c.dataset.game ? GM.App.pick(GM.GAME_BY_ID[c.dataset.game]) : GM.App.pickRandom(filtre));
-      c.querySelector('.ginfo').onclick = () => c.classList.toggle('tip');
+      c.querySelector('.gplay').onclick = () => ('faux' in c.dataset ? GM.Belek.ouvrir() : c.dataset.game ? GM.App.pick(GM.GAME_BY_ID[c.dataset.game]) : GM.App.pickRandom(filtre));
+      const info = c.querySelector('.ginfo'); if (info) info.onclick = () => c.classList.toggle('tip');
       c.onmouseleave = () => c.classList.remove('tip');
     });
     const cats = $('hubCats');
@@ -48,7 +51,7 @@
     [...cats.children].forEach((b, i) => (b.onclick = () => {
       [...cats.children].forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
       const l = filtre = GM.CATS[i][1];
-      grid.querySelectorAll('.gcard[data-game]').forEach((c) => { c.hidden = !!l && !l.includes(c.dataset.game); });
+      grid.querySelectorAll('.gcard[data-game]').forEach((c) => { c.hidden = !!l && !l.includes(c.dataset.game); }); grid.querySelector('[data-faux]').hidden = !!l;
     }));
     GM.Dir.onChange = counts;
     counts({});
