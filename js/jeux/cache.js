@@ -5,7 +5,7 @@
   const R = 0.27, VITE = 4.2;
   class G extends GM.Base {
     constructor(c, P) {
-      super(c, P); this.seed = U.int(1, 1e6); this.m = monter(c.map, this.seed, c.variante); this.G = grille(this.m, R + 0.05); this.ph = 'cache'; this.tm = c.hideTime; this.pts = 0; this.say(`Carte : ${this.m.nom}`);
+      super(c, P); this.seed = U.int(1, 1e6); this.m = monter(c.map, this.seed, c.variante, c.perso); this.G = grille(this.m, R + 0.05); this.ph = 'cache'; this.tm = c.hideTime; this.pts = 0; this.say(`Carte : ${this.m.nom}`);
       const { l, s: dep } = this.m;
       let cherche = P.map((p, i) => i).filter((i) => P[i].team === 0); if (!cherche.length) cherche = [0]; if (cherche.length === P.length && P.length > 1) cherche = [0];
       this.s = P.map((p, i) => ({ i, c: cherche.includes(i) ? 1 : 0, x: dep[0] + Math.cos(i * 2.4) * 0.25 * Math.sqrt(i), y: dep[1] + Math.sin(i * 2.4) * 0.25 * Math.sqrt(i), a: 0, rot: 0, ty: U.pick(l)[2], cd: 0, mv: 0, but: null, re: 0, vu: 0 }));
@@ -134,6 +134,8 @@
     const L = so.w, mur = CV.pixels(L, Math.round(MURH * 32), (x, y) => { let r = 0, g = 0, b = 0, n = 0; for (let j = Math.floor(y * k); j < (y + 1) * k; j++) { const p = CV.paroi(id, x, j, 96, L, 0); r += p >> 16; g += (p >> 8) & 255; b += p & 255; n++; } return (Math.round(r / n) << 16) | (Math.round(g / n) << 8) | Math.round(b / n); });
     return { fond, mur: CV.image(mur.w, mur.h, mur.px), fixes: fixes.sort((a, b) => a.k - b.k) };
   }
+  // Pour l'éditeur de carte : mêmes images que dans la partie
+  GM.CC.vue = { vObjet, vMeuble: (q, id) => garde(modele(q, 0, id), () => GM.CV.vignette(GM.CV.meuble(q[0], q[3], q[4], 0, id, true), 0, GM.CC.HAUT[q[0]] ? 0.19 : 0.28)), poser };
   /* ---------- Vue 3D : petit moteur WebGL maison, textures au pixel près ---------- */
   /** Tous les modèles de la carte dans une seule planche, et la liste de leurs emplacements. */
   function decor(m, id) {
@@ -190,7 +192,7 @@
       addEventListener('mousemove', souris);
       /** Pose de marche d'un personnage, d'après la distance parcourue. */
       const allure = (p, dt) => { const q = pas[p.i] || (pas[p.i] = { x: p.x, y: p.y, d: 0, r: 0 }), e = Math.hypot(p.x - q.x, p.y - q.y); q.x = p.x; q.y = p.y; if (e > 0.002 && e < 1) { q.d += e; q.r = 0.12; } else q.r -= dt; return q.r > 0 ? [1, 0, 2, 0][Math.floor(q.d / 0.34) % 4] : 0; };
-      const corps = (i) => { const col = C.P[i].color, z = gens[i]; if (z && z.col === col && z.map === C.v.map) return z; if (z) gl.liberer(z.lot); const P = new GM.CV.Planche(), po = [0, 1, 2].map((n) => GM.CV.mailler(GM.CV.perso(i, col, n, C.v.map), P)); return (gens[i] = { col, map: C.v.map, po, lot: gl.charger(P.finir()) }); };
+      const corps = (i) => { const col = C.P[i].color, z = gens[i]; if (z && z.col === col && z.map === m.theme) return z; if (z) gl.liberer(z.lot); const P = new GM.CV.Planche(), po = [0, 1, 2].map((n) => GM.CV.mailler(GM.CV.perso(i, col, n, m.theme), P)); return (gens[i] = { col, map: m.theme, po, lot: gl.charger(P.finir()) }); };
       const agir = () => C.send(v3 ? { t: 'f', a: yaw } : { t: 'f' });
       return {
         close() { removeEventListener('mousemove', souris); if (gl) gl.fermer(); gl = null; },
@@ -201,10 +203,10 @@
         },
         moved(x, y, e) { if (!v3 || e.pointerType !== 'touch' || !C.down || !dernier) return; yaw += (C.mx - dernier[0]) * 0.008; pitch = U.clamp(pitch - (C.my - dernier[1]) * 0.005, -0.9, 0.7); dernier = [C.mx, C.my]; },
         draw(c, w, h, g, dt) {
-          const k = `${g.sd}.${g.map}.${g.va}`; if (k !== cle) { cle = k; m = monter(g.map, g.sd, g.va); img = null; pas = {}; yaw = g.moi ? g.moi.a : 0; }
+          const k = `${g.sd}.${g.map}.${g.va}`; if (k !== cle) { cle = k; m = monter(g.map, g.sd, g.va, C.cfg.perso); img = null; pas = {}; yaw = g.moi ? g.moi.a : 0; }
           v3 = !!g.v3 && !sansGl; moiC = g.moi ? g.moi.c : 0;
           if (v3 && !gl) { gl = moteur(C.cv); if (!gl) { sansGl = true; v3 = false; } }
-          if (v3 && cle3 !== cle) { cle3 = cle; gl.liberer(lot); dec = decor(m, g.map); lot = gl.charger(dec.lot); dec.lot = null; }
+          if (v3 && cle3 !== cle) { cle3 = cle; gl.liberer(lot); dec = decor(m, m.theme); lot = gl.charger(dec.lot); dec.lot = null; }
           if (gl) gl.cv.hidden = !v3 || !!g.noir;
           c.clearRect(0, 0, w, h);
           if (g.noir) { c.fillStyle = '#140b07'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff1d6'; c.textAlign = 'center'; c.font = '700 26px Fredoka,sans-serif'; c.fillText('Ferme les yeux et compte…', w / 2, h / 2 - 20); c.font = '700 64px Fredoka,sans-serif'; c.fillStyle = '#ffb454'; c.fillText(g.tm, w / 2, h / 2 + 56); return; }
@@ -220,17 +222,17 @@
             gl.dessiner(Math.round(w * d), Math.round(h * d), oeil, moi ? yaw : suivi.a, t, v);
             if (moi && moi.c === 1) { c.strokeStyle = '#fff1d6'; c.lineWidth = 2; U.circ(c, w / 2, h / 2, 7); c.stroke(); }
             c.fillStyle = '#fff1d6'; c.textAlign = 'center'; c.font = '700 15px Fredoka,sans-serif';
-            if (moi) c.fillText(moi.c ? `Chercheur (${GM.CV.TENUES[g.map].nom}) : vise un objet suspect et fouille` : `Tu es : ${NOMS[moi.t]}`, w / 2, 58);
+            if (moi) c.fillText(moi.c ? `Chercheur (${GM.CV.TENUES[m.theme].nom}) : vise un objet suspect et fouille` : `Tu es : ${NOMS[moi.t]}`, w / 2, 58);
             if (moi && !C.touch && document.pointerLockElement !== C.cv) c.fillText('Clique pour prendre la souris', w / 2, h / 2 + 40);
             return;
           }
-          if (!img) img = plan(m, g.map);
+          if (!img) img = plan(m, m.theme);
           const S = 40; c.fillStyle = '#2a1a14'; c.fillRect(0, 0, w, h); C.fit(c, m.W * S, (m.H + MURH) * S); c.translate(0, MURH * S);
           c.fillStyle = '#4a3120'; c.fillRect(-8, -MURH * S - 8, m.W * S + 16, (m.H + MURH) * S + 16); c.fillStyle = '#8a6340'; c.fillRect(-5, -MURH * S - 5, m.W * S + 10, (m.H + MURH) * S + 10);
           c.drawImage(img.fond, 0, 0, m.W * S, m.H * S); c.drawImage(img.mur, 0, -MURH * S, m.W * S, MURH * S);
           const vifs = [];
           for (const o of g.o) vifs.push({ v: vObjet(o.t, o.r), x: o.x, y: o.y, k: PASSE.includes(o.t) ? o.y - 0.3 : o.y });
-          for (const p of g.ch) { vifs.push({ v: vPerso(g.map, p.i, C.P[p.i].color, allure(p, dt), p.a), x: p.x, y: p.y, k: p.y + 0.01 }); const x = p.x * S, y = p.y * S; c.fillStyle = 'rgba(255,230,160,.2)'; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 1.9 * S, p.a - 0.6, p.a + 0.6); c.fill(); }
+          for (const p of g.ch) { vifs.push({ v: vPerso(m.theme, p.i, C.P[p.i].color, allure(p, dt), p.a), x: p.x, y: p.y, k: p.y + 0.01 }); const x = p.x * S, y = p.y * S; c.fillStyle = 'rgba(255,230,160,.2)'; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 1.9 * S, p.a - 0.6, p.a + 0.6); c.fill(); }
           vifs.sort((a, b) => a.k - b.k); for (const o of vifs) poser(c, o.v, o.x, o.y, S, o.v.om);
           let n = 0; for (const f of img.fixes) { while (n < vifs.length && vifs[n].k < f.k) { poser(c, vifs[n].v, vifs[n].x, vifs[n].y, S); n++; } poser(c, f.v, f.x, f.y, S); } for (; n < vifs.length; n++) poser(c, vifs[n].v, vifs[n].x, vifs[n].y, S);
           for (const o of g.o) if (o.moi) { c.strokeStyle = C.P[C.me].color; c.lineWidth = 2; c.setLineDash([5, 4]); U.circ(c, o.x * S, o.y * S, S * 0.65); c.stroke(); c.setLineDash([]); }

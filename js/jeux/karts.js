@@ -10,16 +10,40 @@
   /** Courbe fermée passant par les points, découpée tous les 20 px. */
   const cache = {};
   function track(m) {
-    if (cache[m]) return cache[m]; const P = MAPS[m], n = P.length, l = [];
+    return cache[m] || (cache[m] = courbe(MAPS[m] || MAPS.haricot));
+  }
+  function courbe(P) {
+    const n = P.length, l = [];
     for (let i = 0; i < n; i++) { const a = P[(i + n - 1) % n], b = P[i], c = P[(i + 1) % n], d = P[(i + 2) % n]; for (let k = 0; k < 60; k++) { const t = k / 60, f = (q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t); l.push([f(0), f(1)]); } }
     const r = [l[0]]; for (const p of l) { const q = r[r.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= 20) r.push(p); }
-    return (cache[m] = r.map((p, i) => { const q = r[(i + 1) % r.length]; return [p[0], p[1], Math.atan2(q[1] - p[1], q[0] - p[0])]; }));
+    if (r.length > 2 && Math.hypot(r[0][0] - r[r.length - 1][0], r[0][1] - r[r.length - 1][1]) < 8) r.pop(); return angles(r);
+  }
+  const angles = (r) => r.map((p, i) => { const q = r[(i + 1) % r.length]; return [p[0], p[1], Math.atan2(q[1] - p[1], q[0] - p[0])]; });
+  /** Circuit de la partie : piste (T[0] = ligne d'arrivée) et boîtes à objets. */
+  const perso = new WeakMap();
+  function circuit(c) {
+    if (c.map !== 'perso' || !c.perso) { const T = track(c.map); return { T, B: boxes(T) }; }
+    let v = perso.get(c.perso); if (!v) perso.set(c.perso, (v = depuis(c.perso.pages[0]))); return v;
+  }
+  function depuis(p) {
+    const un = (t) => p.o.find((o) => o.t === t), l = un('ligne') || { x: 0, y: 0, s: 1 }; let T = courbe(un('circuit') ? un('circuit').p : MAPS.haricot); if (l.s < 0) T = angles(T.map((q) => [q[0], q[1]]).reverse());
+    let b = 0, bd = 1e9; T.forEach((q, i) => { const d = Math.hypot(q[0] - l.x, q[1] - l.y); if (d < bd) { bd = d; b = i; } }); return { T: T.slice(b).concat(T.slice(0, b)), B: p.o.filter((o) => o.t === 'boite').map((o) => [o.x, o.y]) };
   }
   GM.KARTS = {}; for (const m in MAPS) GM.KARTS[m] = () => track(m); // circuits connus du classement (records.js)
   const boxes = (T) => { const l = []; for (let b = 1; b <= 4; b++) for (const o of [-40, 40]) { const p = T[Math.floor(b * T.length / 4.5)]; l.push([p[0] - Math.sin(p[2]) * o, p[1] + Math.cos(p[2]) * o]); } return l; };
+  /* ---------- Dessin commun à la partie et à l'éditeur ---------- */
+  const trace = (c, T) => { c.beginPath(); T.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); };
+  function sol(c, X0, Y0, X1, Y1) { for (let y = Math.floor(Y0 / 70) * 70; y < Y1; y += 70) { const r = Math.round(y / 70); c.fillStyle = ['#c08a56', '#b98250', '#c69260'][((r % 3) + 3) % 3]; c.fillRect(X0, y, X1 - X0, 68); c.fillStyle = 'rgba(70,40,15,.28)'; for (let x = Math.floor(X0 / 420) * 420 + ((r % 2) ? 210 : 0); x < X1; x += 420) c.fillRect(x, y, 3, 68); } }
+  function piste(c, T, sansLigne) {
+    const line = (q) => trace(q, T);
+    c.lineJoin = 'round'; line(c); c.strokeStyle = 'rgba(50,25,10,.25)'; c.lineWidth = LARG + 26; c.stroke(); line(c); c.strokeStyle = '#d7263d'; c.lineWidth = LARG + 16; c.stroke(); line(c); c.strokeStyle = '#fff3dc'; c.setLineDash([42, 42]); c.stroke(); c.setLineDash([]); line(c); c.strokeStyle = '#4c5b70'; c.lineWidth = LARG; c.stroke(); line(c); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 4; c.setLineDash([30, 34]); c.stroke(); c.setLineDash([]);
+    if (!sansLigne) damier(c, T[0]);
+  }
+  const damier = (c, q) => { c.save(); c.translate(q[0], q[1]); c.rotate(q[2]); for (let y = 0; y < LARG / 19; y++) for (let x = 0; x < 3; x++) { c.fillStyle = (x + y) % 2 ? '#111' : '#fff'; c.fillRect(x * 19 - 28, y * 19 - LARG / 2, 19, 19); } c.restore(); };
+  GM.KT = { LARG, courbe, depuis, sol, piste, damier };
   class G extends GM.Base {
     constructor(c, P) {
-      super(c, P); this.T = track(c.map); this.N = this.T.length; this.bx = boxes(this.T).map((b) => ({ x: b[0], y: b[1], r: 0 })); this.oil = []; this.ms = []; this.id = 0; this.done = 0; this.end = 0;
+      super(c, P); const Z = circuit(c); this.T = Z.T; this.N = this.T.length; this.bx = Z.B.map((b) => ({ x: b[0], y: b[1], r: 0 })); this.oil = []; this.ms = []; this.id = 0; this.done = 0; this.end = 0;
       this.s = P.map((p, i) => { const g = -4 - i * 3, q = this.at(g), o = i % 2 ? 34 : -34; return { i, pr: g, x: q[0] - Math.sin(q[2]) * o, y: q[1] + Math.cos(q[2]) * o, a: q[2], gh: 0, vx: 0, vy: 0, it: 0, tb: 0, sp: 0, f: 0, of: U.rnd(-32, 32), w: 0, tl: -1, tj: [], bt: 0, dt: 0 }; });
     }
     /** Chronomètre : le tour part au passage de la ligne ; le trajet est noté tous les dixièmes pour servir de fantôme. */
@@ -28,7 +52,8 @@
       const L = this.T[0], d = (s.x - L[0]) * Math.cos(L[2]) + (s.y - L[1]) * Math.sin(L[2]), v = Math.max(60, s.vx * Math.cos(L[2]) + s.vy * Math.sin(L[2])), t = this.t - U.clamp(d / v, -0.1, 0.1);
       if (s.tl >= 0) {
         const ms = Math.round((t - s.tl) * 1000), R = GM.Records; s.dt = ms; if (!s.bt || ms < s.bt) s.bt = ms; s.tj.push(Math.round(s.x), Math.round(s.y), Math.round((s.a % 6.28319) * 100));
-        if (this.P[s.i].type !== 'bot' && !s.ko) { const k = `${this.cfg.map}|${s.ob ? 1 : 0}`, f = R && R.fantome(k); this.ev('tour', s.x, s.y, { i: s.i, t: ms, k, p: !f || ms < f.t ? s.tj : undefined }); }
+        if (this.P[s.i].type !== 'bot' && !s.ko && this.cfg.map !== 'perso') { // une carte personnalisée n'entre pas au classement
+          const k = `${this.cfg.map}|${s.ob ? 1 : 0}`, f = R && R.fantome(k); this.ev('tour', s.x, s.y, { i: s.i, t: ms, k, p: !f || ms < f.t ? s.tj : undefined }); }
       }
       s.nl = n; s.tl = t; s.tj = []; s.ko = this.cfg.speed !== 1; s.ob = !!(this.cfg.items || s.it); this.trace(s);
     }
@@ -67,15 +92,10 @@
     keys: '{MOVE} : accélérer, freiner, tourner. {F} : utiliser l’objet (turbo, flaque d’huile, bille ou voile d’invisibilité)',
     theme: { bg: '#b98452', fg: '#2b1a10', ac: '#d7263d', panel: 'rgba(255,248,232,.94)', font: "'Bungee',sans-serif", gfont: 'Bungee', rad: '5px' },
     client(C) {
-      const T = track(C.cfg.map), B = boxes(T), sm = [], R = GM.Records; let cx = null, cy = 0, fan = null, ft = 0, fl = -2;
-      const line = (c) => { c.beginPath(); T.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); };
+      const { T, B } = circuit(C.cfg), sm = [], R = GM.Records; let cx = null, cy = 0, fan = null, ft = 0, fl = -2;
+      const line = (c) => trace(c, T);
       let bg = null; const MG = 450, Q = 0.8;
-      const decor = (c) => {
-        c.scale(Q, Q); c.translate(MG, MG); const X0 = -MG, X1 = 2600 + MG, Y0 = -MG, Y1 = 1800 + MG;
-          for (let y = Math.floor(Y0 / 70) * 70; y < Y1; y += 70) { const r = Math.round(y / 70); c.fillStyle = ['#c08a56', '#b98250', '#c69260'][((r % 3) + 3) % 3]; c.fillRect(X0, y, X1 - X0, 68); c.fillStyle = 'rgba(70,40,15,.28)'; for (let x = Math.floor(X0 / 420) * 420 + ((r % 2) ? 210 : 0); x < X1; x += 420) c.fillRect(x, y, 3, 68); }
-          c.lineJoin = 'round'; line(c); c.strokeStyle = 'rgba(50,25,10,.25)'; c.lineWidth = LARG + 26; c.stroke(); line(c); c.strokeStyle = '#d7263d'; c.lineWidth = LARG + 16; c.stroke(); line(c); c.strokeStyle = '#fff3dc'; c.setLineDash([42, 42]); c.stroke(); c.setLineDash([]); line(c); c.strokeStyle = '#4c5b70'; c.lineWidth = LARG; c.stroke(); line(c); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 4; c.setLineDash([30, 34]); c.stroke(); c.setLineDash([]);
-          c.save(); c.translate(T[0][0], T[0][1]); c.rotate(T[0][2]); for (let y = 0; y < LARG / 19; y++) for (let x = 0; x < 3; x++) { c.fillStyle = (x + y) % 2 ? '#111' : '#fff'; c.fillRect(x * 19 - 28, y * 19 - LARG / 2, 19, 19); } c.restore();
-      };
+      const decor = (c) => { c.scale(Q, Q); c.translate(MG, MG); sol(c, -MG, -MG, 2600 + MG, 1800 + MG); piste(c, T); };
       const voiture = (c, col) => { c.fillStyle = '#1b1b22'; for (const [x, y] of [[-17, -19], [10, -19], [-17, 11], [10, 11]]) { U.rr(c, x, y, 13, 8, 3); c.fill(); } c.fillStyle = col; U.rr(c, -25, -14, 50, 28, 9); c.fill(); c.fillStyle = U.shade(col, -0.35); c.fillRect(-25, -14, 7, 28); c.fillStyle = '#fff'; c.fillRect(-10, -3, 32, 6); };
       /** Fantôme du record : il part quand je passe la ligne, et ne change qu'au tour suivant. */
       const fantome = (c, k, dt) => {

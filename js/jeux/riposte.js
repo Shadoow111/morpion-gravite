@@ -10,7 +10,7 @@
   const PW = { bouclier: ['Bouclier', 0, [0.35, 0.75, 1.1], '#6cc6ff'], rafale: ['Tir sans recharge', 5, [1.1, 0.75, 0.25], '#ffb347'], vision: ['Vision à travers les murs', 2, [0.8, 0.45, 1.1], '#c58bff'], soin: ['Soin complet', 0, [0.35, 1, 0.5], '#6fe08c'], vitesse: ['Vitesse', 6, [1.1, 1.05, 0.35], '#fff06a'], force: ['Dégâts doublés', 6, [1.15, 0.35, 0.3], '#ff6a5e'] }, PK = Object.keys(PW);
   // Course à l'armement : l'ordre des armes, de gauche à droite en haut de l'écran
   const ORDRE = ['roquette', 'fusil', 'pompe', 'precision', 'pistolet'], libre = (c) => c.mode !== 'course' && c.weapon === 'libre', etape = (c, n) => Math.min(ORDRE.length - 1, Math.floor(n / c.perWeapon));
-  const mapOf = (c) => R3.get(c.mode === 'ctf' ? c.mapCtf : c.map), isZone = (c) => c.mode === 'zone' || c.mode === 'zonet';
+  const mapOf = (c) => { const k = c.mode === 'ctf' ? c.mapCtf : c.map; return k === 'perso' && c.perso ? R3.perso(c.perso) : R3.get(k); }, isZone = (c) => c.mode === 'zone' || c.mode === 'zonet';
   /** Rayon contre un joueur (cylindre) : [distance, tête ?] ou null. */
   function hitP(x, y, z, dx, dy, dz, q) { const l = dx * dx + dy * dy; if (l < 1e-6) return null; const t = ((q.x - x) * dx + (q.y - y) * dy) / l; if (t < 0) return null; const e = Math.hypot(x + dx * t - q.x, y + dy * t - q.y); if (e > 0.29) return null; const Z = z + dz * t - q.z; return Z < 0 || Z > 1.85 ? null : [t, Z > 1.34 && e < 0.2]; }
   const vec = (a, p) => [Math.cos(a) * Math.cos(p), Math.sin(a) * Math.cos(p), Math.sin(p)];
@@ -31,7 +31,7 @@
     arm(q, w) { if (q.w === w && q.on && q.am > 0) return; q.mag[q.w] = q.am; q.w = w; q.rl = 0; q.am = q.mag[w] === undefined ? ARM[w].m : q.mag[w]; q.cd = 0.35; if (q.am <= 0) this.reload(q); }
     reload(q) { const r = ARM[q.w].r * this.cfg.reload; if (r < 0.05) { q.am = ARM[q.w].m; q.rl = 0; } else q.rl = r; }
     spawn(q) {
-      const L = this.m.spots(this.cfg.mode === 'ctf' ? this.P[q.i].team : undefined); let b = L[0], bd = -1; for (let n = 0; n < 30; n++) { const s = U.pick(L), d = Math.min(40, ...this.q.filter((o) => o.on && !this.ally(o.i, q.i)).map((o) => Math.hypot(o.x - s.x, o.y - s.y, (o.z - s.z) * 3))) + Math.random(); if (d > bd) { bd = d; b = s; } }
+      const D = (this.m.dep || []).filter((d) => d.l.length && (!GM.Perso.equipes(this.cfg.perso.opt) || !this.teams || d.e === this.P[q.i].team)), L = D.length ? D.flatMap((d) => d.l) : this.m.spots(this.cfg.mode === 'ctf' ? this.P[q.i].team : undefined); let b = L[0], bd = -1; for (let n = 0; n < 30; n++) { const s = U.pick(L), d = Math.min(40, ...this.q.filter((o) => o.on && !this.ally(o.i, q.i)).map((o) => Math.hypot(o.x - s.x, o.y - s.y, (o.z - s.z) * 3))) + Math.random(); if (d > bd) { bd = d; b = s; } }
       if (this.bot(q.i) && libre(this.cfg)) q.w = U.pick(['fusil', 'fusil', 'pistolet', 'pompe', 'precision', 'roquette']);
       const z = this.m.zone; Object.assign(q, { x: b.x, y: b.y, z: b.z, vz: 0, a: Math.atan2(z[1] - b.y, z[0] - b.x), p: 0, hp: this.cfg.hp, on: true, mag: {}, am: ARM[q.w].m, rl: 0, inv: 2, path: null, last: this.t, sh: 0, ef: {}, e: null }); q.sp++;
     }

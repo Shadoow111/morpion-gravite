@@ -83,7 +83,7 @@
       this.cd = def.nocount ? 0 : 3; this.acc = 0; this.clock = 0; this.seq = 0; this.fx = []; this.ms = []; this.plv = 1;
     }
     /** « Au hasard » : l'hôte tire une vraie carte, différente de la précédente si possible. */
-    tirer() { for (const p of (GM.GAME_BY_ID && GM.GAME_BY_ID[this.def.id] || { params: [] }).params) if (p.carte && this.cfg[p.k] === 'hasard') { const k = this.def.id + p.k, l = p.opts.map((o) => o.v).filter((v) => v !== 'hasard'); this.cfg[p.k] = VUES[k] = U.pick(l.filter((v) => v !== VUES[k])); } }
+    tirer() { for (const p of (GM.GAME_BY_ID && GM.GAME_BY_ID[this.def.id] || { params: [] }).params) if (p.carte && this.cfg[p.k] === 'hasard') { const k = this.def.id + p.k, l = p.opts.map((o) => o.v).filter((v) => v !== 'hasard' && v !== 'perso'); this.cfg[p.k] = VUES[k] = U.pick(l.filter((v) => v !== VUES[k])); } }
     update(dt) {
       this.clock += dt;
       if (this.cd > 0) this.cd = Math.max(0, this.cd - dt);

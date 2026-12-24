@@ -58,11 +58,12 @@
   function show(id) {
     // quelqu'un revoit la partie : l'écran suivant attend qu'il ait fini
     enAttente = null;
+    if (sess && sess.essai && (id === 'lobby' || id === 'hub')) return backToMenu(); // carte essayée depuis l'éditeur : on y revient
     if (sess && revoit() && (id === 'lobby' || id === 'hub')) { enAttente = id; return; }
     if (id === 'lobby') id = lobbyId();
     if (morpRj) finMorp(true);
     if (id !== 'arcade') GM.Arcade.close();
-    for (const s of ['hub', 'lobby', 'lobbyMorpion', 'game', 'arcade']) byId(s).hidden = s !== id;
+    for (const s of ['hub', 'lobby', 'lobbyMorpion', 'game', 'arcade', 'editeur']) byId(s).hidden = s !== id;
     if (id !== 'game') byId(id).scrollTop = 0;
     document.body.classList.toggle('ingame', id === 'game' || id === 'arcade');
     document.body.classList.toggle('inarcade', id === 'arcade');
@@ -88,7 +89,9 @@
     resetChat();
   }
   function backToMenu(msg) {
+    const essai = sess && sess.essai;
     endSession();
+    if (essai) return GM.Editeur.ouvrir();
     show('hub');
     $('passBox').hidden = true;
     history.replaceState(null, '', location.pathname);
@@ -103,6 +106,7 @@
     byId('meColor').onchange = () => { ME.color = byId('meColor').value; saveMe(); sendProfile(); };
     byId('meSkin').onclick = () => skinPicker(() => { byId('meSkin').textContent = ME.skin || '🙂'; sendProfile(); });
     byId('createBtn').onclick = () => openSession();
+    byId('editBtn').onclick = () => { readName(); GM.Editeur.ouvrir(); };
     show('hub');
     $('joinForm').onsubmit = (e) => { e.preventDefault(); joinRoom($('joinCode').value); };
     $('passBtn').onclick = sendPassword;
@@ -126,7 +130,7 @@
       game: null, view: null, chat: [], mutedKeys: new Set(), solo: new Set(), cdAt: 0, gameId: null,
     };
     if (o.game) chooseGame(o.game); else show('hub');
-    if (!GM.Net.available()) { sess.offline = true; refresh(); return; }
+    if (o.seul || !GM.Net.available()) { sess.offline = true; refresh(); return; }
     const mySess = sess;
     GM.Net.host({
       code: o.code,
@@ -582,6 +586,7 @@
     fixTeams();
     const cfg = GM.gameConfig(g, st);
     if (cfg.teams && sess.seats.length > 1 && new Set(sess.seats.map((s) => s.team)).size < 2) { $('lobbyMsg').textContent = 'Il faut au moins un joueur dans deux équipes différentes.'; return; }
+    const non = GM.Perso.refus(g, st, sess.seats.length); if (non) { $('lobbyMsg').textContent = non; return; }
     sess.seatMap = {};
     const order = GM.U.shuffle(sess.seats.map((_, i) => i));
     const players = order.map((si, k) => {
@@ -599,7 +604,7 @@
     if (sess.net) sess.net.broadcast(arcadeStart());
     enterArcade(cfg, sess.game.publicPlayers());
   }
-  const arcadeStart = () => ({ t: 'astart', n: sess.gameNo, g: sess.gameId, cfg: GM.masque(GM.GAME_BY_ID[sess.gameId], sess.game.cfg), pl: sess.game.publicPlayers() });
+  const arcadeStart = () => ({ t: 'astart', n: sess.gameNo, g: sess.gameId, cfg: GM.masque(GM.GAME_BY_ID[sess.gameId], sess.game.cfg, true), pl: sess.game.publicPlayers() });
   /** soft : même partie, décor refait (panneau admin) ; on garde fenêtres et triches. */
   function enterArcade(cfg, players, soft) {
     if (!soft) { closeModal(); sess.cheat = {}; }
@@ -708,7 +713,9 @@
   }
 
   /* ---------- Formulaire de réglages (hôte) ---------- */
-  function saveSettings() { if (!sess.pub) localStorage.setItem(isMorpion() ? 'mg-settings' : 'mg-set-' + sess.gameId, JSON.stringify(isMorpion() ? sess.settings : Object.assign({}, sess.settings, { hz: 1 }))); }
+  /** Une carte personnalisée se rouvre à chaque visite : ni elle ni son choix ne sont gardés dans les réglages. */
+  function sansPerso() { const s = Object.assign({}, sess.settings); delete s.perso; for (const p of GM.GAME_BY_ID[sess.gameId].params) if (p.perso && s[p.k] === 'perso') delete s[p.k]; return s; }
+  function saveSettings() { if (!sess.pub) localStorage.setItem(isMorpion() ? 'mg-settings' : 'mg-set-' + sess.gameId, JSON.stringify(isMorpion() ? sess.settings : Object.assign(sansPerso(), { hz: 1 }))); }
 
   function initSettingsForm() {
     const st = sess.settings;
@@ -764,14 +771,15 @@
   }
 
   /* ---------- Réglages des jeux du catalogue ---------- */
-  const visible = (g, st) => g.params.filter((p) => GM.paramOn(p, GM.modeOf(g, st).v));
-  const shown_ = (p, v) => (p.t === 'b' ? (v ? 'oui' : 'non') : p.t === 's' ? (p.opts.find((o) => o.v === v) || {}).l || v : p.t === 'x' ? String(GM.compte(p, v) || 'aucune entrée') : p.inf && v >= p.max ? 'Infinie' : `${Math.round(v * 100) / 100}${p.unit}`);
+  const visible = (g, st) => g.params.filter((p) => GM.paramOn(p, GM.modeOf(g, st).v) && (p.t === 'f' ? GM.Perso.actif(g, st) : !p.sansPerso || !GM.Perso.actif(g, st)));
+  const shown_ = (p, v) => (p.t === 'b' ? (v ? 'oui' : 'non') : p.t === 's' ? (p.opts.find((o) => o.v === v) || {}).l || v : p.t === 'x' ? String(GM.compte(p, v) || 'aucune entrée') : p.t === 'f' ? (v && v.nom) || v || 'aucune' : p.inf && v >= p.max ? 'Infinie' : `${Math.round(v * 100) / 100}${p.unit}`);
   const tip = (t) => (t ? `<span class="itip" tabindex="0" aria-label="${esc(t)}">i<span>${esc(t)}</span></span>` : '');
-  function paramsHtml(g, st) {
+  function paramsHtml(g, st, admin) {
     return visible(g, st).map((p) => {
       const v = st[p.k];
+      if (p.t === 'f') return admin ? '' : `<div class="prm carte-f"><b class="${v ? '' : 'vide'}">${v ? esc(v.nom) : 'Aucune carte ouverte'}</b><button type="button" data-f="${p.jeu}">${v ? 'Changer de fichier' : 'Ouvrir un fichier'}</button></div>`;
       if (p.t === 'r') return `<div class="prm"><label>${esc(p.l)} ${tip(p.help)}<output>${esc(shown_(p, v))}</output><input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${v}" data-p="${p.k}"></label></div>`;
-      if (p.t === 's') return `<div class="prm sel"><label>${esc(p.l)} ${tip(p.help)}<select data-p="${p.k}">${p.opts.map((o) => `<option value="${o.v}" ${o.v === v ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select></label></div>`;
+      if (p.t === 's') return `<div class="prm sel"><label>${esc(p.l)} ${tip(p.help)}<select data-p="${p.k}">${p.opts.filter((o) => !admin || o.v !== 'perso' || v === 'perso').map((o) => `<option value="${o.v}" ${o.v === v ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select></label></div>`;
       if (p.t === 'x') return typeof v === 'number' ? '' : `<div class="prm"><label>${esc(p.l)} ${tip(p.help)}<output>${esc(shown_(p, v))}</output><textarea data-p="${p.k}" rows="4" maxlength="${p.max}" placeholder="${esc(p.ex)}" spellcheck="false">${esc(v || '')}</textarea></label></div>`;
       return `<div class="prm"><label class="check"><input type="checkbox" data-p="${p.k}" ${v ? 'checked' : ''}> ${esc(p.l)} ${tip(p.help)}</label></div>`;
     }).join('');
@@ -793,9 +801,29 @@
     box.innerHTML = (g.modes.length > 1 ? `<div class="modes gmodes">${g.modes.map((m) => `<button type="button" class="mode ${m === mode ? 'on' : ''}" data-m="${m.v}">${esc(m.l)}</button>`).join('')}</div>` : `<p class="hint">Mode : ${esc(mode.l)}</p>`) +
       paramsHtml(g, st) + `<div class="prm sel"><label>Mot de passe de la partie<input id="roomPass" maxlength="32" placeholder="Aucun" autocomplete="off" value="${esc(sess.password)}"></label></div><button type="button" class="link" id="gReset">Remettre les réglages par défaut</button>`;
     box.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { st.mode = b.dataset.m; afterMode(); }));
-    bindParams(box, g, (k, v) => { st[k] = v; if (g.params.find((p) => p.k === k).eq) fixTeams(true); saveSettings(); broadcastRoom(); });
+    box.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => ouvrirPerso(g)));
+    bindParams(box, g, (k, v) => {
+      if (v === 'perso' && g.params.find((p) => p.k === k).perso) { const c = GM.Perso.memoire[g.id]; st[k] = v; if (c) return prendrePerso(g, c); buildSettingsForm(); broadcastRoom(); return ouvrirPerso(g); }
+      const avant = GM.Perso.actif(g, st); st[k] = v; if (avant !== GM.Perso.actif(g, st)) setTimeout(buildSettingsForm);
+      if (g.params.find((p) => p.k === k).eq) fixTeams(true); saveSettings(); broadcastRoom(); });
     byId('roomPass').onchange = (e) => { sess.password = e.target.value.trim(); broadcastRoom(); };
     byId('gReset').onclick = () => { sess.settings = GM.gameDefaults(g, st.mode); afterMode(); };
+  }
+  /** Fichier de carte choisi par l'hôte. */
+  function ouvrirPerso(g) {
+    const my = sess; GM.Editeur.choisirFichier(g.id, (c) => { if (sess !== my || sess.gameId !== g.id || sess.phase !== 'lobby') return; const ko = GM.Perso.ko(c); if (ko.length) return toast(`Carte incomplète : ${ko[0].t.toLowerCase()}. Termine-la dans l’éditeur.`); prendrePerso(g, c); });
+  }
+  /** Met la carte en service : le mode, les équipes et les places s'y adaptent. */
+  function prendrePerso(g, c) {
+    const st = sess.settings, o = c.opt, change = !GM.Perso.convient(c, GM.modeOf(g, st).v); GM.Perso.memoire[g.id] = c; if (change) { st.mode = o.mode; sess.seats.forEach((s) => { delete s.team; }); }
+    st.perso = c; for (const p of g.params) if (p.perso && GM.paramOn(p, st.mode)) st[p.k] = 'perso';
+    if (GM.Perso.equipes(o)) st.nTeams = Math.min(st.nTeams || 2, o.eq); else if (o.places && sess.seats.length > o.places) { const l = sess.seats.filter((s) => s.kind === 'member'); if (l.length <= o.places) { sess.seats = l.concat(sess.seats.filter((s) => s.kind !== 'member')).slice(0, o.places); toast(`Carte prévue pour ${o.places} joueurs : des places en trop ont été retirées.`); } }
+    if (change) toast(`Mode changé pour cette carte : ${GM.modeOf(g, st).l}`); fixTeams(true); autofill(); saveSettings(); buildSettingsForm(); broadcastRoom();
+  }
+  /** Essai d'une carte depuis l'éditeur : seul avec des robots, sans réseau. */
+  function essayer(c) {
+    const g = GM.GAME_BY_ID[c.jeu], o = c.opt; openSession({ game: g, seul: true }); sess.settings = GM.gameDefaults(g, o.mode); sess.settings.perso = c; const st = sess.settings; for (const p of g.params) if (p.perso) st[p.k] = 'perso';
+    let n = g.id === 'golf' ? 1 : 4; if (GM.Perso.equipes(o)) { st.nTeams = o.eq; n = o.eq > 2 ? o.eq : 4; } else if (o.places) n = Math.min(n, o.places); sess.seats = []; resizeSeats(n); autofill(); sess.essai = true; startGame();
   }
   function afterMode() {
     const g = GM.GAME_BY_ID[sess.gameId], m = GM.modeOf(g, sess.settings);
@@ -817,13 +845,14 @@
     const g = GM.GAME_BY_ID[sess.gameId];
     if (!g || g.special) return;
     const p = g.params.find((x) => x.k === m.k);
+    if (p && (p.t === 'f' || (m.v === 'perso' && !sess.settings.perso))) return; // une carte personnalisée s'ouvre dans le salon
     if (p) {
       const v = sess.settings[p.k] = GM.cleanParam(p, m.v);
       if (p.eq) fixTeams(true);
       if (sess.game && !p.eq) {
         const cfg = sess.game.cfg;
         if (sess.game.live(p.k, v)) { if (sess.net) sess.net.broadcast(arcadeStart()); enterArcade(cfg, sess.game.publicPlayers(), true); }
-        else if (sess.net) sess.net.broadcast({ t: 'acfg', cfg: GM.masque(g, cfg) });
+        else if (sess.net) sess.net.broadcast({ t: 'acfg', cfg: GM.masque(g, cfg, true) });
         GM.Arcade.setCfg(cfg);
       }
       if (!sess.pub && sess.phase === 'lobby') buildSettingsForm();
@@ -836,7 +865,7 @@
     if (!g) return;
     if (g.special) { if (!byId('game').hidden) openCheat(); else toast('Lance la partie : le bouton 🛠 ouvrira le panneau.'); return; }
     const st = Object.assign(GM.gameDefaults(g), sess.kind === 'host' ? sess.settings : sess.room && sess.room.settings), cheats = byId('arcade').hidden ? [] : GM.ENG[g.id].cheats || [];
-    openModal(`<h3>Panneau admin</h3>${cheats.map(([k, l]) => `<label class="check"><input type="checkbox" data-c="${k}" ${sess.cheat && sess.cheat[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}${byId('arcade').hidden ? '' : '<button type="button" class="ghost" id="admEnd">Forcer la fin de la partie</button>'}<p class="hint">Les réglages s’appliquent en direct, plateau compris. Seul le nombre d’équipes attend la partie suivante.</p><div class="admp">${paramsHtml(g, st)}</div><div class="actions"><button type="button" class="big" id="admOk">Fermer</button></div>`);
+    openModal(`<h3>Panneau admin</h3>${cheats.map(([k, l]) => `<label class="check"><input type="checkbox" data-c="${k}" ${sess.cheat && sess.cheat[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}${byId('arcade').hidden ? '' : '<button type="button" class="ghost" id="admEnd">Forcer la fin de la partie</button>'}<p class="hint">Les réglages s’appliquent en direct, plateau compris. Seul le nombre d’équipes attend la partie suivante.</p><div class="admp">${paramsHtml(g, st, true)}</div><div class="actions"><button type="button" class="big" id="admOk">Fermer</button></div>`);
     bindParams(byId('modalCard'), g, (k, v) => adminSend({ k, v }));
     byId('modalCard').querySelectorAll('[data-c]').forEach((el) => (el.onchange = () => { (sess.cheat = sess.cheat || {})[el.dataset.c] = el.checked; adminSend({ c: el.dataset.c, on: el.checked }); }));
     byId('admOk').onclick = closeModal;
@@ -1970,7 +1999,7 @@
   }
 
   // Points d'entrée utilisés par le hub (hub.js)
-  GM.App = { pick, pickRandom, openModal, closeModal, code: (k) => codeKey('UDLR'.includes(k) ? k : null), finRejeu, finPartie: () => finBoutons() };
+  GM.App = { show, toast, essayer, pick, pickRandom, openModal, closeModal, code: (k) => codeKey('UDLR'.includes(k) ? k : null), finRejeu, finPartie: () => finBoutons() };
 
   window.addEventListener('DOMContentLoaded', () => {
     startBackgroundClock();

@@ -3,11 +3,11 @@
   'use strict';
   const { GM } = window, U = GM.U, K = GM.K, S = 56, D4 = [[0, -1, K.U], [0, 1, K.D], [-1, 0, K.L], [1, 0, K.R]];
   class G extends GM.Base {
-    constructor(c, P) { super(c, P); const b = P.length > 4; this.W = b ? 19 : 15; this.H = b ? 13 : 11; this.r = 0; this.start(); }
+    constructor(c, P) { super(c, P); this.pe = c.map === 'perso' && c.perso ? c.perso : null; const b = P.length > 4; [this.W, this.H] = this.pe ? GM.Perso.SCH.petards.dim(this.pe.opt) : b ? [19, 13] : [15, 11]; this.r = 0; this.start(); }
     start() {
-      const { W, H } = this, mx = 9, my = (H - 1) / 2, sp = [[1, 1], [W - 2, H - 2], [W - 2, 1], [1, H - 2], [mx, 1], [mx, H - 2], [1, my], [W - 2, my]]; this.r++; this.g = []; this.bo = []; this.fl = []; this.pu = []; this.rt = 0; this.w8 = 0; this.fall = null; this.id = this.id || 0;
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) this.g.push(!x || !y || x === W - 1 || y === H - 1 || (x % 2 === 0 && y % 2 === 0) ? 1 : Math.random() * 100 < this.cfg.crates ? 2 : 0);
-      this.s = this.P.map((p, i) => { const [x, y] = sp[i % 8]; for (let j = 0; j < H; j++) for (let k = 0; k < W; k++) if (Math.abs(j - y) + Math.abs(k - x) <= 2 && this.g[j * W + k] === 2) this.g[j * W + k] = 0; return { i, x, y, tx: x, ty: y, fx: x, fy: y, r: this.cfg.range, n: this.cfg.bombs, v: 3.6, k: 0, d: !!p.out, ld: 1 }; });
+      const { W, H } = this, pe = this.pe, mx = 9, my = (H - 1) / 2, sp = pe ? U.shuffle(GM.Perso.departs(pe)) : [[1, 1], [W - 2, H - 2], [W - 2, 1], [1, H - 2], [mx, 1], [mx, H - 2], [1, my], [W - 2, my]]; this.r++; this.g = []; this.bo = []; this.fl = []; this.pu = []; this.rt = 0; this.w8 = 0; this.fall = null; this.id = this.id || 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) this.g.push(pe && pe.pages[0].g[x + y * W] !== '?' ? { '#': 1, T: 2, '.': 0 }[pe.pages[0].g[x + y * W]] : pe ? (Math.random() * 100 < this.cfg.crates ? 2 : 0) : !x || !y || x === W - 1 || y === H - 1 || (x % 2 === 0 && y % 2 === 0) ? 1 : Math.random() * 100 < this.cfg.crates ? 2 : 0);
+      this.s = this.P.map((p, i) => { const [x, y] = sp[i % sp.length]; for (let j = 0; j < H; j++) for (let k = 0; k < W; k++) if (Math.abs(j - y) + Math.abs(k - x) <= 2 && this.g[j * W + k] === 2) this.g[j * W + k] = 0; return { i, x, y, tx: x, ty: y, fx: x, fy: y, r: this.cfg.range, n: this.cfg.bombs, v: 3.6, k: 0, d: !!p.out, ld: 1 }; });
     }
     cell(x, y) { return this.g[y * this.W + x]; }
     free(x, y) { return this.cell(x, y) === 0 && !this.bo.some((b) => b.x === x && b.y === y); }
@@ -52,7 +52,7 @@
     view() { return { w: this.W, h: this.H, g: this.g.join(''), p: this.s.map((s) => ({ i: s.i, x: U.r2(s.x), y: U.r2(s.y), d: s.d ? 1 : 0, f: s.f || 0 })), b: this.bo.map((b) => [b.x, b.y, U.r1(b.t)]), f: this.fl.map((f) => [f.x, f.y, U.r2(f.t)]), u: this.pu.map((p) => [p.x, p.y, p.k]), s: this.s.map((s) => [s.r, s.n]) }; }
   }
   GM.engine('petards', {
-    create: (c, P) => new G(c, P), lerp: ['p'], jump: 1.5, hud: 'right', pads: 'UDLRF', tlabel: { F: 'Pétard' }, pad4: true,
+    create: (c, P) => new G(c, P), lerp: ['p'], board: ['map'], jump: 1.5, hud: 'right', pads: 'UDLRF', tlabel: { F: 'Pétard' }, pad4: true,
     keys: '{MOVE} : se déplacer. {F} : poser un pétard. Ramasse mèches, pétards et bottes dans les tonneaux',
     theme: { bg: '#2a2026', fg: '#f4e4c1', ac: '#ff9f1c', panel: 'rgba(24,15,20,.88)', font: "'Almendra SC',serif", gfont: 'Almendra+SC:wght@400', rad: '3px' },
     client(C) {

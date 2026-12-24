@@ -100,7 +100,7 @@
       const ile = (x, y, r) => { for (let q = -r; q < r; q += 1) { const l = Math.sqrt(Math.max(0, r * r - (q + 0.5) * (q + 0.5))); m.add(x - l, y + q, -1.2, l * 2, 1, 1.2, K.herbe, 4); } }, R = U.seeded(7), I = [];
       for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832 + 0.39, x = 30 + Math.cos(a) * 24.4, y = 30 + Math.sin(a) * 24.4, r = i % 2 ? 4.5 : 5; I.push([x, y, r]); ile(x, y, r); }
       ile(30, 30, 5); I.push([30, 30, 5]);
-      // Grand arbre, décalé au bord de l'île centrale : le tronc fin protège un peu, le feuillage est un décor
+      // Grand arbre, entre le milieu et le bord de l'île centrale : le tronc protège un peu, le feuillage est un décor
       const AX = 31.15, AY = 28.75; m.add(AX - 0.55, AY - 0.55, 0, 1.1, 1.1, 5, [0.45, 0.31, 0.2], 3, INV); m.cyl.push([AX, AY, 0, 0.62, 5.2, [0.45, 0.31, 0.2]]); for (const [x, y, z, r, c] of [[0, 0, 7, 7, 0.6], [2.4, 1, 6, 4.6, 0.66], [-2.2, 1.5, 6.2, 4.6, 0.55], [0.4, -2.6, 6, 4.6, 0.63], [-1, 0.5, 8.4, 4.4, 0.7]]) m.sph.push([AX + x, AY + y, z, r, r, r * 0.66, [0.32, c, 0.28]]); for (let k = 0; k < 5; k++) { const a = k * 1.257; m.sph.push([AX + Math.cos(a) * 0.55, AY + Math.sin(a) * 0.55, 0.03, 0.6, 0.6, 0.4, [0.42, 0.29, 0.18]]); }
       for (const [x, y] of I.slice(0, 8)) { const a = Math.atan2(30 - y, 30 - x), X = x + Math.cos(a) * 1.8, Y = y + Math.sin(a) * 1.8; m.add(X - 0.9, Y - 0.7, 0, 1.8, 1.4, 1.25, [0.60, 0.62, 0.60], 0, INV); m.sph.push([X, Y, 0.5, 2.3, 1.9, 1.9, [0.60, 0.63, 0.61]], [X + 0.7, Y + 0.4, 0.3, 1.2, 1.2, 1.1, [0.52, 0.56, 0.54]]); const tx = x - Math.cos(a) * 2.6, ty = y - Math.sin(a) * 2.6; arbre(m, tx, ty, 0, 2.6, 1.7); m.add(tx - 0.28, ty - 0.28, 0, 0.56, 0.56, 2.6, K.bois, 0, INV); }
       for (let y = 3; y < 58; y += 3.7) for (let x = 3 + (Math.round(y / 3.7) % 2) * 1.8; x < 58; x += 3.7) { const X = x + (R() - 0.5) * 0.7, Y = y + (R() - 0.5) * 0.7; if (I.some(([a, b, r]) => Math.hypot(a - X, b - Y) < r + 1.25) || R() < 0.12) continue; const p = m.pads.length; m.pads.push([X, Y, 1.05]); m.add(X - 0.92, Y - 0.92, -0.12, 1.84, 1.84, 0.12, K.herbe, 0, INV | PAD | VERRE, p); }
@@ -180,6 +180,31 @@
   function grue(m, x, y) { for (const [a, b] of [[0, 0], [0, 7], [7, 0], [7, 7]]) m.add(x + a, y + b, -2, 0.8, 0.8, 20, K.rouge, 0, DECOR); m.add(x - 24, y + 3, 18, 40, 1.4, 1.4, K.rouge, 0, DECOR); m.add(x, y, 17, 7.8, 7.8, 1, K.blanc, 0, DECOR); m.add(x - 14, y + 3.4, 10, 0.12, 0.12, 8, K.fonce, 0, DECOR); m.add(x - 17, y + 2.6, 8, 6, 2.5, 2.5, K.bleu, 1, DECOR); }
   function bateau(m, x, y) { m.add(x, y, -3, 14, 44, 6, [0.20, 0.26, 0.38], 0, DECOR); m.add(x, y, 3, 14, 44, 0.5, K.rouge, 0, DECOR); m.add(x + 2, y + 2, 3.5, 10, 6, 9, K.blanc, 5, DECOR); for (let k = 0; k < 10; k++) m.add(x + 1 + (k % 2) * 6.2, y + 10 + Math.floor(k / 2) * 6.6, 3.5, 5.9, 6.2, 2.6 + (k * 7 % 3) * 2.6, PAL[k % 5], 1, DECOR); }
 
-  const cache = {};
-  GM.R3 = { JUMP, HT, PAD, INV, get: (k) => cache[k] || (cache[k] = (MAPS[k] || MAPS.quai)().done()), names: Object.keys(MAPS) };
+  /* ================= Cartes personnalisées (js/cartes-perso.js) ================= */
+  const TINT = [K.rouge, K.bleu, K.jaune, K.vert, K.orange, K.blanc, K.gris, K.creme];
+  const DECO = { ville: [K.sol, 6, K.beton, 6, [[0.33, 0.64, 0.95], [0.82, 0.93, 1]]], herbe: [K.herbe, 4, K.bois, 3, [[0.34, 0.62, 0.93], [0.88, 0.94, 0.97]]], desert: [K.sable, 7, K.roche, 7, [[0.30, 0.60, 0.92], [0.98, 0.90, 0.76]]], soir: [[0.62, 0.56, 0.58], 6, [0.55, 0.45, 0.50], 2, [[0.36, 0.30, 0.55], [1, 0.66, 0.44]]] };
+  function monde(c) {
+    const [W, H] = GM.Perso.SCH.riposte.dim(c.opt), D = DECO[c.opt.theme], m = new World({ W, H, sky: D[4], zone: [W / 2, H / 2, 0, 5] }), O = c.pages[0].o; m.add(0, 0, -1, W, H, 1, D[0], D[1]); m.wall(3, D[2], D[3]);
+    for (const o of O) {
+      const t = TINT[o.c] || K.gris, { x, y, l, h2 } = o;
+      if (o.t === 'mur') m.add(x, y, o.z, l, h2, o.h, t, 2);
+      else if (o.t === 'conteneur') { m.add(x, y, o.z, l, h2, 2.6, t, 1); m.add(x - 0.04, y - 0.04, o.z + 2.42, l + 0.08, h2 + 0.08, 0.19, t.map((v) => v * 0.7), 0, DECOR); }
+      else if (o.t === 'maison') maison(m, x, y, l, h2, o.h, t, false);
+      else if (o.t === 'plateforme') m.add(x, y, o.z - 0.3, l, h2, 0.3, K.bois, 3);
+      else if (o.t === 'rampe') m.ramp(x, y, 0, l, h2, o.h, o.d, K.beton, 6);
+      else if (o.t === 'caisse') caisse(m, x - o.s / 2, y - o.s / 2, o.z, o.s, false);
+      else if (o.t === 'arbre') { arbre(m, x, y, 0, 2.6, o.r); m.add(x - 0.28, y - 0.28, 0, 0.56, 0.56, 2.6, K.bois, 0, INV); }
+      else if (o.t === 'lampe') { m.cyl.push([x, y, 0, 0.09, 3.6, K.fonce]); m.sph.push([x, y, 3.75, 0.5, 0.5, 0.42, [1.15, 1.08, 0.85]]); m.add(x - 0.1, y - 0.1, 0, 0.2, 0.2, 3.6, K.fonce, 0, INV); }
+    }
+    m.done(); const G = m.graph(), sol = (o) => { const k = poste(m, o.x, o.y); return k < 0 ? 0 : G.N[k].z; }, z = O.find((o) => o.t === 'zone'); if (z) m.zone = [z.x, z.y, sol(z), z.r];
+    if (c.opt.mode === 'ctf') m.flags = [0, 1].map((e) => { const f = O.find((o) => o.t === 'drapeau' && o.e === e) || { x: e ? W - 5 : 5, y: H / 2 }; return [f.x, f.y, sol(f)]; });
+    // autour de chaque départ, les places où l'on tient debout
+    m.dep = O.filter((o) => o.t === 'dep').map((o) => { const k = poste(m, o.x, o.y); return { e: o.e, l: k < 0 ? [] : G.N.filter((n, i) => G.ok[i] && Math.hypot(n.x - o.x, n.y - o.y) < 1.6 && Math.abs(n.z - G.N[k].z) < 0.3).concat([G.N[k]]) }; });
+    return m;
+  }
+  /** Endroit accessible le plus haut à cette place (dessus d'une plateforme plutôt que dessous), ou -1. */
+  function poste(m, x, y) { const G = m.graph(); let b = -1, bd = 1e9; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const p = Math.floor(x) + i, q = Math.floor(y) + j; if (p < 0 || q < 0 || p >= G.W || q >= G.H) continue; for (const k of G.at[p + q * G.W]) { const n = G.N[k], d = Math.hypot(n.x - x, n.y - y); if (G.ok[k] && d < 1.05 && d - n.z * 0.3 < bd) { bd = d - n.z * 0.3; b = k; } } } return b; }
+
+  const cache = {}, persos = new WeakMap();
+  GM.R3 = { monde, poste, perso: (c) => { let m = persos.get(c); if (!m) persos.set(c, (m = monde(c))); return m; }, JUMP, HT, PAD, INV, get: (k) => cache[k] || (cache[k] = (MAPS[k] || MAPS.quai)().done()), names: Object.keys(MAPS) };
 })();

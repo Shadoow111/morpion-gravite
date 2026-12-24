@@ -101,8 +101,8 @@
   };
 
   /** Pose la carte. Même graine chez tous : rien d'autre que la graine ne voyage sur le réseau. */
-  function monter(id, seed, variante) {
-    const m = (CARTES[id] || CARTES.bibliotheque)(), r = U.seeded(seed); m.vides = [];
+  function monter(id, seed, variante, perso) {
+    const m = id === 'perso' && perso ? GM.Perso.cache(perso) : (CARTES[id] || CARTES.bibliotheque)(), r = U.seeded(seed); m.vides = []; m.theme = m.theme || (CARTES[id] ? id : 'bibliotheque'); // lieu dont on prend le sol, les murs et les tenues
     if (variante) {
       const l = [];
       for (const o of m.l) {
@@ -145,5 +145,5 @@
     else { if (D[k] <= 0) return null; let v = D[k]; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const a = i + p, c = j + q, z = a + c * G.nx; if ((!p && !q) || a < 0 || c < 0 || a >= G.nx || c >= G.ny || !G.g[z] || D[z] < 0 || !G.g[i + c * G.nx] || !G.g[a + j * G.nx]) continue; if (D[z] < v) { v = D[z]; b = z; } } }
     const dx = ((b % G.nx) + 0.5) * P - x, dy = (Math.floor(b / G.nx) + 0.5) * P - y, n = Math.hypot(dx, dy) || 1; return [dx / n, dy / n];
   }
-  GM.CC = { T, NOMS, RAYON, PASSE, CARTES, monter, coupe, grille, champ, suivre, pres, P };
+  GM.CC = { HAUT, T, NOMS, RAYON, PASSE, CARTES, monter, coupe, grille, champ, suivre, pres, P };
 })();

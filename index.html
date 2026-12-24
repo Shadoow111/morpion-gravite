@@ -15,6 +15,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/jeux.css">
+  <link rel="stylesheet" href="css/editeur.css">
 </head>
 <body>
 
@@ -33,6 +34,7 @@
         <input id="joinCode" maxlength="5" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="Code" aria-label="Code de la partie">
         <button type="submit" class="dark">Rejoindre</button>
       </form>
+      <button type="button" id="editBtn" class="dark">Éditeur de carte</button>
       <div id="passBox" hidden>
         <input id="joinPass" type="password" maxlength="32" placeholder="Mot de passe" aria-label="Mot de passe de la partie">
         <button type="button" id="passBtn" class="dark">Entrer</button>
@@ -47,6 +49,8 @@
 </div>
 
 <!-- SALON COMMUN À TOUS LES JEUX (le morpion privé garde le sien, plus bas) -->
+<section id="editeur" class="screen" hidden aria-label="Éditeur de carte"></section>
+
 <div id="lobby" class="screen" hidden>
   <header class="lobby-head">
     <div>
@@ -349,6 +353,8 @@
 <script src="js/jeux/souris.js" defer></script>
 <script src="js/jeux/taupes.js" defer></script>
 <script src="js/jeux/toupies.js" defer></script>
+<script src="js/cartes-perso.js" defer></script>
+<script src="js/editeur.js" defer></script>
 <script src="js/render.js" defer></script>
 <script src="js/turn-config.js" defer></script>
 <script src="js/net.js" defer></script>

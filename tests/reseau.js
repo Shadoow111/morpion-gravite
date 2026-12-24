@@ -1,4 +1,4 @@
-/* Deux navigateurs en vrai réseau : node tests/reseau.js <prive|public|camps|jeux|tournoi|revanche|records|listes> [jeu…]  (serveur local sur le port 8123) */
+/* Deux navigateurs en vrai réseau : node tests/reseau.js <prive|public|camps|jeux|tournoi|revanche|records|listes|carte> [jeu…]  (serveur local sur le port 8123) */
 const { chromium } = require('/home/shadoow/projets/tiktok/node_modules/playwright'), what = process.argv[2], games = process.argv.slice(3);
 const ok = (c, t) => { console.log((c ? 'ok   ' : 'RATÉ ') + t); if (!c) process.exitCode = 1; };
 (async () => {
@@ -27,6 +27,14 @@ const ok = (c, t) => { console.log((c ? 'ok   ' : 'RATÉ ') + t); if (!c) proces
       await A.click(`[data-camp="${ca}"]`); await B.click(`[data-camp="${cb}"]`); ok(await wait(A, (c) => { let t = -1; for (const li of document.querySelectorAll('#seatList li')) { if (li.classList.contains('team')) t++; else if (/Ben/.test(li.textContent)) return t === +c; } return false; }, cb), 'A voit le camp choisi par B');
       await B.screenshot({ path: `/tmp/camps-${g}.png` }); await A.click('#lobbySolo'); await B.click('#lobbySolo'); ok(await enJeu(A) && await enJeu(B), 'partie lancée'); const ra = await camp(A, ca), rb = await camp(B, cb);
       if (g === 'souris' && ca === '0' && cb === '0') ok(ra !== rb, 'souris demandée deux fois : une seule l’obtient'); else ok(ra && rb, `camps respectés (A ${ca}, B ${cb})`);
+    } else if (what === 'carte') {
+      // carte personnalisée ouverte par l'hôte : l'invité doit jouer sur la même. node tests/reseau.js carte <fichier.json>
+      const c = JSON.parse(require('fs').readFileSync(games[0], 'utf8')), A = await open('Ana'); await A.click('#createBtn'); ok(await wait(A, () => /^[A-Z0-9]{5}$/.test((document.querySelector('#party h2 span') || {}).textContent)), 'partie privée'); const code = await A.textContent('#party h2 span');
+      const B = await open('Ben', '?join=' + code); ok(await wait(B, () => !document.getElementById('party').hidden), 'Ben est entré'); ok(await B.isHidden('#entry'), 'éditeur caché pendant une partie'); await A.click(`[data-game="${c.jeu}"] .gplay`); const cle = await A.evaluate((j) => GM.Perso.SCH[j] && GM.GAME_BY_ID[j].params.find((p) => p.perso).k, c.jeu);
+      const [f] = await Promise.all([A.waitForEvent('filechooser'), A.selectOption(`[data-p="${cle}"]`, 'perso')]); await f.setFiles(games[0]); ok(await wait(B, (n) => document.getElementById('settingsView').textContent.includes(n), c.nom), 'Ben voit le nom de la carte');
+      if (c.opt.eq === 4) { await A.selectOption('#count', '6'); const n = await A.$('[data-p="nTeams"]'); await n.evaluate((e) => { e.value = 3; e.dispatchEvent(new Event('change')); }); }
+      await A.click('#lobbyStart'); ok(await vis(B, 'arcade') && await wait(B, () => GM.Arcade.state && GM.Arcade.state.last), 'partie lancée chez Ben'); const lire = (p) => p.evaluate(() => { const c = GM.Arcade.state.cfg; return JSON.stringify([c.map, c.mode, c.teams && c.teams.length, c.perso]); }), a = await lire(A), z = await lire(B); ok(a === z && JSON.parse(z)[3].pages.length > 0, `même carte des deux côtés (${z.length} caractères, ${JSON.parse(z)[2] || 'sans'} équipes)`);
+      await B.waitForTimeout(3500); await B.screenshot({ path: '/tmp/carte-invite.png' });
     } else if (what === 'records') {
       // meilleur tour fait chez A : B le reçoit par l'annuaire, le garde, et le passe à C une fois A parti
       const A = await open('Ana'), B = await open('Ben'); await A.waitForTimeout(6000); await A.evaluate(() => {

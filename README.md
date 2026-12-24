@@ -31,6 +31,14 @@ L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
 
 Six modes : chacun pour soi, équipes, contrôle de zone en solo ou en équipe, capture du drapeau, course à l'armement. Cinq cartes (le port, l'étang, le building, les ruelles, l'ancien port) et trois cartes réservées au drapeau. Tir à la tête ×1,5, lance-roquettes, bonus rares, temps de recharge réglable, 2 s d'invulnérabilité à la réapparition.
 
+## Éditeur de carte
+
+Bouton « Éditeur de carte » de l'accueil, hors partie. Huit jeux : mini-golf (jusqu'à 9 trous), Grand Prix du Salon, Riposte, Chars, Pac-Man, Cache-Objets, Cave à Pétards et Patates en Guerre. Outils à gauche, carte au centre, réglages et liste de contrôle à droite. Étangs, sable et circuit se dessinent à main levée. « Essayer » lance la carte contre des bots.
+
+« Enregistrer » télécharge un fichier `.json`, seulement si la carte est complète et jouable (trou accessible, départ de chaque équipe, zone ou drapeaux, circuit sans morceaux superposés…). Ce fichier se rouvre dans l'éditeur, ou dans le salon avec « Map personnalisée » ; les invités reçoivent la carte de l'hôte. Une carte à 4 équipes se joue à 2 ou 3 (les départs en trop sont ignorés), jamais l'inverse. Les tours sur un circuit personnalisé ne comptent pas dans les records.
+
+Format, nettoyage et règles : `js/cartes-perso.js`. Écran : `js/editeur.js`.
+
 ## Morpion sans gravité
 
 Les pions tombent dans une cuve, roulent et s'empilent librement. Le premier qui fait se toucher **5 de ses pions** (réglable) gagne.
@@ -73,9 +81,10 @@ Les pions tombent dans une cuve, roulent et s'empilent librement. Le premier qui
 Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:8123. Le jeu en ligne a besoin d'internet (PeerJS).
 
 - `node tests/simuler.js [jeu…]` : des bots jouent chaque jeu jusqu'au bout.
+- `node tests/cartes.js [jeu…]` : cartes personnalisées, règles de l'éditeur et fichiers abîmés.
 - `node tests/visuel.js <dossier> [jeu…]` : une capture par jeu.
 - `node tests/fantome.js` : l’hébergeur d’une partie publique disparaît brutalement, les autres se retrouvent.
-- `node tests/reseau.js prive`, `public`, `jeux <jeu…>`, `actions 1|2`, `tournoi`, `revanche`, `records` ou `listes` : plusieurs navigateurs en vrai réseau.
+- `node tests/reseau.js prive`, `public`, `jeux <jeu…>`, `actions 1|2`, `tournoi`, `revanche`, `records`, `listes` ou `carte <fichier>` : plusieurs navigateurs en vrai réseau.
 
 ## Appli Android
 

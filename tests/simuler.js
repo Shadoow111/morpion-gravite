@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), root = path.join(__dirname, '.
 global.window = { GM: {} };
 const load = (f) => new Function('window', fs.readFileSync(path.join(root, f), 'utf8') + '\n//# sourceURL=' + f)(global.window);
 load('arcade.js'); for (const f of fs.readdirSync(path.join(root, 'jeux')).filter((x) => x.endsWith('.js'))) load('jeux/' + f);
-load('games-list.js');
+load('cartes-perso.js'); load('games-list.js');
 const GM = global.window.GM, only = process.argv.slice(2); let ko = 0;
 for (const g of GM.GAMES) {
   const def = GM.ENG[g.id]; if (g.special || (only.length && !only.includes(g.id))) continue;

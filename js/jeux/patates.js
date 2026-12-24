@@ -5,8 +5,9 @@
   const ARM = [{ n: 'Obus', r: 62, d: 42, a: 99 }, { n: 'Grappe', r: 40, d: 24, a: 2 }, { n: 'Marmite', r: 120, d: 62, a: 1 }];
   class G extends GM.Base {
     constructor(c, P) {
-      super(c, P); const f = U.rnd(0, 6), g = U.rnd(0, 6), k = { plaine: 0.45, collines: 1, montagnes: 1.55 }[c.map]; this.h = []; for (let i = 0; i < N; i++) this.h.push(Math.round(U.clamp(H - 270 + (Math.sin(i / 17 + f) * 85 + Math.sin(i / 7 + g) * 34 + Math.sin(i / 38) * 60) * k, 230, H - 60)));
-      const o = U.shuffle(P.map((_, i) => i)); this.s = P.map((p, i) => ({ i, x: Math.round((o[i] + 0.5) * W / P.length + U.rnd(-30, 30)), y: 0, hp: c.hp, am: ARM.map((a) => a.a) })); for (const s of this.s) s.y = this.gy(s.x); this.b = []; this.rd = 1; this.nt = 0; this.turn = this.nextTurn(-1); this.begin();
+      super(c, P); const pe = c.map === 'perso' && c.perso ? c.perso : null, f = U.rnd(0, 6), g = U.rnd(0, 6), k = { plaine: 0.45, collines: 1, montagnes: 1.55 }[c.map]; this.h = []; for (let i = 0; i < N; i++) this.h.push(Math.round(U.clamp(H - 270 + (Math.sin(i / 17 + f) * 85 + Math.sin(i / 7 + g) * 34 + Math.sin(i / 38) * 60) * k, 230, H - 60))); if (pe) this.h = pe.pages[0].h.slice();
+      const o = U.shuffle(P.map((_, i) => i)), dp = pe && U.shuffle(GM.Perso.departs(pe)); // départs en trop : ignorés
+      this.s = P.map((p, i) => ({ i, x: dp ? dp[i % dp.length][0] : Math.round((o[i] + 0.5) * W / P.length + U.rnd(-30, 30)), y: 0, hp: c.hp, am: ARM.map((a) => a.a) })); for (const s of this.s) s.y = this.gy(s.x); this.b = []; this.rd = 1; this.nt = 0; this.turn = this.nextTurn(-1); this.begin();
     }
     gy(x) { const q = U.clamp(x / C8, 0, N - 1.001), i = Math.floor(q); return this.h[i] + (this.h[i + 1] - this.h[i]) * (q - i); }
     begin() { this.tm = 25; this.fu = 150; this.fired = false; this.w8 = 0; this.pl = null; this.wd = Math.round(U.rnd(-1, 1) * this.cfg.wind); this.bt = U.rnd(1.2, 2.2); if (++this.nt > this.P.length * 9) { if (!this.md) { this.md = true; this.say('Mildiou ! Tout le monde perd 8 points par tour'); } for (const s of this.s) if (!this.P[s.i].out) this.hurt(s, 8); } }

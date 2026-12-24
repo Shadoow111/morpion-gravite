@@ -15,11 +15,15 @@
   }
   class G extends GM.Base {
     constructor(c, P) {
-      super(c, P); const [W, H] = { petite: [15, 13], moyenne: [21, 15], grande: [29, 19] }[c.mapSize]; this.W = W; this.H = H; this.g = maze(W, H); this.life = c.lives; this.pw = 0; this.cx = (W - 1) / 2; this.cy = (H - 1) / 2 | 0;
+      super(c, P); this.life = c.lives; this.pw = 0; const Z = c.mapSize === 'perso' && c.perso ? GM.Perso.souris(c.perso) : null;
+      if (Z) { Object.assign(this, { W: Z.W, H: Z.H, g: Z.g, cx: Z.cx, cy: Z.cy, home: Z.home, dot: new Set(Z.miettes), pep: new Set(Z.piments) }); this.tot = this.dot.size; } else this.fabriquer(c);
+      this.a = P.map((p, i) => ({ i, m: p.team === 0, d: 3, w: -1, dead: 0 })); this.spawn();
+    }
+    fabriquer(c) {
+      const [W, H] = { petite: [15, 13], moyenne: [21, 15], grande: [29, 19] }[c.mapSize] || [21, 15]; this.W = W; this.H = H; this.g = maze(W, H); this.cx = (W - 1) / 2; this.cy = (H - 1) / 2 | 0;
       const q = [[this.cx, this.cy]], seen = new Set([this.cx + this.cy * W]); while (q.length) { const [x, y] = q.shift(); for (let d = 0; d < 4; d++) { const X = x + DX[d], Y = y + DY[d], k = X + Y * W; if (!this.g[Y][X] && !seen.has(k)) { seen.add(k); q.push([X, Y]); } } }
       this.dot = new Set(); for (const k of seen) { const x = k % W, y = k / W | 0; if (Math.abs(x - this.cx) > 2 || Math.abs(y - this.cy) > 1) this.dot.add(k); } this.pep = new Set(); for (const [x, y] of [[1, 1], [W - 2, 1], [1, H - 2], [W - 2, H - 2]]) { let b = null, bd = 99; for (const k of this.dot) { const d = Math.abs(k % W - x) + Math.abs((k / W | 0) - y); if (d < bd) { bd = d; b = k; } } if (b !== null) { this.dot.delete(b); this.pep.add(b); } }
       this.tot = this.dot.size; let far = 0; this.home = [this.cx, this.cy]; for (const k of this.dot) { const x = k % W, y = k / W | 0; if (x === this.cx || Math.abs(x - this.cx) < 2) if (y - this.cy > far) { far = y - this.cy; this.home = [x, y]; } }
-      this.a = P.map((p, i) => ({ i, m: p.team === 0, d: 3, w: -1, dead: 0 })); this.spawn();
     }
     spawn() { let n = 0; for (const a of this.a) { [a.cx, a.cy] = a.m ? this.home : [this.cx - 2 + (n++ % 5), this.cy]; a.x = a.cx; a.y = a.cy; a.tx = a.cx; a.ty = a.cy; a.dead = 0; } this.hold = 1.4; this.pw = 0; }
     dist(tx, ty) { const D = new Int16Array(this.W * this.H).fill(9999), q = [tx + ty * this.W]; D[q[0]] = 0; for (let n = 0; n < q.length; n++) { const k = q[n]; for (const s of [-this.W, this.W, -1, 1]) if (!this.g[(k + s) / this.W | 0][(k + s) % this.W] && D[k + s] === 9999) { D[k + s] = D[k] + 1; q.push(k + s); } } return D; }
@@ -48,7 +52,7 @@
       const T = b === null ? me : this.dist(b % W, b / W | 0); o.sort((p, q) => { const f = (d) => { const c = Math.min(99, ...cats.map((D) => D[at(d)])); return T[at(d)] + (this.pw > 0.8 ? 0 : c < 5 ? (5 - c) * 14 : 0); }; return f(p) - f(q); }); a.w = o[0];
     }
     drop(i) { if (this.a[i].m) this.finish('La souris a filé : les chats gagnent !'); }
-    view() { return { W: this.W, H: this.H, g: this.g.map((r) => r.join('')).join(''), d: [...this.dot], pp: [...this.pep], p: this.a.map((a) => ({ i: a.i, x: U.r2(a.x), y: U.r2(a.y), d: a.d, m: a.m ? 1 : 0, z: a.dead > 0 ? 1 : 0 })), w: U.r1(this.pw) }; }
+    view() { return { W: this.W, H: this.H, cx: this.cx, cy: this.cy, g: this.g.map((r) => r.join('')).join(''), d: [...this.dot], pp: [...this.pep], p: this.a.map((a) => ({ i: a.i, x: U.r2(a.x), y: U.r2(a.y), d: a.d, m: a.m ? 1 : 0, z: a.dead > 0 ? 1 : 0 })), w: U.r1(this.pw) }; }
   }
   GM.engine('souris', {
     create: (c, P) => new G(c, P), lerp: ['p'], jump: 2.5, hud: 'left', pads: 'UDLR', pad4: true, board: ['mapSize'],
@@ -74,7 +78,7 @@
           c.beginPath();
           for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!wl(x, y)) continue; for (let d = 0; d < 4; d++) { const X = x + DX[d], Y = y + DY[d]; if (X < 0 || Y < 0 || X >= W || Y >= H || wl(X, Y)) continue; const px = x * S + (d === 3 ? S - 3 : 3), py = y * S + (d === 1 ? S - 3 : 3); c.moveTo(px, py); if (d < 2) c.lineTo(px + S - 6, py); else c.lineTo(px, py + S - 6); } }
           c.lineCap = 'square'; c.strokeStyle = 'rgba(214,60,255,.28)'; c.lineWidth = 8; c.stroke(); c.strokeStyle = '#d63cff'; c.lineWidth = 2.5; c.stroke();
-          c.strokeStyle = '#3dffb0'; c.lineWidth = 2; c.strokeRect((W / 2 - 2.5) * S, (H / 2 - 1.1) * S, 5 * S, 2.2 * S);
+          c.strokeStyle = '#3dffb0'; c.lineWidth = 2; c.strokeRect((g.cx - 2) * S, (g.cy + 0.5 - 1.1) * S, 5 * S, 2.2 * S);
           // miettes (petits éclats) et piments qui pulsent
           c.fillStyle = '#ffd23f'; for (const k of g.d) { const x = k % W * S + S / 2, y = (k / W | 0) * S + S / 2; c.fillRect(x - 3, y - 2, 5, 5); c.fillRect(x + 2, y - 4, 2, 2); }
           for (const k of g.pp) { const x = k % W * S + S / 2, y = (k / W | 0) * S + S / 2, z = 3 + Math.sin(t * 7) * 0.5; c.fillStyle = 'rgba(255,61,110,.3)'; U.circ(c, x, y, 13 + Math.sin(t * 7) * 3); c.fill(); c.fillStyle = '#ff3d6e'; for (const [i, j] of [[0, -2], [0, -1], [1, -1], [0, 0], [1, 0], [-1, 1], [0, 1], [-2, 2], [-1, 2]]) c.fillRect(x + i * z - 1, y + j * z, z + 0.3, z + 0.3); c.fillStyle = '#3dffb0'; c.fillRect(x - 1, y - 3 * z, z, z); }
