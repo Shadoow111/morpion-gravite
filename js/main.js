@@ -50,8 +50,17 @@
   let lastMsg = 0;
   let lastViewer = 0;
 
+  let enAttente = null, morpRj = null, morpRec = null;
+  const revoit = () => GM.Arcade.rejeu || !!morpRj;
+  function finRejeu() { const id = enAttente; enAttente = null; if (!id || !sess) return; show(id); if (id === 'lobby') renderLobby(); }
+  function finMorp(muet) { const j = morpRj; morpRj = null; if (j) j.ferme(true); if (!muet) { hudSig = ''; finRejeu(); } }
+
   function show(id) {
+    // quelqu'un revoit la partie : l'écran suivant attend qu'il ait fini
+    enAttente = null;
+    if (sess && revoit() && (id === 'lobby' || id === 'hub')) { enAttente = id; return; }
     if (id === 'lobby') id = lobbyId();
+    if (morpRj) finMorp(true);
     if (id !== 'arcade') GM.Arcade.close();
     for (const s of ['hub', 'lobby', 'lobbyMorpion', 'game', 'arcade']) byId(s).hidden = s !== id;
     if (id !== 'game') byId(id).scrollTop = 0;
@@ -72,7 +81,7 @@
 
   function endSession() {
     if (sess && sess.net) sess.net.close();
-    sess = null;
+    sess = null; if (morpRj) finMorp(true); morpRec = null;
     $('over').hidden = true;
     GM.Arcade.close();
     closeModal();
@@ -138,7 +147,7 @@
     });
   }
   function readName() { if (byId('meName').value) ME.name = cleanName(byId('meName').value, ME.name); saveMe(); }
-  function refresh() { if (!sess) return; if (!byId('hub').hidden) renderParty(); else if (sess.phase === 'lobby') renderLobby(); }
+  function refresh() { if (!sess) return; finBoutons(); if (byId('tourBox') && sess.kind === 'host' && sess.planN !== tourN()) openTour(); if (!byId('hub').hidden) renderParty(); else if (sess.phase === 'lobby') renderLobby(); }
 
   /** Clic sur une vignette : l'hôte d'une partie privée choisit le jeu, sinon on part en partie rapide. */
   function pick(game) {
@@ -158,8 +167,18 @@
     pick(game);
   }
 
+  /** Derniers réglages de l'hôte pour ce jeu (ceux d'origine en partie publique). */
+  function reglages(game) {
+    let saved = {};
+    if (!sess.pub) try { saved = JSON.parse(localStorage.getItem('mg-set-' + game.id) || '{}') || {}; } catch (e) { /* réglages illisibles : valeurs par défaut */ }
+    const st = GM.gameDefaults(game, saved.mode);
+    // réglages enregistrés avant « Au hasard » : la carte n'avait pas été choisie exprès
+    for (const p of game.params) if (saved[p.k] !== undefined && (saved.hz || !p.carte)) st[p.k] = GM.cleanParam(p, saved[p.k]);
+    return st;
+  }
   function chooseGame(game) {
     if (!sess || sess.kind !== 'host') return;
+    sess.tour = null;
     sess.gameId = game.id;
     sess.solo = new Set(); sess.cdAt = 0;
     sess.seats = [];
@@ -168,11 +187,7 @@
       if (sess.pub) resizeSeats(game.max);
       else { sess.settings.count = Math.min(8, Math.max(sess.settings.count, sess.members.filter((m) => !m.manualSpec).length)); resizeSeats(sess.settings.count); initSettingsForm(); }
     } else {
-      let saved = {};
-      if (!sess.pub) try { saved = JSON.parse(localStorage.getItem('mg-set-' + game.id) || '{}') || {}; } catch (e) { /* réglages illisibles : valeurs par défaut */ }
-      sess.settings = GM.gameDefaults(game, saved.mode);
-      // réglages enregistrés avant « Au hasard » : la carte n'avait pas été choisie exprès
-      for (const p of game.params) if (saved[p.k] !== undefined && (saved.hz || !p.carte)) sess.settings[p.k] = GM.cleanParam(p, saved[p.k]);
+      sess.settings = reglages(game);
       const mode = GM.modeOf(game, sess.settings);
       resizeSeats(sess.pub ? game.max : mode.n || Math.min(game.max, Math.max(game.reco, sess.members.filter((m) => !m.manualSpec).length)));
       if (!sess.pub) buildSettingsForm();
@@ -185,6 +200,7 @@
   /** Retour à la grille avec tout le monde, pour choisir un autre jeu. */
   function changeGame() {
     if (!sess || sess.kind !== 'host' || sess.pub) return;
+    sess.tour = null;
     if (sess.phase === 'game') { sess.phase = 'lobby'; sess.game = null; sess.view = null; sess.seatMap = {}; }
     sess.gameId = null;
     sess.seats = [];
@@ -223,6 +239,7 @@
   /** Joueurs nécessaires pour que le compte à rebours démarre. */
   const needed = (g, st) => GM.modeOf(g, st).n || g.reco;
   function publicTick() {
+    if (sess && sess.kind === 'host' && sess.tour) tourTick();
     if (!sess || sess.kind !== 'host' || !sess.pub || !sess.gameId) return;
     const now = Date.now();
     if (sess.phase === 'game') {
@@ -356,7 +373,7 @@
       pub: sess.pub, cd: sess.cdAt ? Math.max(0, sess.cdAt - Date.now()) : 0, solo: [...sess.solo],
       members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, skin: m.skin || '', isHost: !!m.isHost, muted: isMuted(m), camp: m.camp >= 0 ? m.camp : -1 })),
       seats: sess.seats.map((s, i) => Object.assign({ kind: s.kind, id: s.id, team: s.team, lv: s.lv }, seatPlayer(s, i))),
-      seatMap: sess.seatMap, gameId: sess.gameId,
+      seatMap: sess.seatMap, gameId: sess.gameId, rev: [...sess.rev || []], tour: tourPublic(),
     };
   }
 
@@ -417,6 +434,8 @@
       mm.skin = cleanSkin(m.skin);
       broadcastRoom();
     } else if (m.t === 'solo') wantBots(id);
+    else if (m.t === 'rev') voteRev(id);
+    else if (m.t === 'react') { const mm = member(id), now = Date.now(); if (!isMuted(mm) && now - (mm.rt || 0) > 300) { mm.rt = now; postReact(mm.name, mm.color, m.e); } }
     else if (m.t === 'camp') choisirCamp(id, m.v);
     else if (m.t === 'adm') adminApply(m, sess.seatMap[id]);
     else if (m.t === 'act' && sess.game && m.a) {
@@ -517,6 +536,7 @@
   function startGame() {
     if (!sess || sess.kind !== 'host') return;
     if (!sess.gameId) return;
+    sess.rev = new Set();
     if (sess.pub) {
       // Seuls les présents jouent ; des bots complètent si on a renoncé à attendre
       const g = GM.GAME_BY_ID[sess.gameId], n = Math.max(sess.members.length, needed(g, sess.settings));
@@ -565,7 +585,7 @@
     sess.seatMap = {};
     const order = GM.U.shuffle(sess.seats.map((_, i) => i));
     const players = order.map((si, k) => {
-      const s = sess.seats[si], p = seatPlayer(s, si), o = { name: p.name, color: p.color, skin: p.skin, sym: si % 8, team: s.team || 0, type: 'bot', lv: s.kind === 'bot' ? s.lv : undefined };
+      const s = sess.seats[si], p = seatPlayer(s, si), o = { name: p.name, color: p.color, skin: p.skin, sym: si % 8, si, team: s.team || 0, type: 'bot', lv: s.kind === 'bot' ? s.lv : undefined };
       if (s.kind === 'member') { sess.seatMap[s.id] = k; o.type = s.id === 'host' ? 'human' : 'online'; }
       return o;
     });
@@ -574,6 +594,7 @@
     sess.game = new GM.ArcadeHost(def, cfg, players);
     sess.gameNo = (sess.gameNo || 0) + 1;
     broadcastRoom();
+    if (sess.tour) sess.game.say(`Tournoi, épreuve ${sess.tour.k + 1} sur ${sess.tour.l.length} : ${g.nom}`);
     if (sess.campMsg) { sess.game.say(sess.campMsg); sess.campMsg = ''; }
     if (sess.net) sess.net.broadcast(arcadeStart());
     enterArcade(cfg, sess.game.publicPlayers());
@@ -589,16 +610,92 @@
       send: (a) => { if (sess !== my) return; if (host) { if (my.game) my.game.handle(a, me); } else my.net.send({ t: 'act', a }); },
       local: host ? () => my.game && my.game.snapshot(me) : null,
     });
-    byId('aAgain').hidden = byId('aLobby').hidden = !host || sess.pub;
-    byId('aChange').hidden = !host || sess.pub;
-    byId('aWait').hidden = host && !sess.pub;
-    byId('aWait').textContent = sess.pub ? 'Retour au salon dans quelques secondes…' : 'En attente de l’hôte…';
+    finBoutons();
     byId('aRoom').hidden = !host || sess.pub;
     byId('aAdmin').hidden = !adminOn;
   }
 
+  /* ---------- Fin de partie : revanche, tournoi ---------- */
+  /** Joueurs présents dans la partie qui vient de finir (les spectateurs ne votent pas). */
+  const revJoueurs = (room) => Object.keys(room.seatMap || {}).filter((id) => room.members.some((m) => m.id === id));
+  function voteRev(id) {
+    if (!sess || sess.phase !== 'game' || sess.tour || sess.seatMap[id] == null || sess.rev.has(id)) return;
+    if (!(isMorpion() ? sess.view && sess.view.phase === 'over' : sess.game && sess.game.g.over)) return;
+    sess.rev.add(id); const l = revJoueurs(roomPublic());
+    if (sess.pub && sess.endAt) sess.endAt = Math.max(sess.endAt, Date.now() + 10000);
+    if (l.every((x) => sess.rev.has(x))) { if (sess.pub) for (const p of GM.GAME_BY_ID[sess.gameId].params || []) if (p.k === 'nbCherche') sess.settings[p.k] = p.def; startGame(); } else { broadcastRoom(); postFin(`${member(id).name} veut une revanche`, id); }
+  }
+  /** Petite annonce chez tous ceux qui sont sur l'écran de fin. */
+  function postFin(t) { if (sess.net) sess.net.broadcast({ t: 'annonce', x: t }); GM.Arcade.toast(t); }
+  /** Revanche : l'hôte d'une partie privée relance tout de suite, les autres la proposent. */
+  function revanche() {
+    if (!sess) return; const host = sess.kind === 'host';
+    if (sess.tour && host) return sess.tour.fini ? openTour() : sess.tour.fait ? tourSuivant() : undefined;
+    if (host && !sess.pub) return startGame();
+    if (host) voteRev('host'); else sess.net.send({ t: 'rev' });
+  }
+  /** Boutons des deux écrans de fin (jeux du catalogue et Morpion). */
+  function finBoutons() {
+    if (!sess) return; const room = currentRoom(), host = sess.kind === 'host', T = room && room.tour, me = myMemberId(); if (!room) return;
+    const l = revJoueurs(room), rev = (room.rev || []).filter((x) => l.includes(x)), moi = rev.includes(me), joue = l.includes(me), seul = host && !sess.pub, n = rev.length && l.length > 1 ? ` (${rev.length}/${l.length})` : '';
+    const txt = T ? (T.fini ? 'Nouveau tournoi' : `Épreuve suivante : ${T.next || ''}`) : seul ? 'Revanche' + n : moi ? `Revanche demandée${n}` : rev.length ? `Accepter la revanche${n}` : 'Revanche';
+    for (const id of ['aAgain', 'againBtn']) { const b = $(id); b.textContent = txt; b.hidden = T ? !host || !T.fait : !seul && !joue; b.disabled = !T && !seul && moi; }
+    byId('aLobby').hidden = !seul || !!T; $('toLobbyBtn').hidden = !seul; $('toLobbyBtn').textContent = T ? 'Arrêter le tournoi' : 'Retour au salon'; byId('aChange').hidden = !seul; byId('aChange').textContent = T && !T.fini ? 'Arrêter le tournoi' : T ? 'Retour aux jeux' : 'Changer de jeu';
+    const w = T ? (host || T.fini ? '' : 'L’hôte lance l’épreuve suivante…') : sess.pub ? (rev.length ? 'La revanche part quand tout le monde l’accepte.' : 'Retour au salon dans quelques secondes…') : host ? '' : 'En attente de l’hôte…';
+    for (const id of ['aWait', 'overWait']) { $(id).textContent = w; $(id).hidden = !w; }
+    for (const id of ['aTour', 'overTour']) byId(id).innerHTML = T && T.fait ? `<h3>${T.fini ? 'Classement final du tournoi' : `Classement après ${T.k + 1} épreuve${T.k ? 's' : ''} sur ${T.n}`}</h3><ol>${T.rows.map((x, i) => `<li style="--c:${x.color}"><em>${T.fini && i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</em><i>${esc(x.skin)}</i><span>${esc(x.name)}</span><small>+${x.gain}</small><b>${x.pts}</b></li>`).join('')}</ol>` : '';
+  }
+
+  const tourN = () => sess.members.filter((m) => !m.manualSpec).length;
+  /** Fenêtre de l'hôte : cinq épreuves dans l'ordre, parmi les jeux possibles à ce nombre de joueurs. */
+  function openTour() {
+    if (!sess || sess.kind !== 'host' || sess.pub) return;
+    const Q = sess.plan = sess.plan || { bots: tourN() < 2 ? 1 : 0, l: [] }, NB = GM.Tournoi.NB, h = tourN(), n = Math.min(24, h + Q.bots), L = GM.Tournoi.jeux(n);
+    const avant = Q.l.length; Q.l = Q.l.filter((e) => L.some((g) => g.id === e.id)); for (const e of Q.l) { const g = GM.GAME_BY_ID[e.id]; if (!g.special) { const M = GM.Tournoi.modes(g, n); if (!M.some((m) => m.v === e.mode)) e.mode = (M.find((m) => m.v === reglages(g).mode) || M[0]).v; } }
+    const ajoute = (g) => { if (Q.l.length < NB) { const M = g.special ? [] : GM.Tournoi.modes(g, n), s = g.special ? '' : reglages(g).mode; Q.l.push({ id: g.id, mode: M.length ? (M.find((m) => m.v === s) || M[0]).v : '' }); } };
+    const top = $('modal').hidden ? 0 : (byId('tourListe') || {}).scrollTop || 0;
+    openModal(`<div id="tourBox"><h3>Tournoi</h3><p class="hint">Choisis ${NB} épreuves dans l’ordre, le même jeu peut revenir. Chaque place rapporte des points : 10, 7, 5, 3, 2, 1.</p>
+      <p class="tour-n"><b>${h}</b> joueur${h > 1 ? 's' : ''} et <button type="button" class="mini" data-b="-1" ${Q.bots ? '' : 'disabled'} aria-label="Un bot de moins">−</button> <b>${Q.bots}</b> bot${Q.bots > 1 ? 's' : ''} <button type="button" class="mini" data-b="1" aria-label="Un bot de plus">+</button> <span>${L.length} jeux possibles à ${n}</span></p>
+      <ol class="tour-l">${Array.from({ length: NB }, (_, i) => { const e = Q.l[i]; if (!e) return `<li class="vide">${i === Q.l.length ? 'Choisis un jeu ci-dessous' : ''}</li>`; const g = GM.GAME_BY_ID[e.id], M = g.special ? [] : GM.Tournoi.modes(g, n); return `<li><b>${esc(g.nom)}</b>${M.length > 1 ? `<select data-i="${i}" aria-label="Mode">${M.map((m) => `<option value="${m.v}"${m.v === e.mode ? ' selected' : ''}>${esc(m.l)}</option>`).join('')}</select>` : ''}<button type="button" class="mini" data-h="${i}" ${i ? '' : 'disabled'} title="Plus tôt">↑</button><button type="button" class="mini" data-x="${i}" title="Retirer">✕</button></li>`; }).join('')}</ol>
+      ${Q.l.length < avant ? '<p class="hint">Les jeux impossibles à ce nombre de joueurs ont été retirés.</p>' : ''}
+      <div id="tourListe" class="tour-g">${L.map((g) => `<button type="button" data-g="${g.id}" style="--bg:${g.bg}" ${Q.l.length >= NB ? 'disabled' : ''}>${GM.Hub.art(g)}<span>${esc(g.nom)}</span></button>`).join('')}</div>
+      <div class="actions"><button type="button" class="ghost" id="tourNon">Annuler</button><button type="button" class="ghost" id="tourHasard" ${Q.l.length >= NB ? 'disabled' : ''}>Compléter au hasard</button><button type="button" class="big" id="tourGo" ${Q.l.length < NB ? 'disabled' : ''}>Lancer le tournoi</button></div></div>`);
+    const box = byId('tourBox'); byId('tourListe').scrollTop = top; sess.planN = h;
+    box.onclick = (e) => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+      if (d.b) Q.bots = Math.max(0, Math.min(23, Q.bots + +d.b)); else if (d.g) ajoute(GM.GAME_BY_ID[d.g]); else if (d.x) Q.l.splice(+d.x, 1); else if (d.h) { const i = +d.h;[Q.l[i - 1], Q.l[i]] = [Q.l[i], Q.l[i - 1]]; }
+      else if (b.id === 'tourHasard') while (Q.l.length < NB) { const neuf = L.filter((g) => !Q.l.some((x) => x.id === g.id)); ajoute(GM.U.pick(neuf.length ? neuf : L)); } else if (b.id === 'tourNon') return closeModal(); else if (b.id === 'tourGo') { closeModal(); sess.tour = { l: Q.l.map((x) => Object.assign({}, x)), k: -1, bots: Q.bots, pts: {}, fait: true }; return tourSuivant(); } else return;
+      openTour();
+    };
+    box.onchange = (e) => { if (e.target.dataset.i) Q.l[+e.target.dataset.i].mode = e.target.value; };
+  }
+  /** Épreuve suivante : les présents jouent, des bots complètent si le jeu en demande plus. */
+  function tourSuivant() {
+    const T = sess.tour; if (!T || !T.fait || T.k + 1 >= T.l.length) return; T.k++; T.fait = false; T.gain = {};
+    const e = T.l[T.k], g = GM.GAME_BY_ID[e.id]; sess.phase = 'lobby'; sess.game = null; sess.view = null; sess.seatMap = {}; sess.gameId = g.id;
+    if (g.special) sess.settings = loadSettings(); else { sess.settings = reglages(g); sess.settings.mode = e.mode; }
+    const m = g.special ? {} : GM.modeOf(g, sess.settings), max = m.n || g.max, J = sess.members.filter((x) => !x.manualSpec).slice(0, max), n = Math.min(max, Math.max(m.n || (g.special ? 2 : g.min), J.length + T.bots));
+    sess.seats = J.map((x) => ({ kind: 'member', id: x.id })); for (let k = 1; sess.seats.length < n; k++) sess.seats.push({ kind: 'bot', name: `Bot ${k}` });
+    if (g.special) { const R = GM.RECO[n]; Object.assign(sess.settings, { count: n, cols: R.cols, rows: R.rows, winCount: R.win }); initSettingsForm(); }
+    fixTeams(true); startGame();
+  }
+  /** Fin d'une épreuve : on compte les points une seule fois. */
+  function tourTick() {
+    const T = sess.tour; if (T.fait || sess.phase !== 'game') return; const cle = (s, i) => (s.kind === 'member' ? s.id : s.kind === 'bot' ? s.name : 'x' + i); let P, pts;
+    if (isMorpion()) { const v = sess.view; if (!v || v.phase !== 'over') return; P = v.players.map((p) => ({ name: p.name, color: p.color, skin: '', si: p.sym })); pts = P.map((_, i) => (v.draw ? 7 : i === v.winner ? 10 : 5)); }
+    else { const G = sess.game && sess.game.g; if (!G || !G.over) return; P = sess.game.players; pts = GM.Tournoi.points(sess.game.def, sess.game.cfg, P, G.sc, G.over); }
+    T.fait = true; T.fini = T.k + 1 >= T.l.length; for (const k in T.pts) T.pts[k].gain = 0;
+    P.forEach((p, i) => { const k = cle(sess.seats[p.si] || { kind: 'x' }, p.si), o = T.pts[k] || (T.pts[k] = { pts: 0 }); Object.assign(o, { name: p.name, color: p.color, skin: p.skin || '', gain: pts[i] }); o.pts += pts[i]; });
+    broadcastRoom();
+  }
+  function tourPublic() {
+    const T = sess.tour; if (!T) return null;
+    return { k: T.k, n: T.l.length, fait: T.fait, fini: !!T.fini, next: T.l[T.k + 1] ? GM.GAME_BY_ID[T.l[T.k + 1].id].nom : '', rows: Object.values(T.pts).map((o) => ({ name: o.name, color: o.color, skin: o.skin, pts: o.pts, gain: o.gain || 0 })).sort((a, b) => b.pts - a.pts).slice(0, 24) };
+  }
+
   function hostBackToLobby() {
     if (!sess || sess.kind !== 'host') return;
+    sess.tour = null;
     sess.phase = 'lobby';
     sess.game = null;
     sess.view = null;
@@ -940,9 +1037,10 @@
     if (!on) return;
     const room = currentRoom(), host = sess.kind === 'host', me = myMemberId();
     box.innerHTML = `<div class="p-head"><h2>${room.code ? `Partie <span>${esc(room.code)}</span>` : room.offline ? 'Partie hors ligne' : 'Création…'}</h2>
-      ${room.code ? '<button type="button" id="pCopy" class="dark">Copier le lien</button>' : ''}${host ? `<label class="p-pass">Mot de passe <input id="pPass" maxlength="32" placeholder="Aucun" autocomplete="off" value="${esc(sess.password)}"></label>` : ''}<button type="button" id="pQuit" class="ghost">Quitter la partie</button></div>
+      ${room.code ? '<button type="button" id="pCopy" class="dark">Copier le lien</button>' : ''}${host ? '<button type="button" id="pTour" class="dark">🏆 Tournoi</button>' : ''}${host ? `<label class="p-pass">Mot de passe <input id="pPass" maxlength="32" placeholder="Aucun" autocomplete="off" value="${esc(sess.password)}"></label>` : ''}<button type="button" id="pQuit" class="ghost">Quitter la partie</button></div>
       <ul class="p-list">${room.members.map((m) => `<li style="--c:${cleanColor(m.color, '#888888')}"><span class="dot">${esc(m.skin || '')}</span><span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${m.id === me ? '<span class="badge you">toi</span>' : ''}${host ? `<button type="button" class="mini" data-act="spec" data-id="${m.id}">${member(m.id).manualSpec ? '→ Joueur' : '→ Spectateur'}</button>` + (m.isHost ? '' : muteBtn(member(m.id)) + `<button type="button" class="mini warn" data-act="kick" data-id="${m.id}">Exclure</button><button type="button" class="mini danger" data-act="ban" data-id="${m.id}">Bannir</button>`) : ''}</li>`).join('')}</ul>`;
     byId('pQuit').onclick = () => backToMenu();
+    if (byId('pTour')) byId('pTour').onclick = openTour;
     if (byId('pCopy')) byId('pCopy').onclick = () => copyText(location.origin + location.pathname + '?join=' + room.code, byId('pCopy'));
     if (byId('pPass')) byId('pPass').onchange = (e) => { sess.password = e.target.value.trim(); };
     box.querySelectorAll('.mini').forEach((b) => (b.onclick = () => {
@@ -1131,6 +1229,8 @@
       if (!m.room || !Array.isArray(m.room.members) || !Array.isArray(m.room.seats)) return;
       for (const l of [m.room.members, m.room.seats]) for (const p of l) if (p) p.skin = cleanSkin(p.skin);
       if (!sess.pub && sess.room && sess.room.gameId !== m.room.gameId) sess.cdAt = 0;
+      m.room.rev = Array.isArray(m.room.rev) ? m.room.rev.map(String) : [];
+      const T = m.room.tour; m.room.tour = T && typeof T === 'object' && Array.isArray(T.rows) ? { k: T.k | 0, n: T.n | 0, fait: !!T.fait, fini: !!T.fini, next: String(T.next || '').slice(0, 40), rows: T.rows.slice(0, 24).map((x) => ({ name: cleanName(x && x.name, '?'), color: cleanColor(x && x.color, '#888888'), skin: cleanSkin(x && x.skin), pts: x.pts | 0, gain: x.gain | 0 })) } : null;
       sess.room = m.room;
       sess.myId = m.you;
       sess.myIdx = m.room.seatMap && m.room.seatMap[m.you] != null ? m.room.seatMap[m.you] : -1;
@@ -1138,6 +1238,7 @@
       hudSig = '';
       if (first) setMsg('');
       if (first && !sess.pub) { history.replaceState(null, '', location.pathname + '?join=' + sess.code); }
+      finBoutons();
       if (m.room.phase === 'lobby') {
         sess.view = null;
         if (!sess.gameId) { show('hub'); return; }
@@ -1166,11 +1267,14 @@
       if (sess.room && sess.room.phase === 'game' && (wasNone || $('game').hidden)) enterGame();
     } else if (m.t === 'prank') doPrank(m.kind, m.from);
     else if (m.t === 'chat' && m.m) addChat(m.m);
+    else if (m.t === 'react') showReact(cleanName(m.n, '?'), cleanColor(m.c, '#ffffff'), m.e);
+    else if (m.t === 'annonce') { GM.Arcade.toast(String(m.x || '').slice(0, 80)); if (!$('game').hidden) toast(String(m.x || '').slice(0, 80)); }
     else if (m.t === 'muted') { sess.muted = !!m.on; chatInputState(); if (m.on) toast('L’hôte t’a rendu muet dans le chat'); }
     else if (m.t === 'chatlog' && Array.isArray(m.list)) { sess.chat = []; $('chatLog').innerHTML = ''; for (const x of m.list) addChat(x, true); }
   }
 
   function enterGame() {
+    if (morpRj) finMorp(true); morpRec = new GM.Rec();
     hudSig = '';
     shown = null;
     lerp = null;
@@ -1290,7 +1394,7 @@
   function resetChat() {
     chatUnread = 0;
     $('chatLog').innerHTML = '';
-    $('chatBadge').hidden = true;
+    $('chatBadge').hidden = true; $('chatNotif').innerHTML = ''; $('chatToggle').classList.remove('ping'); titre();
     $('chatPanel').hidden = true;
     $('chat').hidden = true;
     $('chatInput').disabled = false;
@@ -1314,9 +1418,26 @@
       chatUnread++;
       $('chatBadge').textContent = chatUnread > 9 ? '9+' : chatUnread;
       $('chatBadge').hidden = false;
-      if (!$('game').hidden) toast(`💬 ${m.name} : ${text.slice(0, 60)}`);
-      else if (!byId('arcade').hidden) GM.Arcade.toast(`💬 ${m.name} : ${text.slice(0, 60)}`);
+      chatNotif(m.name, cleanColor(m.color, '#ffffff'), text);
     }
+    titre();
+  }
+  /** Message reçu chat fermé : carte à côté du bouton, qui tremble jusqu'à l'ouverture, avec un petit son. */
+  function chatNotif(name, color, text) {
+    const box = $('chatNotif'), d = document.createElement('button'); d.type = 'button'; d.style.setProperty('--c', color); d.innerHTML = `<b>${esc(name)}</b><span>${esc(text.length > 140 ? text.slice(0, 140) + '…' : text)}</span>`;
+    d.onclick = () => { if ($('chatPanel').hidden) $('chatToggle').onclick(); }; box.append(d); while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => d.classList.add('out'), 7000); setTimeout(() => d.remove(), 7400); const t = $('chatToggle'); t.classList.remove('ping'); void t.offsetWidth; t.classList.add('ping'); GM.sfx('message');
+  }
+  /** Onglet en arrière-plan : le nombre de messages non lus passe dans le titre. */
+  const TITRE = document.title; let horsVue = 0;
+  function titre() { if (document.hidden && sess) { horsVue++; document.title = `(${horsVue}) Nouveau message · ${TITRE}`; } else { horsVue = 0; document.title = TITRE; } }
+
+  /* ---------- Réactions rapides ---------- */
+  const REACTS = [['👍', 'Bien joué'], ['😂', 'Mort de rire'], ['😮', 'Oh !'], ['😭', 'Snif'], ['😡', 'Grr'], ['🔥', 'En feu'], ['🎉', 'Bravo'], ['💀', 'Je suis mort'], ['🐌', 'Allez !'], ['❤️', 'Merci']];
+  function postReact(name, color, e) { if (!Number.isInteger(e) || !REACTS[e]) return; showReact(name, color, e); if (sess.net) sess.net.broadcast({ t: 'react', n: name, c: color, e }); }
+  function showReact(name, color, e) {
+    if (!REACTS[e]) return; const d = document.createElement('div'), box = byId('reacts'); d.className = 'react'; d.style.setProperty('--c', color); d.style.left = `${8 + Math.random() * 74}%`; d.innerHTML = `<b>${REACTS[e][0]}</b><span>${esc(name)}</span>`;
+    box.append(d); while (box.children.length > 14) box.firstChild.remove(); setTimeout(() => d.remove(), 3200); GM.sfx('pop');
   }
   /** Côté hôte : ajoute et diffuse un message. */
   function postChat(name, color, text) {
@@ -1333,10 +1454,13 @@
     $('chatInput').placeholder = muted ? 'L’hôte t’a rendu muet' : 'Écris un message…';
   }
   function initChat() {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { horsVue = 0; document.title = TITRE; } });
+    $('chatReacts').innerHTML = REACTS.map(([x, t], i) => `<button type="button" data-e="${i}" title="${t}" aria-label="Réaction : ${t}">${x}</button>`).join('');
+    let dernier = 0; $('chatReacts').onclick = (ev) => { const b = ev.target.closest('button'); if (!b || !sess || sess.muted || Date.now() - dernier < 350) return; dernier = Date.now(); const e = +b.dataset.e; if (sess.kind === 'host') postReact(ME.name, ME.color, e); else if (sess.net) sess.net.send({ t: 'react', e }); };
     $('chatToggle').onclick = () => {
       const open = $('chatPanel').hidden;
       $('chatPanel').hidden = !open;
-      if (open) { chatUnread = 0; $('chatBadge').hidden = true; $('chatInput').focus(); $('chatLog').scrollTop = $('chatLog').scrollHeight; }
+      if (open) { chatUnread = 0; $('chatNotif').innerHTML = ''; $('chatToggle').classList.remove('ping'); $('chatBadge').hidden = true; $('chatInput').focus(); $('chatLog').scrollTop = $('chatLog').scrollHeight; }
     };
     $('chatForm').onsubmit = (e) => {
       e.preventDefault();
@@ -1454,8 +1578,9 @@
     const leave = () => backToMenu();
     $('quitBtn').onclick = leave;
     $('menuBtn2').onclick = leave;
-    $('againBtn').onclick = startGame;
-    $('toLobbyBtn').onclick = hostBackToLobby;
+    $('againBtn').onclick = revanche;
+    $('overReplay').onclick = () => { if (!morpRec || morpRj) return; morpRj = new GM.Rejeu(morpRec, true, () => finMorp()); $('over').hidden = true; };
+    $('toLobbyBtn').onclick = () => (sess && sess.tour ? changeGame() : hostBackToLobby());
     $('roomBtn').onclick = openRoomPanel;
     $('cheatBtn').onclick = () => { if (sess && amAdmin(sess.view)) openCheat(); };
     $('forceBtn').onclick = () => { if (sess && sess.kind === 'host' && sess.game) sess.game.forceEnd(); };
@@ -1463,7 +1588,7 @@
     byId('lobbyStart').onclick = byId('lobbyStartM').onclick = startGame;
     byId('lobbyChange').onclick = byId('lobbyChangeM').onclick = byId('aChange').onclick = changeGame;
     byId('lobbySolo').onclick = () => { if (!sess) return; if (sess.kind === 'host') wantBots('host'); else sess.net.send({ t: 'solo' }); };
-    byId('aAgain').onclick = startGame;
+    byId('aAgain').onclick = revanche;
     byId('aLobby').onclick = hostBackToLobby;
     byId('aRoom').onclick = openRoomPanel;
     byId('aAdmin').onclick = adminPanel;
@@ -1742,9 +1867,7 @@
     if (v.phase === 'over') {
       $('over').hidden = false;
       $('overTitle').innerHTML = v.draw ? 'Match nul' : `<span class="sym" style="--c:${v.players[v.winner].color}">${SYM[v.players[v.winner].sym]}</span> ${esc(v.players[v.winner].name)} gagne`;
-      $('againBtn').hidden = sess.kind !== 'host';
-      $('toLobbyBtn').hidden = sess.kind !== 'host';
-      $('overWait').hidden = sess.kind === 'host';
+      if (morpRec) morpRec.note(v, v.turnCount, true); $('overReplay').hidden = !morpRec || !morpRec.bon; finBoutons();
     } else $('over').hidden = true;
   }
 
@@ -1819,8 +1942,9 @@
     last = ts;
     logic(performance.now());
     if (sess && sess.view && !$('game').hidden) {
+      if (morpRj) { const [A, L, k] = morpRj.avance(dt), m = new Map(L.bodies.map((b) => [b[0], b])); renderer.lastFx = 1e9; renderer.draw(Object.assign({}, A, { bodies: A.bodies.map((b) => { const o = m.get(b[0]); if (!o || Math.abs(o[1] - b[1]) + Math.abs(o[2] - b[2]) > 3) return b; const c = b.slice(); c[1] += (o[1] - b[1]) * k; c[2] += (o[2] - b[2]) * k; return c; }) }), { viewer: -1, aimX: null, canAim: false, targeting: false, selected: null, hoverId: null, preview: null }, dt); requestAnimationFrame(loop); return; }
       const v = sess.view;
-      hud(v);
+      hud(v); if (v.phase !== 'over' && morpRec) morpRec.note(v, v.turnCount);
       renderer.draw(displayView(v), {
         viewer: viewerIdx(v), aimX, canAim: myTurn(v), targeting: !!targeting,
         selected: targeting ? targeting.picked : null, hoverId, preview,
@@ -1844,7 +1968,7 @@
   }
 
   // Points d'entrée utilisés par le hub (hub.js)
-  GM.App = { pick, pickRandom, openModal, closeModal, code: (k) => codeKey('UDLR'.includes(k) ? k : null) };
+  GM.App = { pick, pickRandom, openModal, closeModal, code: (k) => codeKey('UDLR'.includes(k) ? k : null), finRejeu, finPartie: () => finBoutons() };
 
   window.addEventListener('DOMContentLoaded', () => {
     startBackgroundClock();

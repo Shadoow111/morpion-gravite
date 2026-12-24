@@ -97,7 +97,7 @@ kbd { font: inherit; font-weight: 700; font-size: 0.9em; border: 1.5px solid cur
 #acount { position: absolute; inset: 0; display: grid; place-items: center; font-size: min(38vh, 38vw); color: var(--ac); -webkit-text-stroke: 6px var(--bg); paint-order: stroke fill; pointer-events: none; z-index: 5; }
 #acount[hidden], #aover[hidden] { display: none; }
 #aover { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 60%, transparent); z-index: 6; padding: 14px; overflow: auto; }
-.aover-card { background: var(--bg); color: var(--fg); border: 4px solid var(--ac); border-radius: var(--rad); padding: 22px 28px; min-width: min(420px, 94vw); max-width: 640px; text-align: center; }
+.aover-card { background: var(--bg); color: var(--ofg, var(--fg)); border: 4px solid var(--ac); border-radius: var(--rad); padding: 22px 28px; min-width: min(420px, 94vw); max-width: 640px; text-align: center; }
 .aover-card h2 { margin: 0 0 12px; font-size: clamp(26px, 4.4vw, 42px); line-height: 1.12; color: var(--ac); }
 #aoverR { list-style: none; margin: 0; padding: 0; counter-reset: r; max-height: 40vh; overflow: auto; } #aoverR li { display: flex; gap: 10px; align-items: center; padding: 5px 10px; border-left: 6px solid var(--c); margin: 4px 0; font-size: 19px; counter-increment: r; } #aoverR li::before { content: counter(r) '.'; opacity: 0.6; } #aoverR i { font-style: normal; } #aoverR b { margin-left: auto; }
 .aover-card .actions { justify-content: center; } .aover-card button { font-family: inherit; border-radius: var(--rad); } .aover-card .big { background: var(--ac); color: var(--bg); box-shadow: none; }
@@ -259,3 +259,43 @@ body.inarcade:has(#apad:not([hidden])) #chat { bottom: auto; top: 96px; }
 @media (max-height: 560px) and (min-width: 700px) { .pk-salle { right: 290px; bottom: 56px; top: 30px; } .pk-actions { width: 280px; } }
 #arcade.g-poker #ainfo { top: calc(8px + var(--st)); right: 8px; bottom: auto; left: auto; }
 .pk-aide li { padding: 1px 4px; line-height: 1.15; } .pk-aide .pc.mini { flex-direction: row; height: 18px; gap: 1px; }
+
+/* ---------------- Réactions, notifications du chat ---------------- */
+#chatReacts { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
+#chatReacts button { border: 0; background: none; border-radius: 8px; padding: 4px 0; font-size: 19px; line-height: 1.2; }
+#chatReacts button:hover, #chatReacts button:focus-visible { background: #D5DBFA; }
+#reacts { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+.react { position: absolute; bottom: 12%; display: grid; justify-items: center; gap: 2px; animation: react 3.2s ease-out forwards; }
+.react b { font-size: clamp(44px, 7vw, 76px); line-height: 1; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45)); }
+.react span { background: rgba(20, 24, 58, 0.88); color: #fff; border-left: 5px solid var(--c); border-radius: 8px; padding: 2px 10px; font: 700 15px var(--font); }
+@keyframes react { 0% { transform: translateY(30px) scale(0.3); opacity: 0; } 12% { transform: translateY(0) scale(1.15); opacity: 1; } 20% { transform: translateY(-3vh) scale(1); } 75% { opacity: 1; } 100% { transform: translateY(-46vh); opacity: 0; } }
+#chatNotif { position: absolute; right: 0; bottom: calc(100% + 10px); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; width: min(340px, calc(100vw - 24px)); pointer-events: none; }
+#chatNotif button { pointer-events: auto; display: grid; gap: 2px; text-align: left; max-width: 100%; border: 3px solid var(--sun); border-left: 10px solid var(--c); background: var(--paper); color: var(--ink); border-radius: 14px; padding: 10px 14px; font: 500 17px/1.3 var(--font); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); animation: notif 0.35s cubic-bezier(0.2, 1.5, 0.5, 1); transition: opacity 0.35s; }
+#chatNotif button b { font-weight: 800; } #chatNotif button span { overflow-wrap: anywhere; } #chatNotif button.out { opacity: 0; }
+#chat:has(#chatPanel:not([hidden])) #chatNotif { display: none; }
+@keyframes notif { from { transform: translateX(60px) scale(0.8); opacity: 0; } }
+#chatToggle.ping { animation: ping 0.6s 3; } #chatToggle:has(#chatBadge:not([hidden])) { outline: 4px solid var(--rose); outline-offset: 2px; }
+@keyframes ping { 25% { transform: rotate(-16deg) scale(1.18); } 75% { transform: rotate(16deg) scale(1.18); } }
+body.inarcade:has(#apad:not([hidden])) #chatNotif { bottom: auto; top: calc(100% + 10px); }
+@media (pointer: coarse) { body.ingame:not(.inarcade) #chatNotif { bottom: auto; top: calc(100% + 10px); } #chatReacts { grid-template-columns: repeat(5, 1fr); } #chatReacts button { font-size: 24px; } }
+@media (prefers-reduced-motion: reduce) { .react { animation-timing-function: steps(2); } #chatToggle.ping, #chatNotif button { animation: none; } }
+
+/* ---------------- Rediffusion ---------------- */
+#rejeu { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 44; display: flex; align-items: center; gap: 6px; width: min(820px, calc(100vw - 20px)); background: rgba(16, 19, 44, 0.94); color: #fff; border: 2px solid var(--sun); border-radius: 14px; padding: 8px 12px; font: 700 15px var(--font); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+#rejeu > b { color: var(--sun); margin-right: 4px; } #rejeu input { flex: 1; min-width: 50px; accent-color: var(--sun); } #rejeu span { white-space: nowrap; min-width: 82px; text-align: center; font-variant-numeric: tabular-nums; }
+#rejeu button { border: 0; background: rgba(255, 255, 255, 0.14); color: #fff; border-radius: 9px; min-width: 38px; height: 38px; padding: 0 9px; font: inherit; } #rejeu button:hover { background: rgba(255, 255, 255, 0.3); } #rejeu .q { background: var(--sun); color: var(--ink); }
+body:has(#rejeu) #akeys, body:has(#rejeu) #atools, body:has(#rejeu) #apad { display: none !important; }
+@media (max-width: 640px) { #rejeu { flex-wrap: wrap; justify-content: center; } #rejeu > b { display: none; } #rejeu input { order: -1; flex: 1 0 70%; } #rejeu span { order: -1; } }
+
+/* ---------------- Tournoi ---------------- */
+.modal-card:has(#tourBox) { width: min(860px, 100%); }
+.tour-n { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; font-size: 17px; } .tour-n span { margin-left: auto; opacity: 0.75; }
+.tour-l { list-style: none; counter-reset: t; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.tour-l li { counter-increment: t; display: flex; align-items: center; gap: 8px; min-height: 44px; border: 2px solid var(--ink); border-radius: 12px; padding: 3px 8px; } .tour-l li::before { content: counter(t); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--sun); font-weight: 800; }
+.tour-l li b { flex: 1; } .tour-l li.vide { border-style: dashed; opacity: 0.6; } .tour-l select { max-width: 45%; border: 2px solid var(--ink); border-radius: 9px; padding: 5px; font: inherit; font-size: 15px; background: #fff; }
+.tour-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; max-height: 27vh; overflow: auto; padding: 3px; }
+.tour-g button { border: 0; border-radius: 12px; overflow: hidden; padding: 0; background: var(--bg); display: flex; flex-direction: column; color: var(--ink); } .tour-g svg { width: 100%; aspect-ratio: 16/8; display: block; } .tour-g span { background: #fff; flex: 1; width: 100%; padding: 5px 7px; font: 750 14px/1.15 var(--font); text-align: left; } .tour-g button:hover:not(:disabled), .tour-g button:focus-visible { outline: 4px solid var(--sun); } .tour-g button:disabled, #tourBox .big:disabled { opacity: 0.45; }
+.tour-c:empty { display: none; } .tour-c { margin: 14px 0; padding-top: 12px; border-top: 2px dashed currentColor; text-align: left; } .tour-c h3 { margin: 0 0 8px; text-align: center; font-size: 21px; } .tour-c ol { list-style: none; margin: 0; padding: 0; max-height: 34vh; overflow: auto; }
+.tour-c li { display: flex; align-items: center; gap: 10px; padding: 5px 10px; margin: 4px 0; border-left: 6px solid var(--c); font-size: 18px; } .tour-c em { font-style: normal; font-weight: 800; min-width: 26px; } .tour-c span { flex: 1; } .tour-c small { opacity: 0.8; }
+.aover-card .ghost { color: inherit; border-color: currentColor; }
+.aover-card button:disabled, .over-card button:disabled { opacity: 0.6; }

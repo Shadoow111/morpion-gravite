@@ -213,8 +213,10 @@
     <div id="over" hidden>
       <div class="over-card">
         <h2 id="overTitle"></h2>
+        <div id="overTour" class="tour-c"></div>
         <div class="actions">
-          <button id="againBtn" class="big">Rejouer</button>
+          <button id="againBtn" class="big">Revanche</button>
+          <button id="overReplay" class="ghost" hidden>Revoir la partie</button>
           <button id="toLobbyBtn" class="ghost">Retour au salon</button>
           <button id="menuBtn2" class="ghost">Quitter</button>
         </div>
@@ -259,8 +261,8 @@
   <div id="atoasts" aria-live="polite"></div>
   <div id="acount" hidden></div>
   <div id="aover" hidden><div class="aover-card">
-    <h2 id="aoverT"></h2><ol id="aoverR"></ol>
-    <div class="actions"><button type="button" id="aAgain" class="big">Rejouer</button><button type="button" id="aLobby" class="ghost">Réglages</button><button type="button" id="aChange" class="ghost">Changer de jeu</button><button type="button" id="aQuit2" class="ghost">Quitter</button></div>
+    <h2 id="aoverT"></h2><ol id="aoverR"></ol><div id="aTour" class="tour-c"></div>
+    <div class="actions"><button type="button" id="aAgain" class="big">Revanche</button><button type="button" id="aReplay" class="ghost" hidden>Revoir la partie</button><button type="button" id="aLobby" class="ghost">Réglages</button><button type="button" id="aChange" class="ghost">Changer de jeu</button><button type="button" id="aQuit2" class="ghost">Quitter</button></div>
     <p id="aWait" hidden></p>
   </div></div>
 </div>
@@ -269,13 +271,18 @@
 <div id="chat" hidden>
   <div id="chatPanel" hidden>
     <div id="chatLog" aria-live="polite"></div>
+    <div id="chatReacts" role="group" aria-label="Réactions rapides"></div>
     <form id="chatForm" autocomplete="off">
       <input id="chatInput" maxlength="200" placeholder="Écris un message…" aria-label="Message">
       <button type="submit">Envoyer</button>
     </form>
   </div>
+  <div id="chatNotif" role="status" aria-live="polite"></div>
   <button type="button" id="chatToggle" title="Chat" aria-label="Ouvrir le chat">💬<span id="chatBadge" hidden></span></button>
 </div>
+
+<!-- Réactions rapides -->
+<div id="reacts" aria-hidden="true"></div>
 
 <!-- Farces -->
 <div id="prank" hidden></div>
@@ -287,6 +294,8 @@
 <script src="js/physics.js" defer></script>
 <script src="js/powers.js" defer></script>
 <script src="js/game.js" defer></script>
+<script src="js/rejeu.js" defer></script>
+<script src="js/tournoi.js" defer></script>
 <script src="js/arcade.js" defer></script>
 <script src="js/games-list.js" defer></script>
 <script src="js/jeux/abysse.js" defer></script>

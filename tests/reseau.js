@@ -1,10 +1,10 @@
-/* Deux navigateurs en vrai réseau : node tests/reseau.js <prive|public|camps|jeux> [jeu…]  (serveur local sur le port 8123) */
+/* Deux navigateurs en vrai réseau : node tests/reseau.js <prive|public|camps|jeux|tournoi|revanche> [jeu…]  (serveur local sur le port 8123) */
 const { chromium } = require('/home/shadoow/projets/tiktok/node_modules/playwright'), what = process.argv[2], games = process.argv.slice(3);
 const ok = (c, t) => { console.log((c ? 'ok   ' : 'RATÉ ') + t); if (!c) process.exitCode = 1; };
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
   const errs = [], open = async (name, url) => { const c = await b.newContext({ viewport: { width: 1000, height: what === 'prive' ? 1100 : 640 } }), p = await c.newPage(); p.setDefaultTimeout(15000);
-    p.on('pageerror', (e) => errs.push(name + ': ' + e.message)); await p.addInitScript((n) => localStorage.setItem('mg-name', n), name); await p.goto('http://127.0.0.1:8123/' + (url || '')); return p; };
+    p.on('pageerror', (e) => errs.push(name + ': ' + e.message)); await p.addInitScript((n) => localStorage.setItem('mg-name', n), name); await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { const o = GM.ArcadeHost.prototype.update; GM.ArcadeHost.prototype.update = function (dt) { if (window.FIN && this.cd <= 0) { window.FIN = false; this.g.sc = this.g.sc.map((x, i) => x + i); this.forceEnd(); } return o.call(this, dt); }; })); /* window.FIN : termine la partie */ await p.goto('http://127.0.0.1:8123/' + (url || '')); return p; };
   const wait = (p, f, a) => p.waitForFunction(f, a, { timeout: 25000 }).then(() => true, () => false), vis = (p, id) => wait(p, (i) => { const e = document.getElementById(i); return e && !e.hidden; }, id);
   try {
     if (what === 'public') {
@@ -27,13 +27,26 @@ const ok = (c, t) => { console.log((c ? 'ok   ' : 'RATÉ ') + t); if (!c) proces
       await A.click(`[data-camp="${ca}"]`); await B.click(`[data-camp="${cb}"]`); ok(await wait(A, (c) => { let t = -1; for (const li of document.querySelectorAll('#seatList li')) { if (li.classList.contains('team')) t++; else if (/Ben/.test(li.textContent)) return t === +c; } return false; }, cb), 'A voit le camp choisi par B');
       await B.screenshot({ path: `/tmp/camps-${g}.png` }); await A.click('#lobbySolo'); await B.click('#lobbySolo'); ok(await enJeu(A) && await enJeu(B), 'partie lancée'); const ra = await camp(A, ca), rb = await camp(B, cb);
       if (g === 'souris' && ca === '0' && cb === '0') ok(ra !== rb, 'souris demandée deux fois : une seule l’obtient'); else ok(ra && rb, `camps respectés (A ${ca}, B ${cb})`);
+    } else if (what === 'revanche') {
+      // partie publique à deux : la revanche part quand les deux l'ont demandée
+      const g = games[0] || 'raquettes', A = await open('Ana'); await A.waitForTimeout(1200); await A.click(`[data-game="${g}"] .gplay`); ok(await vis(A, 'lobby'), 'A attend'); const B = await open('Ben'); await B.waitForTimeout(1200); await B.click(`[data-game="${g}"] .gplay`);
+      ok(await vis(B, 'arcade') && await vis(A, 'arcade'), 'partie lancée'); await A.waitForTimeout(4500); await A.evaluate(() => window.FIN = true); ok(await vis(A, 'aover') && await vis(B, 'aover'), 'fin de partie'); await B.click('#aAgain'); ok(await wait(A, () => /1\/2/.test(document.getElementById('aAgain').textContent)), 'A voit la demande : ' + await A.textContent('#aAgain'));
+      ok(/Ben veut une revanche/.test(await A.textContent('#atoasts')), 'annonce chez A'); await A.click('#aAgain'); ok(await wait(B, () => document.getElementById('aover').hidden && GM.Arcade.state.last && !GM.Arcade.state.last.ov) && await A.isHidden('#aover'), 'revanche lancée chez les deux'); ok(await B.evaluate(() => GM.Arcade.state.C.me >= 0), 'Ben rejoue');
     } else {
       const A = await open('Ana'); await A.waitForTimeout(800); await A.click('#createBtn'); ok(await wait(A, () => document.querySelector('#party h2 span')), 'partie privée créée');
       const code = await A.textContent('#party h2 span'); if (what === 'prive') { await A.fill('#pPass', 'secret'); await A.press('#pPass', 'Enter'); }
       const B = await open('Ben', '?join=' + code);
       if (what === 'prive') { ok(await vis(B, 'passBox'), 'mot de passe demandé'); await B.fill('#joinPass', 'faux'); await B.click('#passBtn'); await B.waitForTimeout(700); ok(await B.isHidden('#party'), 'mauvais mot de passe refusé'); await B.fill('#joinPass', 'secret'); await B.click('#passBtn'); }
       ok(await vis(B, 'party'), 'B est dans la partie'); ok(await wait(A, () => document.querySelectorAll('#party .p-list li').length === 2), 'A voit 2 membres');
-      if (what === 'prive') {
+      if (what === 'tournoi') {
+        await B.click('#chatToggle'); await B.fill('#chatInput', 'Coucou Ana !'); await B.press('#chatInput', 'Enter'); ok(await wait(A, () => /Coucou Ana/.test(document.getElementById('chatNotif').textContent)), 'notification du chat chez A'); await A.screenshot({ path: '/tmp/mj/notif.png' });
+        await B.click('#chatReacts [data-e="6"]'); ok(await wait(A, () => /Ben/.test(document.getElementById('reacts').textContent)) && await wait(B, () => /Ben/.test(document.getElementById('reacts').textContent)), 'réaction visible chez les deux'); await A.waitForTimeout(500); await A.screenshot({ path: '/tmp/mj/react.png' });
+        await A.click('#chatNotif button'); ok(await A.isVisible('#chatPanel'), 'clic sur la notification : chat ouvert'); await A.click('#chatToggle'); await B.click('#chatToggle');
+        ok(await B.isHidden('#pTour').catch(() => true) && !(await B.$('#pTour')), 'pas de bouton Tournoi chez l’invité'); await A.click('#pTour'); ok(/2 joueurs/.test(await A.textContent('.tour-n')), 'compte des joueurs'); for (const g of ['taupes', 'taupes', 'hockey', 'murs', 'golf']) await A.click(`[data-g="${g}"]`); await A.click('#tourGo');
+        for (let k = 0; k < 5; k++) { ok(await vis(B, 'arcade'), `épreuve ${k + 1} chez B`); await A.waitForTimeout(3600); await A.evaluate(() => { window.FIN = true; }); ok(await wait(B, (n) => !document.getElementById('aover').hidden && new RegExp(n).test(document.getElementById('aTour').textContent), k < 4 ? `après ${k + 1}` : 'final'), 'classement chez B'); if (k === 1) await B.screenshot({ path: '/tmp/mj/tourB.png' }); if (k < 4) { await A.waitForTimeout(1000); await A.click('#aAgain'); await A.waitForTimeout(600); } }
+        console.log(await B.innerText('#aTour')); await B.click('#aReplay'); await B.waitForTimeout(400); ok(await B.isVisible('#rejeu'), 'B revoit la partie'); await A.click('#aChange'); await B.waitForTimeout(800); ok(await B.isVisible('#rejeu'), 'l’hôte change de jeu, B garde sa rediffusion'); await B.click('#rejeu .q'); ok(await vis(B, 'hub'), 'puis B rejoint l’accueil');
+        await A.click('[data-game="taupes"] .gplay'); await A.click('#lobbyStart'); ok(await vis(B, 'arcade'), 'partie privée'); await A.waitForTimeout(3600); await A.evaluate(() => { window.FIN = true; }); await vis(B, 'aover'); await B.click('#aAgain'); ok(await wait(A, () => /1\/2/.test(document.getElementById('aAgain').textContent)), 'l’hôte voit la demande de revanche'); await A.click('#aAgain'); ok(await wait(B, () => document.getElementById('aover').hidden), 'revanche');
+      } else if (what === 'prive') {
         await B.click('[data-game="golf"] .gplay'); ok(/Seul l/.test(await B.textContent('#setupMsg')), 'B ne peut pas choisir le jeu');
         await A.click('[data-game="chars"] .gplay'); ok(await vis(B, 'lobby'), 'B suit dans le salon'); await A.click('[data-m="teams"]'); ok(await wait(B, () => document.querySelectorAll('#seatList .team').length >= 2), 'B voit les équipes');
         const team = () => B.evaluate(() => { let t = -1; for (const li of document.querySelectorAll('#seatList li')) { if (li.classList.contains('team')) t = +li.dataset.team; else if (/Ben/.test(li.textContent)) return t; } }), t0 = await team();

@@ -32,7 +32,8 @@
   U.bits = (x, y) => (x < -0.35 ? K.L : x > 0.35 ? K.R : 0) | (y < -0.35 ? K.U : y > 0.35 ? K.D : 0);
 
   GM.ENG = {};
-  GM.engine = (id, def) => { def.id = id; GM.ENG[id] = def; };
+  const COUPS = ['echecs', 'reversi', 'murs', 'navale', 'huit', 'paires', 'quicache', 'des', 'poker']; // rediffusion coup par coup
+  GM.engine = (id, def) => { def.id = id; def.coups = COUPS.includes(id); GM.ENG[id] = def; };
 
   /** Base de toutes les règles de jeu (tourne chez l'hôte, sans aucun accès à la page). */
   GM.Base = class {
@@ -147,7 +148,7 @@
   let AC = null;
   const SND = {
     hit: [220, 90, 0.09, 'square', 0.08], shot: [620, 120, 0.09, 'sawtooth', 0.05], boom: [120, 30, 0.35, 'sawtooth', 0.14], pick: [520, 1040, 0.12, 'triangle', 0.12],
-    tick: [900, 900, 0.03, 'square', 0.04], win: [440, 1320, 0.6, 'triangle', 0.15], bad: [180, 70, 0.3, 'square', 0.1], pop: [380, 760, 0.07, 'sine', 0.16], tock: [300, 240, 0.05, 'triangle', 0.18], splash: [900, 200, 0.3, 'sine', 0.1], jump: [260, 520, 0.12, 'sine', 0.08],
+    tick: [900, 900, 0.03, 'square', 0.04], win: [440, 1320, 0.6, 'triangle', 0.15], bad: [180, 70, 0.3, 'square', 0.1], pop: [380, 760, 0.07, 'sine', 0.16], tock: [300, 240, 0.05, 'triangle', 0.18], message: [660, 990, 0.16, 'triangle', 0.2], splash: [900, 200, 0.3, 'sine', 0.1], jump: [260, 520, 0.12, 'sine', 0.08],
   };
   function sfx(n) {
     const d = SND[n];
@@ -208,20 +209,22 @@
     root.className = `screen g-${def.id} hud-${def.hud || 'top'}`;
     const th = def.theme || {};
     for (const k of ['bg', 'fg', 'ac', 'panel', 'font', 'rad']) root.style.setProperty('--' + k, th[k] || '');
+    const lum = (c) => { const m = /^#(..)(..)(..)$/.exec(c || ''); return m ? (0.3 * parseInt(m[1], 16) + 0.59 * parseInt(m[2], 16) + 0.11 * parseInt(m[3], 16)) / 255 : 0.5; };
+    root.style.setProperty('--ofg', Math.abs(lum(th.bg) - lum(th.fg)) < 0.4 ? (lum(th.bg) < 0.5 ? '#fff' : '#14183a') : ''); // écran de fin toujours lisible
     if (th.gfont && !$('gf-' + def.id)) { const l = document.createElement('link'); l.id = 'gf-' + def.id; l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${th.gfont}&display=swap`; document.head.append(l); }
     $('aui').innerHTML = ''; $('aui').className = ''; $('ainfo').innerHTML = ''; $('ahud').innerHTML = ''; $('aover').hidden = true; $('acount').hidden = true; $('atoasts').innerHTML = '';
-    S = Object.assign({ last: null, prev: null, at: 0, gap: 50, q: null, sig: '', ov: false }, o);
+    S = Object.assign({ last: null, prev: null, at: 0, gap: 50, q: null, sig: '', ov: false, rec: new GM.Rec() }, o); $('aReplay').hidden = true;
     bits = sentBits = 0; sentM = '';
     const cv = $('acv');
     cv.hidden = !!def.dom;
     cv.style.cursor = def.cursor || 'default';
     const C = (S.C = {
       touch: TOUCH, me: o.me, P: o.players, cfg: o.cfg, ui: $('aui'), cv, W: 0, H: 0, cam: { s: 1, x: 0, y: 0 }, mx: 0, my: 0, down: false,
-      send: (a) => { if (S && o.me >= 0) S.send(a); }, sfx, keyText, get bits() { return bits; },
+      send: (a) => { if (S && !S.rj && o.me >= 0) S.send(a); }, sfx, keyText, get bits() { return bits; },
       /** Cadre le monde w × h dans l'écran, en laissant la place aux panneaux. */
       fit(ctx, w, h) {
         const p = def.pad || ({ top: [64, 12, 44, 12], left: [14, 14, 44, 210], right: [14, 210, 44, 14], bottom: [14, 14, 96, 14] })[def.hud || 'top'];
-        const land = C.H < 500 && C.W > C.H, small = C.W < 760, q = land ? [34, 8, 8, 8] : small ? [70, 6, TOUCH && S && S.def.pads ? 210 : 60, 6] : p;
+        const land = C.H < 500 && C.W > C.H, small = C.W < 760, rj = S && S.rj, q = (land ? [34, 8, 8, 8] : small ? [70, 6, TOUCH && S && S.def.pads && !rj ? 210 : 60, 6] : p).slice(); if (rj) q[2] = Math.max(q[2], small && !land ? 118 : 74); // la barre de rediffusion ne cache rien
         const s = Math.min((C.W - q[1] - q[3]) / w, (C.H - q[0] - q[2]) / h);
         C.cam = { s, x: q[3] + (C.W - q[1] - q[3] - w * s) / 2, y: q[0] + (C.H - q[0] - q[2] - h * s) / 2 };
         ctx.translate(C.cam.x, C.cam.y); ctx.scale(s, s);
@@ -237,6 +240,7 @@
     cv.focus && cv.focus();
   }
   function close() {
+    if (S && S.rj) S.rj.ferme(true);
     if (S && S.inst && S.inst.close) S.inst.close();
     if (S && document.pointerLockElement) document.exitPointerLock();
     S = null;
@@ -290,7 +294,7 @@
 
   /** Nouvel instantané reçu (invité). */
   function push(s) {
-    if (!S || !s || !s.g) return;
+    if (!S || S.rj || !s || !s.g) return;
     const t = performance.now();
     S.prev = S.last; S.last = s;
     if (S.at) S.gap = U.clamp(S.gap * 0.8 + (t - S.at) * 0.2, 16, 200);
@@ -299,8 +303,11 @@
   function blended() {
     const L = S.last, A = S.prev;
     if (!A || !S.def.lerp) return L;
-    const k = Math.min(1, (performance.now() - S.at) / S.gap);
-    if (k >= 1) return L;
+    return melange(L, A, Math.min(1, (performance.now() - S.at) / S.gap));
+  }
+  /** Image entre A (k = 0) et L (k = 1), pour les listes que le jeu sait lisser. */
+  function melange(L, A, k) {
+    if (k >= 1 || !S.def.lerp) return L;
     const g = Object.assign({}, L.g);
     for (const key of S.def.lerp) {
       const now = L.g[key], old = A.g[key];
@@ -319,10 +326,23 @@
     return Object.assign({}, L, { g });
   }
 
+  /** Rejoue la partie terminée sur le même écran. */
+  function revoir() {
+    if (!S || S.rj || !S.rec.bon) return; const o = S, rec = S.rec;
+    open({ def: o.def, cfg: o.cfg, players: o.players, me: o.def.rejeuLibre ? -1 : o.me, send() {}, local: null, rec });
+    $('akeys').innerHTML = ''; $('apad').hidden = true; S.ov = true;
+    S.rj = new GM.Rejeu(rec, o.def.coups, () => { if (!S) return; $('aover').hidden = false; $('aReplay').hidden = false; GM.App.finRejeu(); });
+  }
+  function relu(dt) {
+    const j = S.rj, [A, L, k] = j.avance(dt); if (j.saut) { j.saut = false; S.q = A.q; }
+    return Object.assign({}, S.def.lerp && k > 0 ? Object.assign({}, A, { g: melange(L, A, k).g }) : A, { ov: null, cd: 0 });
+  }
+
   function frame(dt) {
     if (!S) return;
-    const s = S.local ? S.local() : S.last ? blended() : null;
+    const s = S.rj ? relu(dt) : S.local ? S.local() : S.last ? blended() : null;
     if (!s) return;
+    if (!S.rj && !s.cd) { const b = S.local ? s : S.last; S.rec.note(b, b.tu, b.ov); }
     adapt();
     const I = S.inst, C = S.C;
     C.snap = s; C.v = s.g;
@@ -333,7 +353,7 @@
     for (const m of s.ms || []) if (m.q > S.q) { q = Math.max(q, m.q); toast(m.t); }
     S.q = q;
     // Entrées
-    if (C.me >= 0 && !(s.out || [])[C.me]) {
+    if (!S.rj && C.me >= 0 && !(s.out || [])[C.me]) {
       if (bits !== sentBits) { sentBits = bits; S.send({ k: bits }); }
       const now = performance.now();
       if (I.mouse && now - mAt > 33) { const m = I.mouse(); if (m) { const t = m.join(); if (t !== sentM) { sentM = t; mAt = now; S.send({ m }); } } }
@@ -365,6 +385,7 @@
       if (document.pointerLockElement) document.exitPointerLock();
       $('aoverT').textContent = s.ov.t;
       $('aoverR').innerHTML = s.ov.r.slice(0, 10).map((i) => `<li style="--c:${P[i].color}"><i>${U.esc(P[i].skin || '')}</i><span>${U.esc(P[i].name)}</span>${def.noscore ? '' : `<b>${U.esc(def.score ? def.score(s.sc[i]) : s.sc[i])}</b>`}</li>`).join('');
+      $('aReplay').hidden = !S.rec.bon || def.rejeu === false; GM.App.finPartie();
       setTimeout(() => { if (S === o) $('aover').hidden = false; }, 900);
     }
   }
@@ -396,7 +417,7 @@
     addEventListener('resize', resize);
     addEventListener('blur', () => { bits = 0; });
     addEventListener('keydown', (e) => {
-      if (!S || typing()) return;
+      if (!S || S.rj || typing()) return;
       if (e.key === 'Escape') { if ($('modal').hidden) keyPanel(); else GM.App.closeModal(); return; }
       if (!$('modal').hidden) return;
       const k = which(e.code);
@@ -407,14 +428,14 @@
     const cv = $('acv');
     const pos = (e) => { const r = cv.getBoundingClientRect(); S.C.mx = e.clientX - r.left; S.C.my = e.clientY - r.top; };
     cv.addEventListener('contextmenu', (e) => e.preventDefault());
-    cv.addEventListener('pointerdown', (e) => { if (!S) return; if (document.activeElement && document.activeElement !== cv) document.activeElement.blur(); pos(e); S.C.down = true; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* pointeur déjà relâché */ } if (S.inst.press) S.inst.press(...S.C.world(S.C.mx, S.C.my), e.button, e); });
-    cv.addEventListener('pointermove', (e) => { if (!S) return; pos(e); if (S.inst.moved) S.inst.moved(...S.C.world(S.C.mx, S.C.my), e); });
+    cv.addEventListener('pointerdown', (e) => { if (!S || S.rj) return; if (document.activeElement && document.activeElement !== cv) document.activeElement.blur(); pos(e); S.C.down = true; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* pointeur déjà relâché */ } if (S.inst.press) S.inst.press(...S.C.world(S.C.mx, S.C.my), e.button, e); });
+    cv.addEventListener('pointermove', (e) => { if (!S || S.rj) return; pos(e); if (S.inst.moved) S.inst.moved(...S.C.world(S.C.mx, S.C.my), e); });
     const up = (e) => { if (!S || !S.C.down) return; pos(e); S.C.down = false; if (S.inst.release) S.inst.release(...S.C.world(S.C.mx, S.C.my), e.button); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    $('akeysBtn').onclick = keyPanel;
+    $('akeysBtn').onclick = keyPanel; $('aReplay').onclick = revoir;
   }
 
   /** Réglage changé en direct : les écrans déjà ouverts lisent la même configuration. */
   function setCfg(c) { if (!S) return; const t = S.cfg.teams; Object.assign(S.cfg, c); S.cfg.teams = t; S.sig = ''; }
-  GM.Arcade = { open, close, push, setCfg, frame, init, resize, toast, players(l) { if (S) { l.forEach((p, i) => { if (S.players[i]) Object.assign(S.players[i], p); }); S.plv = (S.plv || 0) + 1; } }, get state() { return S; } };
+  GM.Arcade = { open, close, push, setCfg, frame, init, resize, toast, players(l) { if (S) { l.forEach((p, i) => { if (S.players[i]) Object.assign(S.players[i], p); }); S.plv = (S.plv || 0) + 1; } }, get state() { return S; }, get rejeu() { return !!(S && S.rj && S.rj.on); } };
 })();
