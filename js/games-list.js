@@ -217,6 +217,10 @@
       desc: 'Un code de couleurs est caché. Chacun cherche sur son plateau, tous en même temps : après chaque essai, tu sais combien de couleurs sont bien placées et combien sont mal placées. Moins d’essais, plus de points.',
       art: '<path d="M0 0h160v90H0z" fill="#e6d3ae"/><path d="M14 8h132v74H14z" fill="#5a3a28" stroke="#7b5138" stroke-width="4"/><g fill="#2c1c12"><circle cx="36" cy="22" r="8"/><circle cx="56" cy="22" r="8"/><circle cx="76" cy="22" r="8"/><circle cx="96" cy="22" r="8"/></g><g font-size="11" font-weight="900" text-anchor="middle" fill="#f6c928"><text x="36" y="26">?</text><text x="56" y="26">?</text><text x="76" y="26">?</text><text x="96" y="26">?</text></g><circle cx="36" cy="45" r="8" fill="#e2382f"/><circle cx="56" cy="45" r="8" fill="#f6c928"/><circle cx="76" cy="45" r="8" fill="#2f6fde"/><circle cx="96" cy="45" r="8" fill="#2f9e57"/><circle cx="36" cy="67" r="8" fill="#f6c928"/><circle cx="56" cy="67" r="8" fill="#e2382f"/><circle cx="76" cy="67" r="8" fill="#2f6fde"/><circle cx="96" cy="67" r="8" fill="#8a4fc9"/><g fill="#e2382f"><circle cx="118" cy="41" r="3.5"/><circle cx="118" cy="63" r="3.5"/><circle cx="128" cy="63" r="3.5"/></g><g fill="#fffaf0"><circle cx="128" cy="41" r="3.5"/><circle cx="118" cy="50" r="3.5"/><circle cx="118" cy="72" r="3.5"/></g>',
       params: [O(R('rounds', 'Codes à trouver', 1, 10, 3, 1), 'ffa'), O(R('tours', 'Codes composés par joueur', 1, 3, 1, 1), 'maitre'), R('cases', 'Longueur du code', 3, 6, 4, 1, ' cases'), R('couleurs', 'Couleurs possibles', 4, 8, 6, 1), R('essais', 'Essais permis', 6, 14, 10, 1), B('doublons', 'La même couleur peut revenir', true, 'Décoché : toutes les couleurs du code sont différentes, c’est plus facile.'), R('time', 'Temps par code', 60, 600, 240, 30, ' s', 'Dès que quelqu’un trouve, il reste au plus une minute aux autres.')] },
+    { id: 'loveletter', nom: 'Love Letter', min: 2, max: 6, reco: 4, bg: '#8f2436', modes: [M('ffa', 'Chacun pour soi')],
+      desc: 'Fais parvenir ta lettre à la princesse. À ton tour, pioche une carte et joue-en une : démasque, compare, échange, élimine. Le dernier en jeu, ou la plus forte carte à la fin, gagne une faveur. Chaque carte explique son effet.',
+      art: '<path d="M0 0h160v90H0z" fill="#8f2436"/><path d="M0 0h160v90H0z" fill="none" stroke="#d9a0a0" stroke-opacity=".5" stroke-width="6"/><g transform="rotate(-7 80 47)"><path d="M32 20h96v56H32z" fill="#fbf1de"/><path d="M32 20l48 33 48-33" fill="#f1dfc0" stroke="#c9a98a" stroke-width="2"/><path d="M32 76l36-31M128 76L92 45" stroke="#c9a98a" stroke-width="2"/><circle cx="80" cy="52" r="14" fill="#b3202e"/><circle cx="80" cy="52" r="10" fill="#cf3443"/><path d="M80 59l-7-7q-2-5 3-6 3 0 4 3 1-3 4-3 5 1 3 6z" fill="#fbe3e0"/></g>',
+      params: [S('edition', 'Édition', [['neuve', '21 cartes, avec l’Espionne et le Chancelier'], ['ancienne', '16 cartes, la première version']], 'neuve', 'La version à 16 cartes se joue à 4 au plus. À 5 ou 6, le jeu prend celle à 21 cartes.'), R('goal', 'Faveurs pour gagner', 0, 10, 0, 1, '', '0 = la règle de la boîte : 6 à deux joueurs, 5 à trois, 4 à quatre, 3 à cinq ou six (7, 5 et 4 avec 16 cartes).'), R('turnTime', 'Temps par tour', 15, 180, 60, 5, ' s')] },
   ];
   /** Filtres de l'accueil : un jeu peut être dans plusieurs catégories. */
   GM.CATS = [
@@ -224,10 +228,10 @@
     ['Action', ['souris', 'chaude', 'cache', 'riposte', 'chars', 'essaim', 'karts', 'petards', 'peinture', 'lave', 'patates', 'serpents', 'toupies']],
     ['Sport et adresse', ['bowling', 'boulon', 'golf', 'hockey', 'raquettes', 'taupes', 'couteaux', 'flechettes', 'foot', 'boule', 'dactylo']],
     ['Réflexion', ['mastermind', 'pendu', 'bluff', 'bac', 'gravity-tictactoe', 'briques', 'navale', 'quicache', 'quiz', 'paires', 'echecs', 'reversi', 'murs']],
-    ['Cartes et dés', ['poker', 'huit', 'des', 'phrases', 'paires']],
-    ['Soirée entre amis', ['pendu', 'poker', 'telephone', 'longueur', 'bluff', 'bac', 'chaude', 'cache', 'abysse', 'intrus', 'phrases', 'dessin', 'quiz', 'petards', 'huit']],
+    ['Cartes et dés', ['loveletter', 'poker', 'huit', 'des', 'phrases', 'paires']],
+    ['Soirée entre amis', ['loveletter', 'pendu', 'poker', 'telephone', 'longueur', 'bluff', 'bac', 'chaude', 'cache', 'abysse', 'intrus', 'phrases', 'dessin', 'quiz', 'petards', 'huit']],
     ['Coopération', ['cuisine', 'sousmarin']],
-    ['À deux', ['mastermind', 'pendu', 'gravity-tictactoe', 'navale', 'quicache', 'echecs', 'reversi', 'murs', 'raquettes', 'hockey', 'couteaux', 'flechettes', 'paires', 'des', 'boulon', 'golf']],
+    ['À deux', ['loveletter', 'mastermind', 'pendu', 'gravity-tictactoe', 'navale', 'quicache', 'echecs', 'reversi', 'murs', 'raquettes', 'hockey', 'couteaux', 'flechettes', 'paires', 'des', 'boulon', 'golf']],
   ];
   /** Un réglage peut n'exister que dans certains modes. */
   GM.paramOn = (p, mode) => !p.only || [].concat(p.only).includes(mode);
