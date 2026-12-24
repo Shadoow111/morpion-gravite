@@ -19,23 +19,23 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** Affiche le site en plein écran : une mise à jour du site met donc les jeux à jour, sans réinstaller l'appli. */
 public class Jeu extends Activity {
   static final String HOTE = "shadoow111.github.io", CHEMIN = "/morpion-gravite", SITE = "https://" + HOTE + CHEMIN + "/";
   private WebView web;
   private long retour;
-  private boolean secours;
+  private boolean secours, proposee, voulue;
+  private MiseAJour maj;
 
   @Override protected void onCreate(Bundle etat) {
     super.onCreate(etat);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     ouvrir(adresse(getIntent()));
-    if (etat == null) verifierAppli();
+    maj = new MiseAJour(this, o -> runOnUiThread(() -> suivreMaj(o)));
+    if (etat == null) maj.chercher(true);
   }
 
   /** Lien d'invitation touché : on n'accepte que le site des jeux. */
@@ -104,23 +104,17 @@ public class Jeu extends Activity {
     try { startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); } catch (Exception e) { Toast.makeText(this, "Aucun navigateur pour ouvrir ce lien", Toast.LENGTH_SHORT).show(); }
   }
 
-  /** Les jeux se mettent à jour par le site ; ceci ne concerne que l'enveloppe Android, qui change rarement. */
-  private void verifierAppli() {
-    new Thread(() -> {
-      try {
-        HttpURLConnection c = (HttpURLConnection) new URL(SITE + "app/version.txt").openConnection();
-        c.setConnectTimeout(8000);
-        c.setReadTimeout(8000);
-        int n;
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()))) { n = Integer.parseInt(r.readLine().trim()); } finally { c.disconnect(); }
-        if (n <= getPackageManager().getPackageInfo(getPackageName(), 0).versionCode) return;
-        runOnUiThread(() -> {
-          if (isFinishing()) return;
-          new AlertDialog.Builder(this).setTitle("Nouvelle version de l’appli").setMessage("Télécharge-la puis ouvre le fichier pour l’installer. Tes réglages sont conservés.")
-            .setPositiveButton("Télécharger", (d, w) -> dehors(Uri.parse(SITE + "app/multijeux.apk"))).setNegativeButton("Plus tard", null).show();
-        });
-      } catch (Exception e) { /* hors ligne : on revérifiera au prochain lancement */ }
-    }).start();
+  /** Les jeux se mettent à jour par le site ; ceci ne concerne que l'enveloppe Android, qui change rarement et pèse quelques dizaines de Ko. */
+  private void suivreMaj(JSONObject o) {
+    if (isFinishing()) return;
+    String e = o.optString("etat");
+    if (e.equals("erreur") && voulue) { voulue = false; Toast.makeText(this, "La mise à jour n’a pas abouti. Elle sera reproposée au prochain lancement.", Toast.LENGTH_LONG).show(); }
+    if (!e.equals("prete") || proposee) return;
+    proposee = true;
+    StringBuilder t = new StringBuilder(); JSONArray l = o.optJSONArray("nouveautes");
+    for (int i = 0; l != null && i < l.length(); i++) t.append("• ").append(l.optString(i)).append('\n');
+    new AlertDialog.Builder(this).setTitle("Nouvelle version de l’appli").setMessage(t + "\nTes réglages sont conservés.")
+      .setPositiveButton("Installer", (d, w) -> { voulue = true; maj.installer(); }).setNegativeButton("Plus tard", null).show();
   }
 
   @SuppressWarnings("deprecation")
@@ -137,8 +131,8 @@ public class Jeu extends Activity {
   @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) pleinEcran(); }
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.getData() != null) web.loadUrl(adresse(i)); }
   @Override protected void onPause() { web.onPause(); super.onPause(); }
-  @Override protected void onResume() { super.onResume(); web.onResume(); }
-  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+  @Override protected void onResume() { super.onResume(); web.onResume(); maj.reprendre(); }
+  @Override protected void onDestroy() { maj.fermer(); web.destroy(); super.onDestroy(); }
 
   /** Un retour accidentel ne doit pas faire perdre la partie. */
   @SuppressWarnings("deprecation")

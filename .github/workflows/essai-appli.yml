@@ -1,4 +1,4 @@
-# Essai de l'appli dans un émulateur : installation, ouverture, une partie, mode hors ligne. Lancement manuel seulement.
+# Essai de l'appli dans un émulateur : installation, ouverture, une partie, mode hors ligne ; et mise à jour depuis l'appli. Lancement manuel seulement.
 name: Essai de l'appli
 on: workflow_dispatch
 permissions:
@@ -7,13 +7,17 @@ jobs:
   essai:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [essai, essai-maj]
     steps:
       - uses: actions/checkout@v4
       - name: Émulateur et essai
-        run: bash android/essai.sh
+        run: bash android/${{ matrix.script }}.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: captures
+          name: captures-${{ matrix.script }}
           path: captures
           retention-days: 3

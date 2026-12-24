@@ -92,7 +92,7 @@ Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:
 
 ## Appli Android
 
-`android/construire.sh <version>` fabrique et signe `app/multijeux.apk` et écrit `app/version.txt`, que l'appli consulte pour proposer une nouvelle enveloppe. À relancer seulement si le dossier `android/` change. Essai dans un émulateur : `gh workflow run essai-appli.yml`.
+`android/construire.sh <version>` fabrique et signe `app/multijeux.apk` et écrit `app/version.txt`, `app/version.json`, que l'appli consulte pour proposer et installer une nouvelle enveloppe (nouveautés dans `android/nouveautes.txt`). À relancer seulement si le dossier `android/` change. Essai dans un émulateur : `gh workflow run essai-appli.yml`.
 
 ## Technique
 
