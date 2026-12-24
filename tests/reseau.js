@@ -1,4 +1,4 @@
-/* Deux navigateurs en vrai réseau : node tests/reseau.js <prive|public|camps|jeux|tournoi|revanche> [jeu…]  (serveur local sur le port 8123) */
+/* Deux navigateurs en vrai réseau : node tests/reseau.js <prive|public|camps|jeux|tournoi|revanche|records> [jeu…]  (serveur local sur le port 8123) */
 const { chromium } = require('/home/shadoow/projets/tiktok/node_modules/playwright'), what = process.argv[2], games = process.argv.slice(3);
 const ok = (c, t) => { console.log((c ? 'ok   ' : 'RATÉ ') + t); if (!c) process.exitCode = 1; };
 (async () => {
@@ -27,6 +27,12 @@ const ok = (c, t) => { console.log((c ? 'ok   ' : 'RATÉ ') + t); if (!c) proces
       await A.click(`[data-camp="${ca}"]`); await B.click(`[data-camp="${cb}"]`); ok(await wait(A, (c) => { let t = -1; for (const li of document.querySelectorAll('#seatList li')) { if (li.classList.contains('team')) t++; else if (/Ben/.test(li.textContent)) return t === +c; } return false; }, cb), 'A voit le camp choisi par B');
       await B.screenshot({ path: `/tmp/camps-${g}.png` }); await A.click('#lobbySolo'); await B.click('#lobbySolo'); ok(await enJeu(A) && await enJeu(B), 'partie lancée'); const ra = await camp(A, ca), rb = await camp(B, cb);
       if (g === 'souris' && ca === '0' && cb === '0') ok(ra !== rb, 'souris demandée deux fois : une seule l’obtient'); else ok(ra && rb, `camps respectés (A ${ca}, B ${cb})`);
+    } else if (what === 'records') {
+      // meilleur tour fait chez A : B le reçoit par l'annuaire, le garde, et le passe à C une fois A parti
+      const A = await open('Ana'), B = await open('Ben'); await A.waitForTimeout(6000); await A.evaluate(() => {
+        const g = GM.GAME_BY_ID.karts, cfg = GM.gameConfig(g, Object.assign(GM.gameDefaults(g, 'chrono'), { map: 'haricot', laps: 2, botLevel: 'hard' })), P = [{ name: 'Ana', color: '#ff0000', type: 'bot', team: 0 }], h = new GM.ArcadeHost(GM.ENG.karts, cfg, P), G = h.g, ch = G.chrono.bind(G), ev = G.ev.bind(G);
+        G.chrono = (s) => { P[0].type = 'human'; ch(s); P[0].type = 'bot'; }; G.ev = (s, x, y, d) => { if (s === 'tour') GM.Records.tour(d.k, 'Ana', d.t, d.p || []); ev(s, x, y, d); }; while (!G.over) h.update(1 / 30); });
+      const lu = (p) => wait(p, () => { const f = GM.Records.fantome('haricot|1'); return f && f.n === 'Ana' && GM.Records.liste('haricot|1').length === 1; }); ok(await lu(A), 'record gardé chez A'); ok(await lu(B), 'record et fantôme reçus par B'); await B.reload(); await B.waitForTimeout(500); ok(await lu(B), 'B le garde après rechargement'); await A.close(); await B.waitForTimeout(9000); const C = await open('Cléo'); ok(await lu(C), 'A est parti, C le reçoit de B');
     } else if (what === 'revanche') {
       // partie publique à deux : la revanche part quand les deux l'ont demandée
       const g = games[0] || 'raquettes', A = await open('Ana'); await A.waitForTimeout(1200); await A.click(`[data-game="${g}"] .gplay`); ok(await vis(A, 'lobby'), 'A attend'); const B = await open('Ben'); await B.waitForTimeout(1200); await B.click(`[data-game="${g}"] .gplay`);

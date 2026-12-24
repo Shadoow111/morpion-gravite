@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const GM = (window.GM = window.GM || {});
-  const PREFIX = 'multijeux-v2-';
+  const PREFIX = /^(localhost|127\.)/.test(location.hostname) ? 'multijeux-essai-' : 'multijeux-v2-'; // essais en local : jamais mêlés aux vrais joueurs ni au vrai classement
 
   // Code de partie tiré au hasard cryptographique (Math.random est prévisible).
   function code() {
@@ -122,11 +122,12 @@
   function serve(servers) {
     const peer = track(new window.Peer(DIR, peerOpts(servers))), all = new Map(); let sent = '', iv = 0;
     const sum = () => { const c = {}; for (const s of [Dir.me, ...all.values()]) if (s && s.g) { c[s.g] = c[s.g] || [0, 0]; c[s.g][s.w ? 0 : 1]++; } return c; };
+    GM.Records.envoyer = (r) => { for (const k of all.keys()) try { if (k.open) k.send({ r }); } catch (e) { /* visiteur parti */ } }; // meilleurs tours : recopiés chez tous les présents
     const push = () => { const c = sum(), t = JSON.stringify(c); if (t === sent) return; sent = t; setCounts(c); for (const k of all.keys()) try { if (k.open) k.send({ c }); } catch (e) { /* visiteur parti */ } };
     peer.on('open', () => { Dir.up = () => {}; iv = setInterval(push, 1000); });
     peer.on('connection', (k) => {
-      k.on('open', () => { if (all.size > 250) return k.close(); all.set(k, null); k.send({ c: sum() }); });
-      k.on('data', (m) => { if (all.has(k) && okState(m)) all.set(k, { g: m.g, w: m.w ? 1 : 0 }); });
+      k.on('open', () => { if (all.size > 250) return k.close(); all.set(k, null); k.send({ c: sum(), r: GM.Records.extrait() }); });
+      k.on('data', (m) => { if (all.has(k) && m && m.r) { const ch = GM.Records.fondre(m.r); if (ch.length) GM.Records.envoyer(GM.Records.extrait(ch)); return; } if (all.has(k) && okState(m)) all.set(k, { g: m.g, w: m.w ? 1 : 0 }); });
       const bye = () => all.delete(k); k.on('close', bye); k.on('error', bye);
     });
     peer.on('error', (e) => { if (e.type === 'unavailable-id') { peer.destroy(); follow(servers); } });
@@ -140,8 +141,8 @@
     const late = setTimeout(() => again(300), 6000);
     peer.on('open', () => {
       const k = peer.connect(DIR, { reliable: true });
-      k.on('open', () => { clearTimeout(late); Dir.up = () => { try { k.send(Dir.me); } catch (e) { /* reconnexion en cours */ } }; Dir.up(); });
-      k.on('data', (m) => { if (m && m.c) setCounts(m.c); });
+      k.on('open', () => { clearTimeout(late); Dir.up = () => { try { k.send(Dir.me); } catch (e) { /* reconnexion en cours */ } }; Dir.up(); GM.Records.envoyer = (r) => { try { if (k.open) k.send({ r }); } catch (e) { /* reconnexion en cours */ } }; GM.Records.envoyer(GM.Records.extrait()); });
+      k.on('data', (m) => { if (m && m.c) setCounts(m.c); if (m && m.r) GM.Records.fondre(m.r); });
       k.on('close', () => again(500 + Math.random() * 3000)); k.on('error', () => again(4000));
     });
     peer.on('error', (e) => { again(e.type === 'peer-unavailable' ? 300 + Math.random() * 900 : 3000 + Math.random() * 4000); });
