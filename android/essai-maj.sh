@@ -19,8 +19,9 @@ lancer; cap 1-abime; adb shell uiautomator dump /sdcard/u.xml > /dev/null || tru
 cp "$M/bon.json" "$M/app/version.json"
 lancer; cap 2-proposee; toucher 'android:id/button1'; sleep 4; cap 3-accord
 toucher 'Allow from this source|switch_widget'; sleep 1; adb shell input keyevent BACK; sleep 5; cap 4-confirmation
-toucher 'android:id/button1'
+toucher 'packageinstaller:id/(button1|ok_button)|android:id/button1'
 for _ in $(seq 20); do [ "$(version)" = versionCode=2 ] && break; sleep 2; done
 [ "$(version)" = versionCode=2 ] || { echo "RATÉ toujours $(version)"; cap echec; exit 1; }
+sleep 20 # le numéro change avant la fin de l'installation, qui ferme encore l'appli
 lancer; adb shell pidof fr.multijeux > /dev/null; cap 5-apres
 echo "ok   version 2 installée depuis l'appli"
