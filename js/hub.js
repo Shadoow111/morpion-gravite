@@ -24,7 +24,7 @@
   const HASARD = '<path d="M0 0h160v90H0z" fill="#000"/><g fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M42 27h13c17 0 33 36 50 36h12"/><path d="M42 63h13c6 0 11-4 16-10M89 37c5-6 10-10 16-10h12"/><path d="M107 16l12 11-12 11M107 52l12 11-12 11"/></g>';
 
   /** Autres noms sous lesquels on cherche un jeu : le jeu connu dont il s'inspire, ou ce qu'on y fait. */
-  const ALIAS = { 'gravity-tictactoe': 'morpion gravité tic tac toe puissance 4', briques: 'briques blocs', souris: 'pacman labyrinthe fantômes', riposte: 'tir fps krunker fusil', chars: 'tank char', essaim: 'espace vaisseau space invaders', abysse: 'among us imposteur saboteur', bowling: 'quilles', boulon: 'docteur maboul opération', golf: 'minigolf', hockey: 'palet table', navale: 'touché coulé bateau', serpents: 'snake slither', raquettes: 'pong tennis ping', taupes: 'taupe marteau', intrus: 'undercover imposteur mot', couteaux: 'knife', toupies: 'beyblade', quicache: 'qui est ce', flechettes: 'darts', phrases: 'blanc manger coco cards against humanity limite limite', boule: 'cookie clicker', karts: 'mario kart voiture course', petards: 'bomberman bombe', peinture: 'splatoon paint', lave: 'plateforme floor is lava', foot: 'football ballon', patates: 'worms artillerie', dessin: 'dessiner skribbl gartic', quiz: 'kahoot questions culture générale', dactylo: 'clavier typing', paires: 'memory mémoire', echecs: 'chess', reversi: 'othello', murs: 'quoridor mur pion', huit: 'uno crazy cartes', des: 'yahtzee yams dé', telephone: 'gartic phone téléphone arabe', longueur: 'wavelength longueur d’onde', bluff: 'fibbage mensonge', bac: 'baccalauréat scattergories', chaude: 'patate chaude chat', cache: 'cache cache prop hunt hide and seek', cuisine: 'overcooked cuisinier', sousmarin: 'submarine', poker: 'texas holdem cartes', pendu: 'hangman mot lettres', mastermind: 'code couleurs', loveletter: 'lettre d’amour cartes', codenames: 'code name mots espion', timesup: 'time s up mime célébrités', loupgarou: 'loup garou thiercelieux werewolf' };
+  const ALIAS = { 'gravity-tictactoe': 'morpion gravité tic tac toe puissance 4', briques: 'briques blocs', souris: 'pacman labyrinthe fantômes', riposte: 'tir fps krunker fusil', chars: 'tank char', essaim: 'espace vaisseau space invaders', abysse: 'among us imposteur saboteur', bowling: 'quilles', boulon: 'docteur maboul opération', golf: 'minigolf', hockey: 'palet table', navale: 'touché coulé bateau', serpents: 'snake slither', raquettes: 'pong tennis ping', taupes: 'taupe marteau', intrus: 'undercover imposteur mot', couteaux: 'knife', toupies: 'beyblade', quicache: 'qui est ce', flechettes: 'darts', phrases: 'blanc manger coco cards against humanity limite limite', boule: 'cookie clicker', karts: 'mario kart voiture course', petards: 'bomberman bombe', peinture: 'splatoon paint', lave: 'plateforme floor is lava', foot: 'football ballon', patates: 'worms artillerie', dessin: 'dessiner skribbl gartic', quiz: 'kahoot questions culture générale', dactylo: 'clavier typing', paires: 'memory mémoire', echecs: 'chess', reversi: 'othello', murs: 'quoridor mur pion', huit: 'uno crazy cartes', des: 'yahtzee yams dé', telephone: 'gartic phone téléphone arabe', longueur: 'wavelength longueur d’onde', bluff: 'fibbage mensonge', bac: 'baccalauréat scattergories', chaude: 'patate chaude chat', cache: 'cache cache prop hunt hide and seek', cuisine: 'overcooked cuisinier', sousmarin: 'submarine', poker: 'texas holdem cartes', pendu: 'hangman mot lettres', mastermind: 'code couleurs', loveletter: 'lettre d’amour cartes', codenames: 'code name mots espion', timesup: 'time s up mime célébrités', loupgarou: 'loup garou thiercelieux werewolf', belek: 'patate chaude bombe mots catégories poids' };
   const mots = (s) => GM.U.norm(String(s).replace(/œ/gi, 'oe'));
   /** Une faute de frappe est pardonnée dans un mot d'au moins 5 lettres. */
   function presque(a, b) { let i = 0; while (i < a.length && a[i] === b[i]) i++; return [[1, 1], [1, 0], [0, 1]].some(([x, y]) => b.slice(i + y).startsWith(a.slice(i + x))) || (a[i] === b[i + 1] && a[i + 1] === b[i] && b.slice(i + 2).startsWith(a.slice(i + 2))); }
@@ -36,6 +36,26 @@
     return [];
   }
 
+  /** Vignette d'un jeu. */
+  const carte = (g) => `
+      <div class="gcard" role="listitem" data-game="${g.id}"${g.cle ? ' data-cache' : ''} style="--bg:${g.bg}">
+        <button type="button" class="gplay" aria-label="${esc(g.nom)}">${art(g)}<span class="gname">${esc(g.nom)}</span></button>
+        <span class="gcount" title="Joueurs en attente dans la partie publique / places"><b>0</b>/${g.max}</span>
+        <button type="button" class="ginfo" aria-label="À propos de ${esc(g.nom)}">i</button>
+        <div class="gtip" role="tooltip"><p>${esc(g.desc)}</p><small>${g.min === g.max ? g.max : `${g.min} à ${g.max}`} places · ${g.modes.map((m) => esc(m.l)).join(', ')}</small></div>
+      </div>`;
+  function brancher(c, filtre) {
+    c.querySelector('.gplay').onclick = () => (c.dataset.game ? GM.App.pick(GM.GAME_BY_ID[c.dataset.game]) : GM.App.pickRandom(filtre()));
+    const info = c.querySelector('.ginfo'); if (info) info.onclick = () => c.classList.toggle('tip');
+    c.onmouseleave = () => c.classList.remove('tip');
+  }
+  /** Montre la vignette du jeu caché débloqué (juste après « Aléatoire »), ou la retire. */
+  function cache(g) {
+    const grid = $('hubGrid'), v = grid.querySelector('[data-cache]'); if ((v ? v.dataset.game : null) === (g ? g.id : null)) return;
+    if (v) v.remove(); if (!g) return;
+    const r = grid.querySelector('[data-random]'); r.insertAdjacentHTML('afterend', carte(g)); brancher(r.nextElementSibling); r.nextElementSibling.hidden = !!$('hubQ').value.trim();
+  }
+
   function initHub() {
     const grid = $('hubGrid');
     let filtre = null; // catégorie affichée : « Aléatoire » pioche dedans
@@ -44,21 +64,8 @@
         <button type="button" class="gplay" aria-label="Aléatoire : un jeu au hasard">${art({ art: HASARD })}<span class="gname">Aléatoire</span></button>
         <button type="button" class="ginfo" aria-label="À propos de Aléatoire">i</button>
         <div class="gtip" role="tooltip"><p>Un jeu tiré au hasard dans la catégorie affichée.</p><small>${GM.GAMES.length} jeux possibles</small></div>
-      </div>` + GM.GAMES.map((g) => `
-      <div class="gcard" role="listitem" data-game="${g.id}" style="--bg:${g.bg}">
-        <button type="button" class="gplay" aria-label="${esc(g.nom)}">${art(g)}<span class="gname">${esc(g.nom)}</span></button>
-        <span class="gcount" title="Joueurs en attente dans la partie publique / places"><b>0</b>/${g.max}</span>
-        <button type="button" class="ginfo" aria-label="À propos de ${esc(g.nom)}">i</button>
-        <div class="gtip" role="tooltip"><p>${esc(g.desc)}</p><small>${g.min === g.max ? g.max : `${g.min} à ${g.max}`} places · ${g.modes.map((m) => esc(m.l)).join(', ')}</small></div>
-      </div>`).join('') + `
-      <div class="gcard" role="listitem" data-faux style="--bg:${GM.Belek.bg}">
-        <button type="button" class="gplay" aria-label="${esc(GM.Belek.nom)}">${art(GM.Belek)}<span class="gname">${esc(GM.Belek.nom)}</span></button>
-      </div>`; // faux jeu : ni salon, ni tournoi, ni tirage au hasard
-    grid.querySelectorAll('.gcard').forEach((c) => {
-      c.querySelector('.gplay').onclick = () => ('faux' in c.dataset ? GM.Belek.ouvrir() : c.dataset.game ? GM.App.pick(GM.GAME_BY_ID[c.dataset.game]) : GM.App.pickRandom(filtre));
-      const info = c.querySelector('.ginfo'); if (info) info.onclick = () => c.classList.toggle('tip');
-      c.onmouseleave = () => c.classList.remove('tip');
-    });
+      </div>` + GM.GAMES.map(carte).join('');
+    grid.querySelectorAll('.gcard').forEach((c) => brancher(c, () => filtre));
     const cats = $('hubCats');
     cats.innerHTML = GM.CATS.map(([n, l], i) => `<button type="button" class="${i ? '' : 'on'}" aria-pressed="${!i}">${esc(n)} <small>${l ? l.length : GM.GAMES.length}</small></button>`).join('');
     [...cats.children].forEach((b, i) => (b.onclick = () => {
@@ -69,8 +76,8 @@
     // Recherche : dans tous les jeux, quelle que soit la catégorie affichée
     const Q = $('hubQ'), vide = $('hubVide');
     function montrer(l, q) {
-      grid.querySelectorAll('.gcard[data-game]').forEach((c) => { c.hidden = !!l && !l.includes(c.dataset.game); });
-      grid.querySelector('[data-faux]').hidden = q ? !mots(GM.Belek.nom).split(' ').some((m) => m.startsWith(mots(q))) : !!l; grid.querySelector('[data-random]').hidden = !!q;
+      grid.querySelectorAll('.gcard[data-game]').forEach((c) => { c.hidden = c.dataset.cache !== undefined ? !!q : !!l && !l.includes(c.dataset.game); });
+      grid.querySelector('[data-random]').hidden = !!q;
       cats.classList.toggle('off', !!q); $('hubX').hidden = !q; vide.hidden = !(q && !grid.querySelector('.gcard:not([hidden])')); vide.textContent = vide.hidden ? '' : `Aucun jeu ne correspond à « ${q} ».`;
     }
     Q.oninput = () => { const q = Q.value.trim(), l = chercher(q); if (l) montrer(l, q); else montrer(filtre); };
@@ -89,5 +96,5 @@
     });
   }
 
-  GM.Hub = { ME, saveMe, initHub, art };
+  GM.Hub = { ME, saveMe, initHub, art, cache };
 })();

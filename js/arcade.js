@@ -150,7 +150,7 @@
   let AC = null;
   const SND = {
     hit: [220, 90, 0.09, 'square', 0.08], shot: [620, 120, 0.09, 'sawtooth', 0.05], boom: [120, 30, 0.35, 'sawtooth', 0.14], pick: [520, 1040, 0.12, 'triangle', 0.12],
-    tick: [900, 900, 0.03, 'square', 0.04], win: [440, 1320, 0.6, 'triangle', 0.15], bad: [180, 70, 0.3, 'square', 0.1], pop: [380, 760, 0.07, 'sine', 0.16], tock: [300, 240, 0.05, 'triangle', 0.18], message: [660, 990, 0.16, 'triangle', 0.2], splash: [900, 200, 0.3, 'sine', 0.1], jump: [260, 520, 0.12, 'sine', 0.08],
+    tick: [900, 900, 0.03, 'square', 0.04], win: [440, 1320, 0.6, 'triangle', 0.15], bad: [180, 70, 0.3, 'square', 0.1], miaou: [760, 430, 0.32, 'triangle', 0.08], pop: [380, 760, 0.07, 'sine', 0.16], tock: [300, 240, 0.05, 'triangle', 0.18], message: [660, 990, 0.16, 'triangle', 0.2], splash: [900, 200, 0.3, 'sine', 0.1], jump: [260, 520, 0.12, 'sine', 0.08],
   };
   function sfx(n) {
     const d = SND[n];
