@@ -13,11 +13,16 @@
     Objet: 'Aspirateur Agrafeuse Balai Bougie Chaise Ciseaux Dé Drap Fourchette Fauteuil Gomme Gant Lampe Louche Marteau Miroir Peigne Poêle Râteau Rideau Stylo Savon Table Tabouret',
   };
   const NOMS = Object.keys(CAT), init = (s) => U.norm(s)[0];
+  /** Catégories de la partie : celles de l'hôte (« Nom : mot, mot »), seules ou mêlées à celles du jeu. */
+  function categories(c) {
+    const l = U.liste(c.mots, /[\n;]+/, 60, 400).map((x) => { const [n, ...m] = x.split(':'); return [U.ligne(n, 32), U.liste(m.join(':'), ',', 60, 24)]; }).filter(([n]) => n);
+    return new Map([...(l.length && c.melange !== 'mix' ? [] : NOMS.map((n) => [n, CAT[n].split(' ')])), ...l]);
+  }
   class G extends GM.Base {
-    constructor(c, P) { super(c, P); this.ls = U.shuffle(LETTRES.split('')); this.r = 0; this.next(); }
+    constructor(c, P) { super(c, P); this.C = categories(c); this.ls = U.shuffle(LETTRES.split('')); this.r = 0; this.next(); }
     next() {
       if (this.r >= this.cfg.rounds) return this.finish();
-      this.l = this.ls[this.r % this.ls.length]; this.r++; this.cats = U.shuffle(NOMS.slice()).slice(0, this.cfg.cats); this.rep = this.P.map(() => this.cats.map(() => '')); this.non = {}; this.ok = {}; this.ph = 'remplir'; this.tm = this.cfg.time; this.bt = this.P.map(() => U.rnd(0.4, 1) * this.cfg.time * [1.1, 0.85, 0.6][this.lvl(0)]); this.info = `Manche ${this.r}/${this.cfg.rounds} · lettre ${this.l}`;
+      this.l = this.ls[this.r % this.ls.length]; this.r++; this.cats = U.shuffle([...this.C.keys()]).slice(0, this.cfg.cats); this.rep = this.P.map(() => this.cats.map(() => '')); this.non = {}; this.ok = {}; this.ph = 'remplir'; this.tm = this.cfg.time; this.bt = this.P.map(() => U.rnd(0.4, 1) * this.cfg.time * [1.1, 0.85, 0.6][this.lvl(0)]); this.info = `Manche ${this.r}/${this.cfg.rounds} · lettre ${this.l}`;
     }
     stop(i) { if (this.stoppe || this.tm <= 8) return; this.tm = 8; this.say(`${this.P[i].name} a fini : plus que 8 secondes !`); this.ev('bad'); }
     valide(i, k) { const s = this.rep[i][k]; return !!s && s.length > 1 && init(s) === this.l.toLowerCase(); }
@@ -36,7 +41,7 @@
       this.tm -= dt; const l = this.active();
       if (this.ph === 'remplir') {
         for (const i of l) if (this.bot(i) && this.bt[i] > 0 && (this.bt[i] -= dt) <= 0) {
-          this.rep[i] = this.cats.map((c) => { const m = CAT[c].split(' ').filter((x) => init(x) === this.l.toLowerCase()); return m.length && Math.random() < [0.4, 0.7, 0.9][this.cfg.bot] ? U.pick(m) : ''; });
+          this.rep[i] = this.cats.map((c) => { const m = this.C.get(c).filter((x) => init(x) === this.l.toLowerCase()); return m.length && Math.random() < [0.4, 0.7, 0.9][this.cfg.bot] ? U.pick(m) : ''; });
           if (this.cfg.bot === 2 && this.rep[i].every(Boolean)) this.stop(i);
         }
         if (this.tm <= -0.6) this.corriger();

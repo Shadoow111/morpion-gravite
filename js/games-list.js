@@ -7,6 +7,8 @@
   /** Choix d'une carte : « Au hasard » par défaut, tirée au lancement par l'hôte (js/arcade.js). */
   const MAP = (k, l, opts) => Object.assign(S(k, l, [['hasard', 'Au hasard'], ...opts], 'hasard'), { carte: true });
   const B = (k, l, def, help) => ({ k, l, t: 'b', def: !!def, help: help || '' });
+  /** Texte libre de l'hôte (liste de mots). Les invités n'en reçoivent que le nombre d'entrées. */
+  const X = (k, l, sep, ex, help) => ({ k, l, t: 'x', sep, ex, max: 4000, def: '', help: help || '' });
   /** Réglage limité à certains modes. */
   const O = (p, only) => Object.assign(p, { only });
   /** n : nombre de places imposé. teams : 2, 'n' (réglable) ou une liste d'équipes (cap = places max., capK = réglage qui les fixe). */
@@ -132,7 +134,8 @@
     { id: 'dessin', nom: 'Pictionnary', min: 2, max: 10, reco: 4, bg: '#fdfbf3', modes: [M('ffa', 'Un dessine, les autres devinent')],
       desc: 'Choisis un mot parmi trois, prends tes feutres ; les autres ont le clavier. Plus on devine vite, plus on marque, et le dessinateur aussi. Les robots savent dessiner… à leur façon.',
       art: '<path d="M0 0h160v90H0z" fill="#fdfbf3"/><path d="M0 18h160M0 36h160M0 54h160M0 72h160" stroke="#4678c8" stroke-opacity=".25"/><g fill="none" stroke="#28304a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M34 74V44l22-20 23 19v31zM50 74V56h12v18"/></g><path d="M29 47l27-26 28 25" fill="none" stroke="#e63946" stroke-width="4"/><circle cx="104" cy="24" r="9" fill="none" stroke="#f4a261" stroke-width="4"/><g transform="rotate(38 122 58)"><rect x="114" y="28" width="15" height="42" rx="3" fill="#2a6fdb"/><path d="M114 70h15l-7 14z" fill="#1d1d2b"/></g>',
-      params: [R('rounds', 'Dessins par joueur', 1, 5, 2, 1), R('drawTime', 'Temps de dessin', 30, 180, 80, 5, ' s'), B('hints', 'Lettres dévoilées', true, 'Une lettre apparaît à la moitié du temps, puis une seconde.')] },
+      params: [R('rounds', 'Dessins par joueur', 1, 5, 2, 1), R('drawTime', 'Temps de dessin', 30, 180, 80, 5, ' s'), B('hints', 'Lettres dévoilées', true, 'Une lettre apparaît à la moitié du temps, puis une seconde.'),
+        X('mots', 'Tes mots à dessiner', /[\n,;]+/, 'Un mot par ligne, ou séparés par des virgules', 'Facultatif. Les invités ne voient que le nombre de mots. Toi, tu les connais : choisis-les larges. Les robots gardent leurs propres dessins.'), S('melange', 'Avec tes mots', [['seuls', 'Seulement les miens'], ['mix', 'Mélangés à ceux du jeu']], 'seuls', 'Sans effet si ta liste est vide.')] },
     { id: 'quiz', nom: 'Question Express', min: 1, max: 12, reco: 3, bg: '#a3401a', modes: [FFA],
       desc: 'Des questions de culture générale, quatre réponses, quelques secondes. Rapidité et séries de bonnes réponses rapportent plus.',
       art: '<path d="M0 0h160v90H0z" fill="#7a2e12"/><circle cx="80" cy="45" r="70" fill="#a3401a"/><circle cx="80" cy="45" r="46" fill="#d9662b"/><circle cx="80" cy="45" r="28" fill="#ffc145"/><text x="80" y="62" text-anchor="middle" font-size="48" font-weight="900" fill="#7a2e12">?</text><g fill="#fff1d0"><circle cx="12" cy="12" r="4"/><circle cx="148" cy="12" r="4"/><circle cx="12" cy="78" r="4"/><circle cx="148" cy="78" r="4"/><circle cx="12" cy="45" r="4"/><circle cx="148" cy="45" r="4"/></g>',
@@ -180,7 +183,8 @@
     { id: 'bac', nom: 'Petit Bac', min: 2, max: 10, reco: 4, bg: '#3d5a80', modes: [M('ffa', 'Chacun pour soi')],
       desc: 'Une lettre, des catégories, le chrono. Une réponse que personne d’autre n’a trouvée vaut double, et le groupe barre ce qui est douteux.',
       art: '<path d="M0 0h160v90H0z" fill="#3d5a80"/><path d="M30 6h100v78H30z" fill="#fdfbf3"/><path d="M30 34h100M30 52h100M30 70h100M70 22v62" stroke="#4678c8" stroke-opacity=".5"/><circle cx="50" cy="20" r="12" fill="none" stroke="#d1495b" stroke-width="3"/><text x="50" y="26" text-anchor="middle" font-size="17" font-weight="900" fill="#d1495b">B</text><path d="M78 43h36M78 61h24M78 79h40" stroke="#1d2a3a" stroke-width="3"/>',
-      params: [R('rounds', 'Manches', 1, 10, 3, 1), R('cats', 'Catégories', 3, 6, 5, 1), R('time', 'Temps par manche', 30, 180, 90, 5, ' s'), R('voteTime', 'Temps pour corriger', 10, 90, 30, 5, ' s')] },
+      params: [R('rounds', 'Manches', 1, 10, 3, 1), R('cats', 'Catégories', 3, 6, 5, 1), R('time', 'Temps par manche', 30, 180, 90, 5, ' s'), R('voteTime', 'Temps pour corriger', 10, 90, 30, 5, ' s'),
+        X('mots', 'Tes catégories', /[\n;]+/, 'Une catégorie par ligne\nRappeur : Booba, Damso, Fary', 'Facultatif. Après deux-points, tu peux écrire des mots : les robots s’en serviront pour cette catégorie.'), S('melange', 'Avec tes catégories', [['seuls', 'Seulement les miennes'], ['mix', 'Mélangées à celles du jeu']], 'seuls', 'Sans effet si ta liste est vide.')] },
     { id: 'chaude', nom: 'La Patate Chaude', min: 2, max: 12, reco: 5, bg: '#141033', modes: [M('ffa', 'Chacun pour soi')],
       desc: 'La patate passe au contact. Cours la refiler avant qu’elle n’éclate : le dernier debout l’emporte.',
       art: '<path d="M0 0h160v90H0z" fill="#141033"/><circle cx="42" cy="56" r="17" fill="#3aa0ff"/><circle cx="120" cy="58" r="17" fill="#4cc38a"/><ellipse cx="82" cy="40" rx="22" ry="17" fill="#b98145" stroke="#5a3825" stroke-width="3"/><path d="M96 28q10-16 20-6" fill="none" stroke="#ddd" stroke-width="3"/><circle cx="116" cy="23" r="7" fill="#ffd23f"/><g fill="#fff"><circle cx="37" cy="52" r="4"/><circle cx="48" cy="52" r="4"/><circle cx="115" cy="54" r="4"/><circle cx="126" cy="54" r="4"/></g>',
@@ -222,7 +226,10 @@
   /* ---------- Réglages ---------- */
   GM.gameDefaults = (g, mode) => { const s = { mode: g.modes.some((m) => m.v === mode) ? mode : g.defMode }; for (const p of g.params) s[p.k] = p.def; return s; };
   /** Valeur sûre d'un réglage : bornée, ou celle par défaut. */
-  GM.cleanParam = (p, v) => (p.t === 'r' ? (isFinite(v) && v !== null && v !== '' ? Math.max(p.min, Math.min(p.max, +v)) : p.def) : p.t === 'b' ? (v === undefined ? p.def : !!v) : p.opts.some((o) => o.v === v) ? v : p.def);
+  GM.cleanParam = (p, v) => (p.t === 'r' ? (isFinite(v) && v !== null && v !== '' ? Math.max(p.min, Math.min(p.max, +v)) : p.def) : p.t === 'b' ? (v === undefined ? p.def : !!v) : p.t === 'x' ? (typeof v === 'string' ? v.slice(0, p.max) : typeof v === 'number' ? v : p.def) : p.opts.some((o) => o.v === v) ? v : p.def);
+  GM.compte = (p, v) => (typeof v === 'number' ? v : GM.U.liste(v, p.sep, 300, 200).length);
+  /** Réglages tels que les invités les voient : les listes de l'hôte y sont remplacées par leur longueur. */
+  GM.masque = (g, st) => { const l = g && g.params ? g.params.filter((p) => p.t === 'x') : []; if (!l.length) return st; const c = Object.assign({}, st); for (const p of l) c[p.k] = GM.compte(p, st[p.k]); return c; };
   GM.modeOf = (g, st) => g.modes.find((m) => m.v === st.mode) || g.modes[0];
   GM.teamsOf = (g, st) => { const t = GM.modeOf(g, st).teams; return !t ? null : Array.isArray(t) ? t.map((x) => (x.capK ? Object.assign({}, x, { cap: st[x.capK] || 1 }) : x)) : TEAMS.slice(0, t === 'n' ? st.nTeams || 2 : t); };
   GM.gameConfig = (g, st) => { const c = { mode: GM.modeOf(g, st).v }; for (const p of g.params) c[p.k] = GM.cleanParam(p, st[p.k]); c.bot = { easy: 0, normal: 1, hard: 2 }[c.botLevel]; c.teams = GM.teamsOf(g, c); return c; };

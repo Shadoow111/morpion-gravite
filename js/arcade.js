@@ -139,6 +139,8 @@
       if (brancher) brancher(C.ui, mem); return true;
     };
   };
+  /** Liste écrite par l'hôte (une entrée par ligne, ou séparées par sep) : sans vides ni doublons. */
+  U.liste = (s, sep, max, long) => { const vus = new Set(), l = []; for (const x of typeof s === 'string' ? s.split(sep) : []) { const m = U.ligne(x, long), k = m.toLowerCase(); if (m && !vus.has(k) && l.length < max) { vus.add(k); l.push(m); } } return l; };
   /** Texte venu d'un joueur : une ligne, taille bornée. */
   U.ligne = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n || 60);
   /** Comparaison sans accents ni majuscules. */

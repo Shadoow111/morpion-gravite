@@ -61,6 +61,7 @@ kbd { font: inherit; font-weight: 700; font-size: 0.9em; border: 1.5px solid cur
 .prm output { float: right; color: var(--cobalt); font-weight: 800; }
 .prm input[type=range] { width: 100%; accent-color: var(--cobalt); display: block; margin-top: 4px; }
 .prm.sel input { width: 150px; }
+.prm textarea { width: 100%; box-sizing: border-box; display: block; margin-top: 6px; padding: 8px 10px; border: 2px solid var(--line); border-radius: 10px; font: inherit; font-weight: 500; background: #fff; color: inherit; resize: vertical; }
 #gReset { margin-top: 10px; }
 .itip { position: relative; display: inline-grid; place-items: center; width: 19px; height: 19px; border: 2px solid currentColor; border-radius: 50%; font: italic 800 12px/1 Georgia, serif; cursor: help; }
 .itip > span { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); width: 240px; background: var(--ink); color: var(--paper); font: 500 14px/1.35 var(--font); padding: 9px 12px; border-radius: 10px; visibility: hidden; opacity: 0; z-index: 9; }

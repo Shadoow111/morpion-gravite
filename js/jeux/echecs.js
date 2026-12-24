@@ -21,6 +21,11 @@
   function play(s, [f, t]) { const b = s.b.slice(), p = b[f], P = p.toUpperCase(), cp = b[t] !== '.'; b[t] = p; b[f] = '.'; let e = -1, c = s.c; if (P === 'P') { if (t === s.e) b[t + (s.w ? 8 : -8)] = '.'; if (Math.abs(t - f) === 16) e = (t + f) / 2; if (t < 8 || t > 55) b[t] = s.w ? 'Q' : 'q'; } if (P === 'K') { if (Math.abs(t - f) === 2) { const r = t > f ? t + 1 : t - 2, d = t > f ? t - 1 : t + 1; b[d] = b[r]; b[r] = '.'; } c = c.replace(s.w ? /[KQ]/g : /[kq]/g, ''); } for (const [q, l] of [[63, 'K'], [56, 'Q'], [7, 'k'], [0, 'q']]) if (f === q || t === q) c = c.replace(l, ''); return { b, w: !s.w, c, e, h: P === 'P' || cp ? 0 : s.h + 1 }; }
   const check = (s, w) => att(s, s.b.indexOf(w ? 'K' : 'k'), !w);
   const legal = (s) => gen(s).filter((m) => !check(play(s, m), s.w));
+  /* Problèmes : recherche exacte d'un mat forcé en n coups (aucune estimation). */
+  const mat1 = (s) => gen(s).find((m) => { const t = play(s, m); return check(t, t.w) && !check(t, s.w) && !legal(t).length; });
+  /** Le camp au trait dans t est-il maté quoi qu'il réponde, en n - 1 coups de plus au maximum ? */
+  function perdu(t, n) { const l = legal(t); if (!l.length) return check(t, t.w); if (n <= 1) return false; const v = (m) => (t.b[m[1]] !== '.' ? 2 : 0) + (/k/i.test(t.b[m[0]]) ? 1 : 0); return l.sort((a, b) => v(b) - v(a)).every((m) => mat(play(t, m), n - 1)); }
+  function mat(s, n) { const u = mat1(s); if (u || n <= 1) return u; for (let k = 2; k <= n; k++) { const m = legal(s).map((x) => [x, play(s, x)]).sort((a, b) => check(b[1], b[1].w) - check(a[1], a[1].w)).find((x) => perdu(x[1], k)); if (m) return m[0]; } }
   const poor = (s) => { const l = s.b.filter((p) => p !== '.' && !/k/i.test(p)); return !l.length || (l.length === 1 && /[bn]/i.test(l[0])); };
   function score(s) { let v = 0, n = 0; for (let i = 0; i < 64; i++) if (s.b[i] !== '.' && !/[pk]/i.test(s.b[i])) n++; for (let i = 0; i < 64; i++) { const p = s.b[i]; if (p === '.') continue; const w = white(p), P = p.toUpperCase(), x = i & 7, y = w ? i >> 3 : 7 - (i >> 3), ce = 3.5 - Math.max(Math.abs(x - 3.5), Math.abs(y - 3.5)); let q = VAL[P]; if (P === 'P') q += (6 - y) * (n < 6 ? 16 : 5) + (x > 1 && x < 6 ? ce * 6 : 0); else if (P === 'N') q += ce * 14; else if (P === 'B') q += ce * 7 + (y === 7 ? -8 : 0); else if (P === 'R') q += y === 1 ? 20 : 0; else if (P === 'Q') q += ce * 3; else q += n < 6 ? ce * 14 : y === 7 ? (x === 6 || x === 2 ? 34 : 6) : -30; v += w ? q : -q; } return s.w ? v : -v; }
   let nodes = 0;
@@ -57,5 +62,5 @@
       };
     },
   });
-  GM.ENG.echecs.rules = { init, legal, play };
+  GM.ENG.echecs.rules = { init, legal, play, check, mat, perdu, think };
 })();

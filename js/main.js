@@ -369,7 +369,7 @@
 
   function roomPublic() {
     return {
-      code: sess.code, hasPassword: !!sess.password, phase: sess.phase, settings: sess.settings, offline: sess.offline,
+      code: sess.code, hasPassword: !!sess.password, phase: sess.phase, settings: GM.masque(GM.GAME_BY_ID[sess.gameId], sess.settings), offline: sess.offline,
       pub: sess.pub, cd: sess.cdAt ? Math.max(0, sess.cdAt - Date.now()) : 0, solo: [...sess.solo],
       members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, skin: m.skin || '', isHost: !!m.isHost, muted: isMuted(m), camp: m.camp >= 0 ? m.camp : -1 })),
       seats: sess.seats.map((s, i) => Object.assign({ kind: s.kind, id: s.id, team: s.team, lv: s.lv }, seatPlayer(s, i))),
@@ -599,7 +599,7 @@
     if (sess.net) sess.net.broadcast(arcadeStart());
     enterArcade(cfg, sess.game.publicPlayers());
   }
-  const arcadeStart = () => ({ t: 'astart', n: sess.gameNo, g: sess.gameId, cfg: sess.game.cfg, pl: sess.game.publicPlayers() });
+  const arcadeStart = () => ({ t: 'astart', n: sess.gameNo, g: sess.gameId, cfg: GM.masque(GM.GAME_BY_ID[sess.gameId], sess.game.cfg), pl: sess.game.publicPlayers() });
   /** soft : même partie, décor refait (panneau admin) ; on garde fenêtres et triches. */
   function enterArcade(cfg, players, soft) {
     if (!soft) { closeModal(); sess.cheat = {}; }
@@ -765,20 +765,21 @@
 
   /* ---------- Réglages des jeux du catalogue ---------- */
   const visible = (g, st) => g.params.filter((p) => GM.paramOn(p, GM.modeOf(g, st).v));
-  const shown_ = (p, v) => (p.t === 'b' ? (v ? 'oui' : 'non') : p.t === 's' ? (p.opts.find((o) => o.v === v) || {}).l || v : p.inf && v >= p.max ? 'Infinie' : `${Math.round(v * 100) / 100}${p.unit}`);
+  const shown_ = (p, v) => (p.t === 'b' ? (v ? 'oui' : 'non') : p.t === 's' ? (p.opts.find((o) => o.v === v) || {}).l || v : p.t === 'x' ? String(GM.compte(p, v) || 'aucune entrée') : p.inf && v >= p.max ? 'Infinie' : `${Math.round(v * 100) / 100}${p.unit}`);
   const tip = (t) => (t ? `<span class="itip" tabindex="0" aria-label="${esc(t)}">i<span>${esc(t)}</span></span>` : '');
   function paramsHtml(g, st) {
     return visible(g, st).map((p) => {
       const v = st[p.k];
       if (p.t === 'r') return `<div class="prm"><label>${esc(p.l)} ${tip(p.help)}<output>${esc(shown_(p, v))}</output><input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${v}" data-p="${p.k}"></label></div>`;
       if (p.t === 's') return `<div class="prm sel"><label>${esc(p.l)} ${tip(p.help)}<select data-p="${p.k}">${p.opts.map((o) => `<option value="${o.v}" ${o.v === v ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select></label></div>`;
+      if (p.t === 'x') return typeof v === 'number' ? '' : `<div class="prm"><label>${esc(p.l)} ${tip(p.help)}<output>${esc(shown_(p, v))}</output><textarea data-p="${p.k}" rows="4" maxlength="${p.max}" placeholder="${esc(p.ex)}" spellcheck="false">${esc(v || '')}</textarea></label></div>`;
       return `<div class="prm"><label class="check"><input type="checkbox" data-p="${p.k}" ${v ? 'checked' : ''}> ${esc(p.l)} ${tip(p.help)}</label></div>`;
     }).join('');
   }
   function bindParams(box, g, set) {
     box.querySelectorAll('[data-p]').forEach((el) => {
       const p = g.params.find((x) => x.k === el.dataset.p), val = () => GM.cleanParam(p, p.t === 'b' ? el.checked : el.value);
-      if (p.t === 'r') el.oninput = () => { el.closest('label').querySelector('output').textContent = shown_(p, val()); };
+      if (p.t === 'r' || p.t === 'x') el.oninput = () => { el.closest('label').querySelector('output').textContent = shown_(p, val()); };
       el.onchange = () => set(p.k, val());
     });
   }
@@ -822,7 +823,7 @@
       if (sess.game && !p.eq) {
         const cfg = sess.game.cfg;
         if (sess.game.live(p.k, v)) { if (sess.net) sess.net.broadcast(arcadeStart()); enterArcade(cfg, sess.game.publicPlayers(), true); }
-        else if (sess.net) sess.net.broadcast({ t: 'acfg', cfg });
+        else if (sess.net) sess.net.broadcast({ t: 'acfg', cfg: GM.masque(g, cfg) });
         GM.Arcade.setCfg(cfg);
       }
       if (!sess.pub && sess.phase === 'lobby') buildSettingsForm();
