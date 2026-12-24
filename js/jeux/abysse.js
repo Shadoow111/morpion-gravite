@@ -67,6 +67,7 @@
   }
   GM.engine('abysse', {
     create: (c, P) => new G(c, P), draw: true, nocount: true, lerp: ['p'], jump: 90, hud: 'top', noscore: true, perPlayer: true, ghosts: true, pads: 'UDLR', fixedOrder: true,
+    keysT: '[Croix] : nager. Les boutons apparaissent quand tu peux agir : utiliser, réparer, sonner, signaler',
     keys: '{MOVE} : nager. {E} : utiliser, réparer, sonner. [R] : signaler. Saboteur : {F} éliminer, [C] conduit',
     theme: { bg: '#03212e', fg: '#f7ead7', ac: '#ff8a5c', panel: 'rgba(6,45,58,.94)', font: "'Lilita One',sans-serif", gfont: 'Lilita+One', rad: '18px' },
     client(C) {

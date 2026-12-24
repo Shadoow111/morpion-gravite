@@ -184,6 +184,7 @@
 
   GM.engine('cache', {
     create: (c, P) => new G(c, P), lerp: ['ch', 'o'], jump: 3, hud: 'left', perPlayer: true, pads: 'UDLRFE', tlabel: { F: 'Fouiller / Copier', E: 'Tourner' }, board: ['map', 'vue', 'variante'],
+    keysT: '[Croix] : se déplacer. Objet : [Fouiller / Copier] copie l’objet voisin, [Tourner] pivote. Chercheur : [Fouiller / Copier] ou touche un objet. En 3D, glisse le doigt pour regarder autour',
     keys: '{MOVE} : se déplacer. Objet : {F} copie l’objet voisin, {E} pivote. Chercheur : {F} ou clic pour fouiller. En 3D, la souris tourne le regard',
     theme: { bg: '#2a1a14', fg: '#fff1d6', ac: '#ffb454', panel: 'rgba(52,32,22,.93)', font: "'Fredoka',sans-serif", gfont: 'Fredoka:wght@500;700', rad: '12px' },
     client(C) {

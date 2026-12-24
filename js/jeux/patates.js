@@ -35,6 +35,7 @@
   }
   GM.engine('patates', {
     create: (c, P) => new G(c, P), lerp: ['p', 'b'], jump: 90, hud: 'top', pads: 'LR', tkeys: [['Digit1', 'Arme 1'], ['Digit2', 'Arme 2'], ['Digit3', 'Arme 3']], wide: true, board: ['map'], fixedOrder: true, cursor: 'crosshair', hz: 20,
+    keysT: 'Pose le doigt pour viser, garde-le appuyé pour charger, relâche pour tirer. [◀ ▶] : avancer un peu. [Arme 1 2 3] : changer d’arme',
     keys: 'Vise à la souris, maintiens le clic pour charger, relâche pour tirer. {L}/{R} : avancer un peu. [1] [2] [3] : changer d’arme',
     theme: { bg: '#3d2c5e', fg: '#ffeccf', ac: '#ffb347', panel: 'rgba(38,24,62,.9)', font: "'Chango',sans-serif", gfont: 'Chango', rad: '18px' },
     client(C) {

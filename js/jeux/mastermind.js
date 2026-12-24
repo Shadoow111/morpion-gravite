@@ -63,6 +63,7 @@
 
   GM.engine('mastermind', {
     create: (c, P) => new G(c, P), dom: true, perPlayer: true, nocount: true, hud: 'left', hz: 6,
+    keysT: 'Touche une couleur pour remplir la case, puis « Valider »',
     keys: '[1] à [8] ou clic : couleur. [Retour] : effacer. [Entrée] : valider',
     theme: { bg: '#e6d3ae', fg: '#2c1c12', ac: '#d1402f', panel: 'rgba(255,248,232,.94)', font: "'Bowlby One',sans-serif", gfont: 'Bowlby+One', rad: '10px' },
     client(C) {

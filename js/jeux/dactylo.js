@@ -16,6 +16,7 @@
   }
   GM.engine('dactylo', {
     create: (c, P) => new G(c, P), dom: true, nocount: true, hud: 'top', hz: 8,
+    keysT: 'Touche la case et recopie le texte. Accents et majuscules ne sont pas obligatoires, mais une faute bloque : corrige-la',
     keys: 'Recopie le texte au clavier. Accents et majuscules ne sont pas obligatoires, mais une faute bloque : corrige-la',
     theme: { bg: '#cfd8d2', fg: '#22302b', ac: '#b3261e', panel: '#f6f3e8', font: "'Cutive Mono',monospace", gfont: 'Cutive+Mono', rad: '2px' },
     client(C) {

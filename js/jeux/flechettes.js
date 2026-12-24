@@ -24,6 +24,7 @@
   }
   GM.engine('flechettes', {
     create: (c, P) => new G(c, P), hud: 'left', fixedOrder: true, cursor: 'none', pad: [30, 60, 60, 230],
+    keysT: 'Pose le doigt sur la cible et garde-le appuyé pour armer (plus c’est fort, moins le vent joue), relâche pour lancer',
     keys: 'Vise à la souris, maintiens le clic pour armer (plus c’est fort, moins le vent joue), relâche pour lancer',
     theme: { bg: '#f7d6a5', fg: '#4a1c1c', ac: '#c8322b', panel: 'rgba(255,245,224,.95)', font: "'Rye',serif", gfont: 'Rye', rad: '2px' },
     client(C) {

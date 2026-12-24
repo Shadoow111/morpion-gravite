@@ -45,6 +45,7 @@
   }
   GM.engine('boule', {
     create: (c, P) => new G(c, P), hud: 'left', perPlayer: true, cursor: 'pointer', score: court,
+    keysT: 'Touche ton a boule le plus vite possible, puis achète dans la boutique',
     keys: 'Clic ou {F} sur ton a boule, [1] à [9] pour acheter',
     theme: { bg: '#ffd9ec', fg: '#5b2a5f', ac: '#ff6fae', panel: 'rgba(255,255,255,.82)', font: "'Baloo 2',sans-serif", gfont: 'Baloo+2:wght@500;800', rad: '26px' },
     client(C) {

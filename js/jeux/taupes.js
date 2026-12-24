@@ -18,6 +18,7 @@
   }
   GM.engine('taupes', {
     create: (c, P) => new G(c, P), hud: 'left', cursor: 'none', pad: [40, 30, 50, 230],
+    keysT: 'Touche les taupes dès qu’elles sortent (dorée = 3 points). Un coup à côté te bloque un instant',
     keys: 'Clique sur les taupes dès qu’elles sortent (dorée = 3 points). Un coup à côté te bloque un instant',
     theme: { bg: '#9ccc65', fg: '#3b2a1a', ac: '#ef6c35', panel: 'rgba(255,252,235,.95)', font: "'Gochi Hand',cursive", gfont: 'Gochi+Hand', rad: '22px 14px 26px 12px' },
     client(C) {

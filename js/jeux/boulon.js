@@ -43,6 +43,7 @@
   }
   GM.engine('boulon', {
     create: (c, P) => new G(c, P), hud: 'left', perPlayer: true, cursor: 'none', pad: [24, 24, 50, 230], board: ['objects', 'tolerance'],
+    keysT: 'Pose le doigt sur une pièce et suis le tunnel jusqu’au bac sans lever le doigt : aucune pointe ne doit toucher les bords',
     keys: 'Attrape une pièce, garde le clic enfoncé et suis le tunnel jusqu’au bac : aucune pointe de la pièce ne doit toucher les bords',
     theme: { bg: '#f4ecd8', fg: '#17404a', ac: '#ec6b2d', panel: 'rgba(255,253,245,.96)', font: "'Chakra Petch',sans-serif", gfont: 'Chakra+Petch:wght@500;700', rad: '10px' },
     client(C) {

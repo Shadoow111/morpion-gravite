@@ -48,6 +48,7 @@
   }
   GM.engine('bowling', {
     create: (c, P) => new G(c, P), lerp: ['q'], jump: 2, hud: 'left', fixedOrder: true, pads: 'LR',
+    keysT: 'Fais glisser le doigt pour placer la boule. Puis touche et tire vers le bas : puissance et angle. [◀ ▶] : effet',
     keys: 'Souris : placer la boule. Maintiens et tire vers le bas : puissance et angle. {L}/{R} : effet',
     theme: { bg: '#10242b', fg: '#fdf3e7', ac: '#ff7a66', panel: 'rgba(12,34,40,.86)', font: "'Monoton','Fredoka',sans-serif", gfont: 'Fredoka:wght@500;700', rad: '20px' },
     client(C) {
@@ -59,7 +60,7 @@
         release() { if (d0 && my()) { const s = aim(); if (s.p > 0.08) C.send(Object.assign({ t: 'go' }, s)); } d0 = null; },
         key(k) { if (k === 'L') ef = Math.max(-1, ef - 0.25); if (k === 'R') ef = Math.min(1, ef + 0.25); },
         draw(c, w, h, g, dt) {
-          v = g; const hz = h * 0.27, f = h * 1.05, cx = w / 2, cam = 1.55, back = 2.2;
+          v = g; const hz = h * 0.27, bas = !C.touch ? 0 : w < h ? 132 : 20, f = bas ? (h * 0.73 - bas) / 0.7045 : h * 1.05, /* téléphone : la boule reste au-dessus des boutons */ cx = w / 2, cam = 1.55, back = 2.2;
           const pr = (x, y, z) => { const d = z + back, s = f / d; return [cx + x * s, hz + (cam - y) * s, s]; };
           const quad = (x1, x2, z1, z2, col, y = 0) => { const a = pr(x1, y, z1), b = pr(x2, y, z1), d = pr(x2, y, z2), e = pr(x1, y, z2); c.fillStyle = col; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.lineTo(e[0], e[1]); c.fill(); };
           c.fillStyle = '#10242b'; c.fillRect(0, 0, w, h);
@@ -79,9 +80,9 @@
           }
           c.fillStyle = '#ff7a66'; U.rr(c, cx - a0[2] * 0.85, a0[1] - a0[2] * 1.5, a0[2] * 1.7, a0[2] * 0.6, 8); c.fill(); c.fillStyle = '#10242b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${a0[2] * 0.3}px Fredoka,sans-serif`; c.fillText('PISTE 7', cx, a0[1] - a0[2] * 1.19);
           if (d0 && my()) { const s = aim(); c.fillStyle = 'rgba(0,0,0,.5)'; U.rr(c, C.mx + 26, d0[1], 18, h * 0.24, 9); c.fill(); c.fillStyle = `hsl(${150 - s.p * 140},80%,60%)`; U.rr(c, C.mx + 26, d0[1], 18, h * 0.24 * s.p, 9); c.fill(); }
-          if (my()) { c.fillStyle = '#fdf3e7'; c.font = '600 17px Fredoka,sans-serif'; c.fillText(`Effet : ${ef ? (ef < 0 ? '⟲ ' : '⟳ ') + Math.abs(ef * 100) + ' %' : 'aucun'}`, cx, h - 60); }
+          if (my()) { c.fillStyle = '#fdf3e7'; c.font = '600 17px Fredoka,sans-serif'; c.fillText(`Effet : ${ef ? (ef < 0 ? '⟲ ' : '⟳ ') + Math.abs(ef * 100) + ' %' : 'aucun'}`, cx, h - (bas > 100 ? 128 : 60)); }
           if (g.m) { c.font = `700 ${Math.min(90, w / 8)}px Fredoka,sans-serif`; c.lineWidth = 12; c.strokeStyle = '#10242b'; c.strokeText(g.m, cx, h * 0.45); c.fillStyle = '#5fe0c0'; c.fillText(g.m, cx, h * 0.45); }
-          c.font = '600 18px Fredoka,sans-serif'; c.fillStyle = '#fdf3e7'; c.fillText(`${C.name(C.snap.tu)} : ` + (g.f.map((x) => (x[0] === 10 ? 'X' : x[0] + x[1] === 10 ? `${x[0]} /` : x.join(' '))).join('  |  ') || 'à lancer'), cx, 30);
+          c.font = '600 18px Fredoka,sans-serif'; c.fillStyle = '#fdf3e7'; c.fillText(`${C.name(C.snap.tu)} : ` + (g.f.map((x) => (x[0] === 10 ? 'X' : x[0] + x[1] === 10 ? `${x[0]} /` : x.join(' '))).join('  |  ') || 'à lancer'), cx, bas > 100 ? 62 : 30);
         },
       };
     },

@@ -4,6 +4,7 @@
   'use strict';
   const { GM } = window, U = GM.U, K = GM.K;
   const SH = [[[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1]], [[1, 0], [0, 1], [1, 1], [2, 1]], [[0, 0], [1, 0], [2, 0], [3, 0]], [[0, 0], [0, 1], [1, 1], [2, 1]], [[0, 0], [1, 0], [1, 1], [2, 1]], [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]]];
+  const COURT = { passe: 'Passe', nausee: 'Nausée', gros: 'Géant', mini: 'Mini', bombe: 'Bombe', bouclier: 'Bouclier' }; // sous l'icône, sur téléphone
   const BON = { passe: ['⏭', 'Le joueur suivant passe son tour'], nausee: ['🤢', 'Le puits tangue pour les autres'], gros: ['🍔', 'Pièce énorme pour le suivant'], mini: ['🤏', 'Ta pièce devient minuscule'], bombe: ['💣', 'Ta pièce explose en se posant'], bouclier: ['🛡', 'Protège du prochain mauvais coup'] };
   const rot = (c) => { const n = c.map(([x, y]) => [-y, x]), mx = Math.min(...n.map((p) => p[0])), my = Math.min(...n.map((p) => p[1])); return n.map(([x, y]) => [x - mx, y - my]); };
   class G extends GM.Base {
@@ -67,6 +68,7 @@
   }
   GM.engine('briques', {
     create: (c, P) => new G(c, P), hud: 'right', perPlayer: true, pads: 'UDLRF', tlabel: { F: 'Tourner' }, pad4: true, fixedOrder: true, pad: [26, 230, 50, 60],
+    keysT: '[◀ ▶] : diriger la pièce. [▼] : accélérer. [▲] ou [Tourner] : tourner. Touche un bonus pour l’utiliser. Si l’hôte laisse choisir le point de chute : touche la colonne voulue',
     keys: '{L}/{R} : diriger la pièce, {D} : accélérer, {U}, {F} ou clic : tourner. [1][2][3] : bonus. Si l’hôte laisse choisir le point de chute : souris puis clic',
     theme: { bg: '#1f4e79', fg: '#eef6ff', ac: '#ffb703', panel: 'rgba(16,46,78,.92)', font: "'Share Tech Mono',monospace", gfont: 'Share+Tech+Mono', rad: '0px' },
     client(C) {
@@ -85,7 +87,7 @@
           c.strokeStyle = '#ff4d4d'; c.lineWidth = 3; c.setLineDash([12, 8]); c.beginPath(); c.moveTo(0, g.l * S); c.lineTo(n * S, g.l * S); c.stroke(); c.setLineDash([]);
           if (g.bx) { const x = g.bx.x * S, y = g.bx.y * S + Math.sin(t * 4) * 3; c.fillStyle = '#ffb703'; c.fillRect(x + 3, y + 3, S - 6, S - 6); c.fillStyle = '#1f4e79'; c.font = '700 20px monospace'; c.textAlign = 'center'; c.fillText('?', x + S / 2, y + 22); }
           if (g.p) { const p = g.p, col = C.P[C.snap.tu].color, ok = (y) => p.c.every(([a, b]) => { const Y = y + b; return Y < r && (Y < 0 || g.g[Y][p.x + a] === '0'); }); let gy = p.y; while (ok(gy + 1)) gy++; for (const [a, b] of p.c) br(p.x + a, gy + b, col, 0.22); for (const [a, b] of p.c) br(p.x + a, p.y + b, g.b ? '#30343b' : col); const mx = (p.x + (Math.max(...p.c.map((q) => q[0])) + 1) / 2) * S; if (g.ph === 'choix' && C.cfg.choix) { c.strokeStyle = '#eef6ff'; c.lineWidth = 2; c.beginPath(); c.moveTo(mx, -36); c.lineTo(mx, 0); c.stroke(); } }
-          const k = C.me >= 0 ? g.inv[C.me].join() + C.snap.tu : ''; if (k !== sig) { sig = k; bar.innerHTML = C.me >= 0 ? g.inv[C.me].map((b, i) => `<button type="button" data-k="${i}" title="${BON[b][1]}"><kbd>${i + 1}</kbd>${BON[b][0]}<small>${BON[b][1]}</small></button>`).join('') : ''; bar.querySelectorAll('button').forEach((b) => (b.onclick = () => { C.send({ t: 'b', k: +b.dataset.k }); b.blur(); })); }
+          const k = C.me >= 0 ? g.inv[C.me].join() + C.snap.tu : ''; if (k !== sig) { sig = k; bar.innerHTML = C.me >= 0 ? g.inv[C.me].map((b, i) => `<button type="button" data-k="${i}" data-n="${COURT[b] || b}" title="${BON[b][1]}"><kbd>${i + 1}</kbd>${BON[b][0]}<small>${BON[b][1]}</small></button>`).join('') : ''; bar.querySelectorAll('button').forEach((b) => (b.onclick = () => { C.send({ t: 'b', k: +b.dataset.k }); b.blur(); })); }
         },
       };
     },

@@ -2,8 +2,12 @@
 (function () {
   'use strict';
   const { GM } = window, U = GM.U;
-  const W = 13, H = 8, CRU = { t: 'D', s: 'D', f: 'D', v: 'F' }, ING = 'tspvf';
-  const PLATS = [['Salade fraîche', ['s', 't'], 20], ['Tartine tomate', ['p', 't'], 20], ['Burger', ['p', 'v'], 25], ['Burger complet', ['p', 'v', 's', 't'], 45], ['Salade au fromage', ['s', 't', 'f'], 32], ['Cheeseburger', ['p', 'v', 'f'], 38], ['Burger royal', ['p', 'v', 's', 't', 'f'], 60]];
+  // aliments : nom, préparation (D découpe, F cuisson, rien : prêt tel quel)
+  const INGR = { t: ['tomate', 'D'], s: ['salade', 'D'], f: ['fromage', 'D'], v: ['steak', 'F'], p: ['pain'], r: ['riz', 'F'], n: ['saumon', 'D'], w: ['wasabi'], g: ['galette'], e: ['spaghetti', 'F'], k: ['patate', 'F'], z: ['pâte', 'F'], h: ['champignon', 'D'], c: ['crêpe', 'F'], i: ['fraise', 'D'], y: ['banane', 'D'], j: ['chocolat'] };
+  const W = 13, H = 8, ING = Object.keys(INGR).join(''), CRU = {}; for (const k in INGR) if (INGR[k][1]) CRU[k] = INGR[k][1];
+  const PLATS = [['Salade fraîche', ['s', 't'], 20], ['Tartine tomate', ['p', 't'], 20], ['Burger', ['p', 'v'], 25], ['Burger complet', ['p', 'v', 's', 't'], 45], ['Salade au fromage', ['s', 't', 'f'], 32], ['Cheeseburger', ['p', 'v', 'f'], 38], ['Burger royal', ['p', 'v', 's', 't', 'f'], 60],
+    ['Sushi saumon', ['r', 'n'], 28], ['Sushi au wasabi', ['r', 'n', 'w'], 38], ['Sashimi', ['n', 'w'], 22], ['Tacos au bœuf', ['g', 'v'], 26], ['Tacos complet', ['g', 'v', 's', 't'], 46], ['Quesadilla', ['g', 'f'], 22], ['Spaghetti tomate', ['e', 't'], 28], ['Spaghetti gratinés', ['e', 'f'], 28], ['Bolognaise', ['e', 'v', 't'], 42], ['Raclette', ['k', 'f'], 28], ['Patate forestière', ['k', 'h'], 28], ['Assiette du chalet', ['k', 'f', 'h', 's'], 50],
+    ['Margherita', ['z', 't', 'f'], 40], ['Pizza forestière', ['z', 'f', 'h'], 40], ['Pizza complète', ['z', 't', 'f', 'h'], 52], ['Crêpe au chocolat', ['c', 'j'], 24], ['Crêpe aux fraises', ['c', 'i'], 28], ['Banane chocolat', ['c', 'y', 'j'], 40], ['Crêpe folle', ['c', 'i', 'y', 'j'], 52], ['Bento saumon', ['r', 'n', 's'], 40], ['Riz champignons', ['r', 'h'], 28], ['Grand bento', ['r', 'n', 'h', 'w'], 54], ['Salade du chalet', ['s', 'f'], 22], ['Tomate fromage', ['t', 'f'], 22]];
   const TAPIS = { 1: [0, -1], 2: [1, 0], 3: [0, 1], 4: [-1, 0] }, ROULE = { '↑': [0, -1], '→': [1, 0], '↓': [0, 1], '←': [-1, 0] }, SOL = '.:*~=#↑→↓←', V4 = [[0, 1], [0, -1], [1, 0], [-1, 0]];
   const CYCLE = 11, OUVERT = 6.4; // ponts : secondes d'un cycle, dont secondes d'ouverture (les deux se chevauchent un peu)
   /** Salle prête à jouer. ouvre : les portes « o » deviennent du sol au lieu d'un comptoir. */
@@ -21,11 +25,11 @@
     constructor(c, P) { super(c, P); this.max = GM.CUISINES.length; this.n0 = U.clamp(Math.min(c.depart, this.max) - 1, 0, this.max - 1); this.nb = Math.min(c.niveaux, this.max - this.n0); this.etoiles = []; this.cuisine(0); }
     /** Installe la brigade dans la salle suivante. */
     cuisine(k) {
-      this.k = k; this.n = this.n0 + k; this.ph = 'avant'; this.tm = 5.5; this.tn = 0; this.on = {}; this.cmd = []; this.num = 0; this.att = 0.6; this.ratees = 0; this.servies = 0; this.pts = 0; this.gens = []; this.passe = 1; this.S = salle(this.n, false);
+      this.k = k; this.n = this.n0 + k; this.ph = 'avant'; this.tm = 7.5; this.tn = 0; this.on = {}; this.cmd = []; this.num = 0; this.att = 0.6; this.ratees = 0; this.servies = 0; this.pts = 0; this.gens = []; this.passe = 1; this.S = salle(this.n, false);
       const l = this.active(); this.ouvre = this.S.nc > 1 && l.length < this.S.nc; if (this.ouvre) this.S = salle(this.n, true);
       const libres = Array.from({ length: this.S.nc }, () => []); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (this.S.sec(x, y) && !'=#:'.includes(this.S.ch(x, y))) libres[this.S.comp[x + y * W]].push([x, y]);
       const zone = l.length ? U.shuffle(l.map((_, i) => i % this.S.nc)) : []; const rang = libres.map(() => 0), tot = libres.map((_, z) => zone.filter((q) => q === z).length);
-      this.s = this.P.map((p, i) => { const z = zone[l.indexOf(i)] || 0, a = libres[z], [x, y] = a[Math.floor((rang[z]++ + 0.5) * a.length / Math.max(1, tot[z])) % a.length]; return { i, x: x + 0.5, y: y + 0.5, x0: x + 0.5, y0: y + 0.5, dx: 0, dy: 1, vx: 0, vy: 0, h: null, cd: 0, re: 0, eau: 0 }; });
+      this.s = this.P.map((p, i) => { const z = zone[l.indexOf(i)] || 0, a = libres[z], [x, y] = a[Math.floor((rang[z]++ + 0.5) * a.length / Math.max(1, tot[z])) % a.length]; return { i, x: x + 0.5, y: y + 0.5, x0: x + 0.5, y0: y + 0.5, dx: 0, dy: 1, vx: 0, vy: 0, h: null, cd: 0, re: 0, eau: 0, bl: 0, fan: 0 }; });
       // chaque cuistot robot a son coin de comptoir, de son côté de la cuisine
       const coins = libres.map((_, z) => U.shuffle(this.S.meubles.filter((m) => m.ch === 'C' && m.zones.includes(z)))); const pris = libres.map(() => 0);
       for (const s of this.s) { const z = this.S.comp[Math.floor(s.x) + Math.floor(s.y) * W], c = coins[z]; s.coin = c[pris[z]++ % c.length].k; }
@@ -44,7 +48,7 @@
         if (!h || !h.plat) return; const c = this.cmd.find((x) => this.bon(h.plat, x.p)); if (!c) return this.say('Personne n’a commandé ça !');
         const pts = PLATS[c.p][2] + Math.round(10 * c.t / c.T), e = this.note(); this.sc[s.i] += pts; this.pts += pts; this.servies++; this.cmd.splice(this.cmd.indexOf(c), 1); s.h = null; this.ev('win'); this.say(`${this.P[s.i].name} sert : ${PLATS[c.p][0]} (+${pts})`); if (this.note() > e) this.say(`${'★'.repeat(this.note())} étoile gagnée !`); return;
       }
-      if (h && !o) { if ((ch === 'D' && !(h.t && CRU[h.t] === 'D' && !h.pret)) || (ch === 'F' && !(h.t === 'v' && !h.pret))) return; h.av = 0; this.on[m.k] = h; s.h = null; this.ev('tick'); return; }
+      if (h && !o) { if ((ch === 'D' && !(h.t && CRU[h.t] === 'D' && !h.pret)) || (ch === 'F' && !(h.t && CRU[h.t] === 'F' && !h.pret))) return; h.av = 0; this.on[m.k] = h; s.h = null; this.ev('tick'); return; }
       if (!h && o) { s.h = o; delete this.on[m.k]; this.ev('tick'); return; }
       if (h && o && h.plat && this.utile(o) && !h.plat.includes(o.t)) { h.plat.push(o.t); delete this.on[m.k]; this.ev('pop'); return; }
       if (h && o && o.plat && this.utile(h) && !o.plat.includes(h.t)) { o.plat.push(h.t); s.h = null; this.ev('pop'); }
@@ -117,7 +121,7 @@
         if (m.suite !== undefined) { const n = this.S.par.get(m.suite); if (n && TAPIS[n.ch] && !this.on[n.k]) { o.av = (o.av || 0) + dt * 1.5; if (o.av >= 1) { o.av = 0; delete this.on[m.k]; this.on[n.k] = o; } } else o.av = 0; continue; }
         if (!o.t) continue;
         if (m.ch === 'D' && !o.pret) { o.q += dt / 2.2; if (o.q >= 1) { o.pret = 1; this.ev('tick'); } }
-        if (m.ch === 'F' && !o.brule) { o.q += dt / 5; if (o.q >= 1 && !o.pret) { o.pret = 1; this.ev('pick'); } if (o.q >= 3) { o.brule = 1; this.ev('bad'); this.say('Un steak a brûlé !'); } }
+        if (m.ch === 'F' && !o.brule) { o.q += dt / 5; if (o.q >= 1 && !o.pret) { o.pret = 1; this.ev('pick'); } if (o.q >= 3) { o.brule = 1; this.ev('bad'); this.say(`Trop cuit : ${INGR[o.t][0]} à jeter !`); } }
       }
       this.rue(dt); const R = 0.3, libre = (x, y) => [[-R, -R], [R, -R], [-R, R], [R, R]].every(([a, b]) => this.S.sol(Math.floor(x + a), Math.floor(y + b)));
       for (const s of this.s) {
@@ -128,8 +132,22 @@
         for (const g of this.gens) { const ex = s.x - g.x, ey = s.y - g.y, d = Math.hypot(ex, ey); if (d < 0.62) { mx += (g.vx * 1.15 + (g.vx ? 0 : (Math.sign(ex) || 1) * 1.3)) * dt; my += (g.vy * 1.15 + (g.vy ? 0 : (Math.sign(ey) || 1) * 1.3)) * dt; if (!g.b) { g.b = 1; this.ev('tock'); } } }
         if (libre(s.x + mx, s.y)) s.x += mx; else { s.vx = 0; if (bot && libre(s.x + mx, Math.floor(s.y) + 0.5)) s.y += U.clamp(Math.floor(s.y) + 0.5 - s.y, -v * dt, v * dt); }
         if (libre(s.x, s.y + my)) s.y += my; else { s.vy = 0; if (bot && libre(Math.floor(s.x) + 0.5, s.y + my)) s.x += U.clamp(Math.floor(s.x) + 0.5 - s.x, -v * dt, v * dt); }
-        const q = this.S.ch(Math.floor(s.x), Math.floor(s.y)); if (q === '~' || ('=#'.includes(q) && !pontOuvert(q, this.tn))) { s.eau = 2.6; s.h = null; this.ev('splash'); this.say(`${this.P[s.i].name} tombe à l’eau !`); }
+        s.va = dx || dy ? 1 : 0;
       }
+      if (this.cfg.collisions) this.heurts(dt, libre);
+      for (const s of this.s) {
+        if (this.P[s.i].out || s.eau) continue; const q = this.S.ch(Math.floor(s.x), Math.floor(s.y)); if (q === '~' || ('=#'.includes(q) && !pontOuvert(q, this.tn))) { s.eau = 2.6; s.h = null; this.ev('splash'); this.say(`${this.P[s.i].name} tombe à l’eau !`); }
+      }
+    }
+    /** Les cuisiniers se bousculent : celui qui avance pousse l'autre, jamais dans l'eau. Un robot coincé finit par se faufiler. */
+    heurts(dt, libre) {
+      const D = 0.62, l = this.s.filter((s) => !this.P[s.i].out && !s.eau), va = (s, x, y) => { if (!libre(s.x + x, s.y + y)) return false; const c = this.S.ch(Math.floor(s.x + x), Math.floor(s.y + y)); if (c === '~' || ('=#'.includes(c) && !pontOuvert(c, this.tn))) return false; s.x += x; s.y += y; return true; };
+      const pousse = (s, x, y) => { const a = Math.abs(x) < 1e-6 || va(s, x, 0), b = Math.abs(y) < 1e-6 || va(s, 0, y); return a && b; }, touche = new Set();
+      for (let n = 0; n < 2; n++) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+        const a = l[i], b = l[j]; if (a.fan > 0 || b.fan > 0) continue; let x = b.x - a.x, y = b.y - a.y, d = Math.hypot(x, y); if (d >= D) continue; if (d < 0.01) { x = 0.01; y = 0.005 * (i - j); d = Math.hypot(x, y); }
+        const e = Math.min((D - d) / 2, 0.08); x *= e / d; y *= e / d; if (!pousse(a, -x, -y)) pousse(b, x, y); if (!pousse(b, x, y)) pousse(a, -x, -y); touche.add(a); touche.add(b);
+      }
+      for (const s of l) { s.fan = Math.max(0, s.fan - dt); if (!this.bot(s.i)) continue; s.bl = touche.has(s) && s.va ? s.bl + dt : Math.max(0, s.bl - dt * 2); if (s.bl > 0.5) { s.bl = 0; s.fan = 1.1; } }
     }
     /** Les passants marchent droit devant eux et poussent ceux qui gênent. */
     rue(dt) {
@@ -142,14 +160,45 @@
         p: this.s.map((s) => ({ i: s.i, x: U.r2(s.x), y: U.r2(s.y), dx: s.dx, dy: s.dy, h: s.h, e: s.eau ? U.r1(s.eau) : 0 })), on: Object.entries(this.on).map(([k, o]) => [+k, o.plat ? { plat: o.plat } : { t: o.t, pret: o.pret, brule: o.brule, q: U.r2(o.q) }, U.r2(o.av || 0)]), c: this.cmd.map((c) => [c.p, U.r2(c.t / c.T)]) };
     }
   }
-  GM.CUISINE = { salle, PLATS, pontOuvert };
-  const COUL = { t: '#e63946', s: '#70c14a', p: '#e0a458', v: '#c9576b', f: '#ffd23f' };
+  GM.CUISINE = { salle, PLATS, INGR, pontOuvert };
+  const COUL = { t: '#e63946', s: '#70c14a', p: '#e0a458', v: '#c9576b', f: '#ffd23f', r: '#efe3bd', n: '#ff8a5c', w: '#8fc93a', g: '#f2c14e', e: '#f4d58d', k: '#b98a4e', z: '#f3e3c3', h: '#c9a27e', c: '#f7e7b4', i: '#ef2d4a', y: '#ffe04a', j: '#5b3420' };
+  const FOND = 'zgcer'; // servis sous les autres : pâte, galette, crêpe, spaghetti, riz
   function aliment(c, o, x, y, r) {
-    if (o.plat) { c.fillStyle = '#fff'; U.circ(c, x, y, r * 1.35); c.fill(); c.strokeStyle = '#9aa5b1'; c.lineWidth = 2; c.stroke(); o.plat.forEach((t, k) => aliment(c, { t, pret: 1 }, x + (o.plat.length > 1 ? Math.cos(k * 6.283 / o.plat.length) * r * 0.55 : 0), y + (o.plat.length > 1 ? Math.sin(k * 6.283 / o.plat.length) * r * 0.55 : 0), r * 0.62)); return; }
-    const col = o.brule ? '#2b2b2b' : o.t === 'v' && o.pret ? '#7a4a2b' : COUL[o.t]; c.fillStyle = col;
-    if (o.t === 'p') { U.rr(c, x - r, y - r * 0.75, r * 2, r * 1.5, r * 0.6); c.fill(); c.fillStyle = '#f6d7a0'; U.rr(c, x - r * 0.65, y - r * 0.45, r * 1.3, r * 0.9, r * 0.3); c.fill(); return; }
-    if (o.pret && CRU[o.t] === 'D') { for (const [a, b] of [[-0.5, -0.3], [0.45, -0.4], [0, 0.45]]) { U.circ(c, x + a * r, y + b * r, r * 0.55); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1; c.stroke(); } return; }
-    if (o.t === 'f') { c.beginPath(); c.moveTo(x - r, y + r * 0.6); c.lineTo(x + r, y + r * 0.6); c.lineTo(x + r, y - r * 0.1); c.lineTo(x - r * 0.3, y - r * 0.8); c.closePath(); c.fill(); c.fillStyle = '#e0a800'; for (const [a, b] of [[-0.2, 0.15], [0.5, 0.25]]) { U.circ(c, x + a * r, y + b * r, r * 0.17); c.fill(); } return; }
+    if (o.plat) {
+      c.fillStyle = '#fff'; U.circ(c, x, y, r * 1.35); c.fill(); c.strokeStyle = '#9aa5b1'; c.lineWidth = 2; c.stroke();
+      const b = o.plat.find((t) => FOND.includes(t)), l = o.plat.filter((t) => t !== b), d = l.length > 1 ? r * (b ? 0.5 : 0.55) : 0; if (b) aliment(c, { t: b, pret: 1 }, x, y, r * 1.02);
+      l.forEach((t, k) => aliment(c, { t, pret: 1 }, x + Math.cos(k * 6.283 / l.length) * d, y + Math.sin(k * 6.283 / l.length) * d, r * (b ? 0.52 : 0.62))); return;
+    }
+    const col = o.brule ? '#2b2b2b' : o.t === 'v' && o.pret ? '#7a4a2b' : COUL[o.t], cru = !o.pret && !o.brule, f = c.fillStyle = col, trait = (s, w) => { c.strokeStyle = s; c.lineWidth = w; c.lineCap = 'round'; c.stroke(); }, rond = (a, b, q, s) => { c.fillStyle = s || f; U.circ(c, x + a * r, y + b * r, q * r); c.fill(); };
+    const sombre = o.brule ? '#111' : null, trois = (dessin) => { for (const [a, b] of [[-0.5, -0.35], [0.48, -0.4], [0, 0.48]]) dessin(a, b); };
+    switch (o.t) {
+      case 'p': U.rr(c, x - r, y - r * 0.75, r * 2, r * 1.5, r * 0.6); c.fill(); c.fillStyle = '#f6d7a0'; U.rr(c, x - r * 0.65, y - r * 0.45, r * 1.3, r * 0.9, r * 0.3); c.fill(); return;
+      case 'r': // riz : sac de grains, puis boule blanche
+        if (cru) { U.rr(c, x - r * 0.8, y - r * 0.75, r * 1.6, r * 1.7, r * 0.35); c.fill(); c.fillStyle = '#c94f4f'; c.fillRect(x - r * 0.8, y - r * 0.25, r * 1.6, r * 0.4); for (const [a, b] of [[-0.35, 0.5], [0.1, 0.6], [0.4, 0.4]]) rond(a, b, 0.12, '#fff'); return; }
+        U.rr(c, x - r, y - r * 0.62, r * 2, r * 1.3, r * 0.55); c.fillStyle = sombre || '#fff'; c.fill(); trait(sombre || '#8f99a6', 1.8); for (const [a, b] of [[-0.5, -0.15], [0.05, 0.2], [0.5, -0.1], [-0.2, 0.35]]) rond(a, b, 0.09, '#d9dde4'); return;
+      case 'n': { // saumon : pavé, puis tranches
+        const pave = (X, Y, w, h) => { c.fillStyle = f; U.rr(c, X - w / 2, Y - h / 2, w, h, h * 0.4); c.fill(); c.beginPath(); for (const q of [-0.25, 0.02, 0.29]) { c.moveTo(X + w * q - h * 0.15, Y - h * 0.38); c.lineTo(X + w * q + h * 0.15, Y + h * 0.38); } trait('#ffe1d2', Math.max(1, h * 0.1)); };
+        if (cru) pave(x, y, r * 2.1, r * 1.35); else for (const b of [-0.6, 0, 0.6]) pave(x, y + b * r, r * 1.8, r * 0.55); return; }
+      case 'w': c.beginPath(); c.moveTo(x - r * 0.8, y + r * 0.6); c.quadraticCurveTo(x - r * 0.7, y - r * 0.3, x, y - r * 0.9); c.quadraticCurveTo(x + r * 0.8, y - r * 0.2, x + r * 0.8, y + r * 0.6); c.closePath(); c.fill(); c.beginPath(); c.arc(x, y + r * 0.1, r * 0.35, 0.4, 5); trait('#6aa51f', 1.6); return;
+      case 'g': rond(0, 0, 1); trait('#d9962b', 1.6); for (const [a, b] of [[-0.4, -0.3], [0.35, -0.45], [0.1, 0.2], [-0.45, 0.4], [0.55, 0.35]]) rond(a, b, 0.13, '#c9832a'); return;
+      case 'e':
+        if (cru) { c.beginPath(); for (const q of [-0.5, -0.25, 0, 0.25, 0.5]) { c.moveTo(x + q * r * 1.5, y - r); c.lineTo(x + q * r * 0.8, y + r); } trait('#e0b04f', r * 0.2); c.fillStyle = '#c94f4f'; c.fillRect(x - r * 0.62, y - r * 0.15, r * 1.24, r * 0.3); return; }
+        rond(0, 0, 1, sombre || '#f0c75e'); for (const q of [0.78, 0.5, 0.22]) { c.beginPath(); c.arc(x, y, r * q, q * 9, q * 9 + 5); trait(sombre || '#c8932e', 1.5); } return;
+      case 'k':
+        c.beginPath(); c.ellipse(x, y, r * 1.1, r * 0.8, -0.3, 0, 7); c.fillStyle = cru ? f : sombre || '#e8b84a'; c.fill(); if (cru) { rond(-0.4, 0.05, 0.1, '#8a6233'); rond(0.3, -0.25, 0.1, '#8a6233'); rond(0.15, 0.35, 0.1, '#8a6233'); } else { c.beginPath(); c.ellipse(x, y, r * 0.68, r * 0.36, -0.3, 0, 7); c.fillStyle = sombre || '#fff1b8'; c.fill(); } return;
+      case 'z': rond(0, 0, 1, cru ? f : sombre || '#d99a45'); if (cru) { trait('#d5bf93', 1.6); rond(-0.25, -0.2, 0.14, '#fff6df'); rond(0.35, 0.3, 0.14, '#fff6df'); } else rond(0, 0, 0.78, sombre || '#f7d98c'); return;
+      case 'c':
+        if (cru) { rond(0, 0, 1, '#5d6b7a'); rond(0, 0, 0.78, f); c.beginPath(); c.arc(x, y, r * 0.42, 0.5, 3.6); trait('#e3c97e', 1.6); return; }
+        rond(0, 0, 1, sombre || '#eebf62'); for (const [a, b, q] of [[-0.4, -0.35, 0.18], [0.3, -0.5, 0.12], [0.45, 0.25, 0.2], [-0.2, 0.45, 0.15]]) rond(a, b, q, sombre || '#cf9438'); return;
+      case 'j': U.rr(c, x - r * 0.95, y - r * 0.7, r * 1.9, r * 1.4, r * 0.2); c.fill(); c.beginPath(); for (const q of [-0.32, 0.32]) { c.moveTo(x + q * r, y - r * 0.55); c.lineTo(x + q * r, y + r * 0.55); } c.moveTo(x - r * 0.8, y); c.lineTo(x + r * 0.8, y); trait('#8a5a3a', 1.6); return;
+      case 'h': { const pied = (X, Y, q) => { c.fillStyle = '#f4e6d2'; U.rr(c, X - q * 0.3, Y, q * 0.6, q * 0.85, q * 0.2); c.fill(); c.fillStyle = f; c.beginPath(); c.arc(X, Y + q * 0.1, q * 0.85, Math.PI, 0); c.closePath(); c.fill(); }; if (cru) pied(x, y, r * 1.1); else trois((a, b) => pied(x + a * r, y + b * r - r * 0.15, r * 0.55)); return; }
+      case 'i':
+        if (cru) { c.beginPath(); c.moveTo(x, y + r); c.quadraticCurveTo(x - r * 1.3, y - r * 0.2, x - r * 0.6, y - r * 0.6); c.quadraticCurveTo(x, y - r * 0.9, x + r * 0.6, y - r * 0.6); c.quadraticCurveTo(x + r * 1.3, y - r * 0.2, x, y + r); c.fill(); for (const [a, b] of [[-0.35, -0.1], [0.35, -0.1], [0, 0.3]]) rond(a, b, 0.09, '#ffd9a0'); c.fillStyle = '#3a9a45'; c.fillRect(x - r * 0.45, y - r * 0.95, r * 0.9, r * 0.3); return; }
+        trois((a, b) => { rond(a, b, 0.48); rond(a, b, 0.22, '#ffc2c9'); }); return;
+      case 'y': if (cru) { c.beginPath(); c.arc(x, y - r * 0.7, r * 1.15, 0.35, 2.8); trait('#e0b400', r * 0.75); c.beginPath(); c.arc(x, y - r * 0.7, r * 1.15, 0.4, 2.75); trait(f, r * 0.55); return; } trois((a, b) => { rond(a, b, 0.48, '#f2cf3a'); rond(a, b, 0.37, '#fff3b0'); rond(a, b, 0.1, '#b98a2e'); }); return;
+    }
+    if (o.pret && CRU[o.t] === 'D') { for (const [a, b] of [[-0.5, -0.3], [0.45, -0.4], [0, 0.45]]) { c.fillStyle = f; U.circ(c, x + a * r, y + b * r, r * 0.55); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1; c.stroke(); } return; }
+    if (o.t === 'f') { c.beginPath(); c.moveTo(x - r, y + r * 0.6); c.lineTo(x + r, y + r * 0.6); c.lineTo(x + r, y - r * 0.1); c.lineTo(x - r * 0.3, y - r * 0.8); c.closePath(); c.fill(); for (const [a, b] of [[-0.2, 0.15], [0.5, 0.25]]) rond(a, b, 0.17, '#e0a800'); return; }
     U.circ(c, x, y, r); c.fill();
     if (o.t === 't') { c.fillStyle = '#3a7d44'; c.fillRect(x - 2, y - r - 3, 4, 6); } if (o.t === 's') { c.strokeStyle = '#3f8f2f'; c.lineWidth = 1.5; for (const k of [0.35, 0.68]) { U.circ(c, x, y, r * k); c.stroke(); } }
   }
@@ -198,9 +247,9 @@
       }
       const passant = (c, g) => { const x = g.x * Q, y = g.y * Q, [h, p] = PASSANT[g.c], b = Math.sin(t * 9 + g.i) * 5; c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(x, y + 17, 19, 8, 0, 0, 7); c.fill(); c.fillStyle = '#2b2d42'; c.fillRect(x - 10, y + 8 + Math.max(0, b), 8, 11); c.fillRect(x + 2, y + 8 + Math.max(0, -b), 8, 11); c.fillStyle = h; U.rr(c, x - 17, y - 10, 34, 25, 11); c.fill(); c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 2.5; c.stroke(); c.fillStyle = p; U.circ(c, x, y - 15, 12); c.fill(); c.stroke(); c.fillStyle = U.shade(h, -0.4); c.beginPath(); c.arc(x, y - 18, 12, Math.PI, 0); c.fill(); c.fillStyle = '#6b4226'; U.rr(c, x + 13, y + b * 0.4, 11, 13, 3); c.fill(); };
       function carton(c, g) { // présentation d'une salle, ou son bilan
-        const N = S.N, avant = g.ph === 'avant', w = 600, h = avant ? 292 : 270, x = (W * Q - w) / 2, y = (H * Q - h) / 2 - 10; c.fillStyle = 'rgba(20,28,40,.5)'; c.fillRect(-2000, -2000, 5000, 5000); c.fillStyle = '#fffcf3'; U.rr(c, x, y, w, h, 24); c.fill(); c.fillStyle = N.pal[4]; U.rr(c, x, y, w, 58, 24); c.fill(); c.fillRect(x, y + 30, w, 28); c.textAlign = 'center'; const m = x + w / 2;
+        const N = S.N, avant = g.ph === 'avant', w = 600, h = avant ? 382 : 270, x = (W * Q - w) / 2, y = (H * Q - h) / 2 - 10; c.fillStyle = 'rgba(20,28,40,.5)'; c.fillRect(-2000, -2000, 5000, 5000); c.fillStyle = '#fffcf3'; U.rr(c, x, y, w, h, 24); c.fill(); c.fillStyle = N.pal[4]; U.rr(c, x, y, w, 58, 24); c.fill(); c.fillRect(x, y + 30, w, 28); c.textAlign = 'center'; const m = x + w / 2;
         c.fillStyle = '#fff'; F(c, 700, 25); c.fillText(avant ? `Niveau ${g.k + 1} sur ${g.nb}` : `Niveau ${g.k + 1} terminé`, m, y + 39);
-        if (avant) { c.fillStyle = '#23303d'; F(c, 700, 44); c.fillText(N.nom, m, y + 114); F(c, 500, 22); texte(c, N.twist, m, y + 154, w - 70, 28); for (let k = 0; k < 3; k++) { etoile(c, m - 170 + k * 140, y + 240, 13, '#ffb703'); c.fillStyle = '#23303d'; F(c, 700, 20); c.textAlign = 'left'; c.fillText(`${g.buts[k]} pts`, m - 150 + k * 140, y + 247); c.textAlign = 'center'; } F(c, 500, 17); c.fillStyle = '#5b6875'; c.fillText(`Début dans ${g.tm} s`, m, y + 277); return; }
+        if (avant) { c.fillStyle = '#23303d'; F(c, 700, 44); c.fillText(N.nom, m, y + 114); F(c, 500, 22); texte(c, N.twist, m, y + 150, w - 70, 27); const I = [...new Set(N.plats.flatMap((q) => PLATS[q][1]))], pas = Math.min(84, (w - 30) / I.length); F(c, 700, 15); I.forEach((q, j) => { const X = m + (j - (I.length - 1) / 2) * pas; aliment(c, { t: q }, X, y + 222, 17); c.fillStyle = '#23303d'; c.fillText(INGR[q][0], X, y + 258, pas - 4); c.fillStyle = CRU[q] === 'F' ? '#d1495b' : CRU[q] ? '#2a7f86' : '#6b7580'; c.fillText(CRU[q] === 'F' ? 'à cuire' : CRU[q] ? 'à couper' : 'prêt', X, y + 277, pas - 4); }); for (let k = 0; k < 3; k++) { etoile(c, m - 170 + k * 140, y + 324, 13, '#ffb703'); c.fillStyle = '#23303d'; F(c, 700, 20); c.textAlign = 'left'; c.fillText(`${g.buts[k]} pts`, m - 150 + k * 140, y + 331); c.textAlign = 'center'; } F(c, 500, 17); c.fillStyle = '#5b6875'; c.fillText(`Début dans ${g.tm} s`, m, y + 364); return; }
         const e = g.et[g.et.length - 1] || 0; for (let k = 0; k < 3; k++) etoile(c, m + (k - 1) * 105, y + 122 - (k === 1 ? 10 : 0), k === 1 ? 46 : 38, k < e ? '#ffb703' : '#d8d3c4'); c.fillStyle = '#23303d'; F(c, 700, 30); c.fillText(`${g.pts} points`, m, y + 205); F(c, 500, 20); c.fillText(`${g.sv} plat${g.sv > 1 ? 's' : ''} servi${g.sv > 1 ? 's' : ''}, ${g.ra} raté${g.ra > 1 ? 's' : ''}`, m, y + 233); c.fillStyle = '#5b6875'; F(c, 500, 17); c.fillText(g.k + 1 < g.nb ? `À suivre : ${GM.CUISINES[g.n + 1].nom}` : 'C’était le dernier niveau', m, y + 258);
       }
       return {

@@ -21,6 +21,7 @@
   }
   GM.engine('quiz', {
     create: (c, P) => new G(c, P), dom: true, nocount: true, hud: 'right', perPlayer: true, hz: 6,
+    keysT: 'Touche ta réponse. Plus tu es rapide, plus tu marques ; trois bonnes réponses de suite rapportent un bonus',
     keys: '[1] à [4] ou clic : répondre. Plus tu es rapide, plus tu marques ; trois bonnes réponses de suite rapportent un bonus',
     theme: { bg: '#7a2e12', fg: '#fff1d0', ac: '#ffc145', panel: 'rgba(74,24,8,.92)', font: "'Righteous',sans-serif", gfont: 'Righteous', rad: '26px' },
     client(C) {

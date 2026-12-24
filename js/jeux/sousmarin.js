@@ -72,6 +72,7 @@
   }
   GM.engine('sousmarin', {
     create: (c, P) => new G(c, P), hud: 'left', perPlayer: true, pads: 'UDLRF', tlabel: { F: 'Sonar' },
+    keysT: 'Touche un poste pour en changer. Pilote : [Croix]. Sonar : [Sonar]. Mécano : touche les fuites. Torpilles : touche pour tirer',
     keys: '[1] à [4] : changer de poste. Pilote : {MOVE}. Sonar : {F}. Mécano : clique sur les fuites. Torpilles : clique pour tirer',
     theme: { bg: '#021b2b', fg: '#d8fff4', ac: '#2ee6a6', panel: 'rgba(3,38,54,.93)', font: "'Share Tech Mono',monospace", gfont: 'Share+Tech+Mono', rad: '8px' },
     client(C) {
@@ -88,7 +89,7 @@
         },
         draw(c, w, h, g, dt) {
           t += dt; c.fillStyle = '#021b2b'; c.fillRect(0, 0, w, h);
-          const l = w > 760 ? 214 : 8, haut = 62, bas = C.touch ? 290 : 100, cx = (l + w) / 2, cy = haut + (h - haut - bas) / 2, R = Math.max(70, Math.min(w - l - 30, h - haut - bas - 20) / 2);
+          const co = C.couche, l = co ? 178 : w > 760 ? 214 : 8, haut = co ? 100 : 62, bas = co ? 24 : C.touch ? 304 : 100, cx = (l + w) / 2, cy = haut + (h - haut - bas) / 2, R = Math.max(70, Math.min(w - l - 30, h - haut - bas - 20) / 2);
           const p = g.po; vue = { x: cx, y: cy, p, q: null };
           c.textAlign = 'center'; c.font = `18px ${F}`;
           if (p === 2) {
@@ -111,11 +112,11 @@
             c.translate(cx, cy); c.rotate(g.s.a); const z = Math.max(0.55, Math.min(1.3, k * 1.6)); c.scale(z, z); c.fillStyle = '#ffd166'; c.beginPath(); c.ellipse(0, 0, 30, 13, 0, 0, TAU); c.fill(); c.fillStyle = '#e09f3e'; c.fillRect(-38, -10, 10, 20); U.circ(c, 4, 0, 7); c.fill(); c.fillStyle = '#d8fff4'; U.circ(c, 19, 0, 4); c.fill(); c.restore();
             c.strokeStyle = '#2ee6a6'; c.lineWidth = 4; U.circ(c, cx, cy, R); c.stroke();
             if (p === 0) { c.save(); c.translate(cx + Math.cos(g.cap) * (R - 18), cy + Math.sin(g.cap) * (R - 18)); c.rotate(g.cap); c.fillStyle = '#ffd166'; c.beginPath(); c.moveTo(14, 0); c.lineTo(-8, -10); c.lineTo(-8, 10); c.fill(); c.restore(); }
-            c.fillStyle = '#d8fff4'; c.fillText(p === 0 ? 'La flèche indique la balise. Demande au sonar ce qu’il voit !' : p === 1 ? (g.e > 0 ? 'Écho reçu : décris les dangers !' : 'Lance un ping') : g.re > 0 ? 'Rechargement…' : 'Clique pour tirer sur les mines', cx, cy + R + 22, w - l - 10);
+            c.fillStyle = '#d8fff4'; c.fillText(p === 0 ? 'La flèche indique la balise. Demande au sonar ce qu’il voit !' : p === 1 ? (g.e > 0 ? 'Écho reçu : décris les dangers !' : 'Lance un ping') : g.re > 0 ? 'Rechargement…' : 'Clique pour tirer sur les mines', cx, co ? h - 6 : cy + R + 22, w - l - 10);
           }
           // jauges et postes
-          const bw = Math.min(200, (w - l - 40) / 2); [['Coque', g.hp, '#2ee6a6'], ['Eau', g.eau, '#4cc9f0']].forEach(([n, v, col], k) => { const x = cx - bw - 8 + k * (bw + 16); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x, haut - 6, bw, 16); c.fillStyle = col; c.fillRect(x, haut - 6, (bw * v) / 100, 16); c.fillStyle = '#fff'; c.font = `13px ${F}`; c.fillText(`${n} ${v} %`, x + bw / 2, haut + 7); });
-          const bo = Math.min(140, (w - l - 16) / 4), by = h - (C.touch ? 278 : 92); onglets = POSTES.map((n, k) => [cx - bo * 2 + k * bo, by, bo - 6, 34, k]);
+          const jy = co ? 44 : haut - 6, bw = Math.min(200, (w - l - 40) / 2); [['Coque', g.hp, '#2ee6a6'], ['Eau', g.eau, '#4cc9f0']].forEach(([n, v, col], k) => { const x = cx - bw - 8 + k * (bw + 16); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x, jy, bw, 16); c.fillStyle = col; c.fillRect(x, jy, (bw * v) / 100, 16); c.fillStyle = '#fff'; c.font = `13px ${F}`; c.fillText(`${n} ${v} %`, x + bw / 2, jy + 13); });
+          const bo = Math.min(140, (w - l - 16) / 4), by = co ? 64 : h - (C.touch ? 290 : 92); onglets = POSTES.map((n, k) => [cx - bo * 2 + k * bo, by, bo - 6, 34, k]);
           for (const [x, y, ow, oh, k] of onglets) { c.fillStyle = k === p && C.me >= 0 ? '#2ee6a6' : '#033648'; U.rr(c, x, y, ow, oh, 6); c.fill(); const nb = g.qui.filter((q) => q === k).length; c.fillStyle = k === p && C.me >= 0 ? '#02251b' : '#d8fff4'; c.font = `14px ${F}`; c.fillText(`${POSTES[k]}${nb ? ` (${nb})` : ''}`, x + ow / 2, y + 22, ow - 4); if (k === 2 && g.f.length) { c.fillStyle = '#ff5d5d'; U.circ(c, x + ow - 6, y + 4, 8); c.fill(); c.fillStyle = '#fff'; c.font = `11px ${F}`; c.fillText(g.f.length, x + ow - 6, y + 8); } }
         },
       };

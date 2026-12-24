@@ -47,6 +47,7 @@
   }
   GM.engine('hockey', {
     create: (c, P) => new G(c, P), wide: true, lerp: ['p', 'b'], jump: 400, hud: 'top', pad: [84, 40, 56, 40], cursor: 'none',
+    keysT: 'Glisse le doigt pour déplacer ton maillet',
     keys: 'Souris ou doigt : déplacer ton maillet',
     theme: { bg: '#3a2418', fg: '#fdf0d5', ac: '#f2a541', panel: 'rgba(58,28,14,.88)', font: "'Righteous',sans-serif", gfont: 'Righteous', rad: '14px' },
     client: (C) => ({

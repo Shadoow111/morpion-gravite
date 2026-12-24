@@ -29,6 +29,7 @@
   }
   GM.engine('couteaux', {
     create: (c, P) => new G(c, P), lerp: ['o'], hud: 'left', fixedOrder: true,
+    keysT: 'Touche l’écran au bon moment pour lancer',
     keys: 'Clic ou {F} au bon moment pour lancer',
     theme: { bg: '#efe3c8', fg: '#2c1a10', ac: '#a4341f', panel: '#fbf4e2', font: "'IM Fell English SC',serif", gfont: 'IM+Fell+English+SC', rad: '0px' },
     client(C) {

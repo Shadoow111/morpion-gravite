@@ -32,6 +32,7 @@
   }
   GM.engine('serpents', {
     create: (c, P) => new G(c, P), lerp: ['p', 'c'], jump: 160, hud: 'right', perPlayer: true, pads: 'UDLRF', tlabel: { F: 'Vite' }, cursor: 'crosshair', hz: 20,
+    keysT: '[Croix] ou glisse le doigt : diriger. [Vite] : accélérer (fait maigrir)',
     keys: 'Souris ou {MOVE} : diriger. Clic ou {F} : accélérer (fait maigrir)',
     theme: { bg: '#fbf3e4', fg: '#2d3142', ac: '#ef8354', panel: 'rgba(255,255,255,.88)', font: "'Nunito',sans-serif", gfont: 'Nunito:wght@600;900', rad: '16px' },
     client(C) {

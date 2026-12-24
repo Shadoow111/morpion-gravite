@@ -178,6 +178,7 @@
   GM.GOLF = { pres, carte, moyeu, bras, mob, decor, drapeau };
   GM.engine('golf', {
     create: (c, P) => new G(c, P), wide: true, lerp: ['p'], jump: 90, low: true, board: ['map'], hud: 'right', pad: [50, 220, 50, 20], cursor: 'crosshair',
+    keysT: 'Pose le doigt sur ta balle, tire en arrière, relâche pour frapper',
     keys: 'Clique et tire en arrière depuis ta balle, relâche pour frapper',
     theme: { bg: '#f6e3c5', fg: '#33423a', ac: '#e4572e', panel: 'rgba(255,250,240,.94)', font: "'Patrick Hand',cursive", gfont: 'Patrick+Hand', rad: '18px 6px 18px 6px' },
     client(C) {

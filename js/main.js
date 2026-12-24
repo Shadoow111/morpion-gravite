@@ -938,7 +938,7 @@
       byId('lobby').style.setProperty('--gbg', game.bg);
       byId('lobbyGame').innerHTML = `<div class="lg-art">${GM.Hub.art(game)}</div><div><b>${esc(game.nom)}</b><p>${esc(game.desc)}</p>${game.id === 'karts' ? `<button type="button" class="ghost podium" id="lobbyPodium" title="Meilleurs tours" aria-label="Meilleurs tours">${GM.Records.PODIUM}</button>` : ''}</div>`;
       if (byId('lobbyPodium')) byId('lobbyPodium').onclick = () => { const st = sess.kind === 'host' ? sess.settings : room.settings; GM.Records.ouvrir(st.map, st.items); };
-      byId('lobbyKeys').innerHTML = game.special ? esc(game.controls) : GM.keyText(GM.ENG[game.id].keys || '');
+      byId('lobbyKeys').innerHTML = game.special ? esc(game.controls) : GM.aide(GM.ENG[game.id]);
     }
     byId('lobbyChange').hidden = byId('lobbyChangeM').hidden = !isHost || !!sess.pub;
     byId('lobbySolo').hidden = !sess.pub || (room.solo || []).includes(me);

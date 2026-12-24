@@ -1,0 +1,63 @@
+/* ================= Téléphones et tablettes =================
+ * Chargé en dernier. Tout dépend de « body.tac » (écran tactile, posé par arcade.js) : rien ne change sur ordinateur.
+ * #arcade.cvs = jeu dessiné dans le canvas ; sans cette classe, le jeu est fait de cartes et de boutons.
+ * Couché, les jeux dessinés ont leur barre d'outils en haut : le bas de l'écran reste libre pour les pouces. */
+.tac #atools { right: calc(8px + var(--sr)); bottom: calc(8px + var(--sb)); }
+.tac #atools button { min-width: 36px; padding: 0 9px; font-size: 14px; }
+.tac #arcade { touch-action: none; } .tac #aui { touch-action: pan-x pan-y; }
+
+/* Chat : la bulle est rangée à gauche de la barre d'outils, elle ne couvre plus aucun bouton du jeu */
+body.tac.inarcade:has(#arcade) #chat { right: calc(var(--ato, 190px) + 14px + var(--sr)); bottom: calc(6px + var(--sb)); top: auto; }
+body.tac.inarcade #chatToggle { width: 38px; height: 38px; font-size: 17px; box-shadow: none; }
+body.tac.inarcade #chatPanel { position: fixed; right: calc(8px + var(--sr)); bottom: calc(54px + var(--sb)); }
+body.tac.inarcade:has(#arcade) #chatNotif { position: fixed; right: calc(8px + var(--sr)); top: calc(84px + var(--st)); bottom: auto; }
+
+/* Aide : le bouton « ? » l'ouvre au-dessus du jeu, un toucher la referme */
+#arcade.tac.aide:has(#atools) #akeys { display: block; visibility: visible; left: 50%; right: auto; top: 50%; bottom: auto; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 28px)); max-width: none; box-sizing: border-box; padding: 16px 20px; font-size: 17px; line-height: 1.45; background: var(--bg); color: var(--ofg, var(--fg)); border: 3px solid var(--ac); z-index: 7; }
+
+@media (orientation: portrait) {
+  #arcade.tac:has(#apad:not([hidden])) #ainfo { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(219px + var(--sb)); max-width: calc(100vw - 16px); width: max-content; box-sizing: border-box; font-size: 12px; line-height: 1.15; padding: 3px 9px; text-align: center; }
+  .tac .navbar { width: max-content; } .tac .navbar button { white-space: nowrap; font-size: 17px; padding: 8px 14px; } #arcade.g-navale.tac:has(#apad) .navbar { bottom: calc(222px + var(--sb)); }
+  .tac .album { inset: 44px 0 96px; padding: 2px 6px; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 8px; overflow: hidden; } .tac .timbres { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: clamp(48px, 8.4dvh, 76px); gap: 4px; } .tac .timbres button { border-width: 2px; } .tac .timbres span { font-size: 9.5px; line-height: 1.15; } .tac .secret { padding: 3px 10px; grid-template-columns: 44px 1fr; } .tac .secret svg { width: 44px; } .tac .secret b { font-size: 18px; } .tac .album aside { gap: 6px; } .tac .log { margin: 0; max-height: 52px; font-size: 13px; }
+  .tac .bon { top: auto; bottom: calc(150px + var(--sb)); right: 8px; width: 204px; grid-template-columns: repeat(3, 1fr); gap: 5px; } .tac .bon button { grid-template-columns: 1fr; justify-items: center; gap: 0; padding: 5px 2px; font-size: 24px; min-height: 58px; } .tac .bon :is(small, kbd) { display: none; } .tac .bon button::after { content: attr(data-n); font-size: 12px; font-weight: 700; }
+  .tac .dos { bottom: 120px; } .tac .susp { grid-template-columns: 1fr 1fr; gap: 8px; } .tac .susp button { min-height: 92px; padding: 6px 10px; }
+  .tac .ech-ab { bottom: calc(100px + var(--sb)); } .tac .shop { bottom: 122px; }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  /* Scores en petites étiquettes */
+  .tac .ac { font-size: 12px; padding: 2px 6px; border-left-width: 4px; gap: 4px; } .tac .ac b { padding-left: 4px; } .tac .at { gap: 3px; } .tac .at h4 { font-size: 13px; padding: 1px 6px; } .tac .ac span { max-width: 72px; }
+  #arcade.tac:is(.hud-left, .hud-right) #ahud { left: calc(8px + var(--sl)); right: auto; top: calc(6px + var(--st)); width: 122px; flex-direction: column; flex-wrap: nowrap; gap: 3px; }
+  #arcade.tac:not(.aide) #akeys { display: none; }
+  #arcade.tac #ainfo { font-size: 13px; padding: 3px 9px; }
+  .tac #atoasts { top: 46px; }
+
+  /* Jeux dessinés */
+  #arcade.tac.cvs #atools { top: calc(6px + var(--st)); bottom: auto; gap: 5px; } #arcade.tac.cvs #atools button { height: 32px; min-width: 33px; font-size: 13px; padding: 0 8px; }
+  body.tac.inarcade:has(#arcade.cvs) #chat { top: calc(6px + var(--st)); bottom: auto; } body.tac.inarcade:has(#arcade.cvs) #chatToggle { width: 32px; height: 32px; font-size: 15px; }
+  body.tac.inarcade:has(#arcade.cvs) #chatPanel { top: calc(44px + var(--st)); bottom: auto; } #chatLog { height: min(220px, 40dvh); }
+  body.tac.inarcade:has(#arcade) #chatNotif { top: calc(46px + var(--st)); }
+  #arcade.tac.cvs.hud-top #ahud { left: calc(8px + var(--sl)); right: calc(var(--ato, 190px) + 62px + var(--sr)); top: calc(6px + var(--st)); max-width: none; justify-content: flex-start; gap: 3px 4px; }
+  #arcade.tac.cvs:is(.hud-left, .hud-right):has(#atools) #ainfo { left: calc(138px + var(--sl)); right: auto; top: calc(6px + var(--st)); bottom: auto; max-width: calc(100vw - var(--ato, 190px) - 210px); box-sizing: border-box; line-height: 1.2; }
+  #arcade.tac.cvs.hud-top:has(#atools) #ainfo { left: auto; right: calc(8px + var(--sr)); top: calc(44px + var(--st)); bottom: auto; max-width: 150px; }
+  .tac .cvs #apad, #arcade.tac.cvs #apad { bottom: calc(10px + var(--sb)); left: var(--sl); right: var(--sr); }
+
+  /* Jeux de cartes, de mots et de plateau */
+  #arcade.tac:not(.cvs):is(.hud-left, .hud-right) #ainfo { left: calc(138px + var(--sl)); right: auto; top: auto; bottom: calc(8px + var(--sb)); }
+  #arcade.tac:not(.cvs).hud-top #ainfo { left: calc(8px + var(--sl)); bottom: calc(8px + var(--sb)); top: auto; }
+  :is(.g-bac, .g-bluff, .g-longueur, .g-telephone).tac .soir { inset: 6px 8px 52px 138px; } .g-pendu.tac .soir, .g-mastermind.tac .soir { left: 138px; } .tac .feuille { padding: 10px 14px; gap: 7px; }
+  .tac .bon { top: 46px; right: 8px; width: 130px; } .tac .bon button { font-size: 16px; padding: 4px 6px; gap: 5px; } .tac .bon small { font-size: 10px; }
+  .tac .shop { left: auto; right: 8px; top: 46px; bottom: 8px; width: 250px; } .tac .rayon { grid-template-columns: 1fr; } .tac .shop h4 { font-size: 15px; padding: 4px 14px; }
+  #arcade.g-navale.tac:has(#apad) .navbar { bottom: 10px; } .tac .navbar button { padding: 6px 14px; font-size: 16px; }
+  .tac .dos { inset: 34px 0 52px; gap: 8px; } .tac .fiche { padding: 4px 24px; border-top-width: 12px; } .tac .fiche b { font-size: 24px; } .tac .cons { font-size: 16px; } .tac .susp { gap: 8px; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } .tac .susp button { min-height: 84px; padding: 5px 9px; border-top-width: 5px; } .tac .susp i { font-size: 18px; }
+  .tac .album { inset: 32px 0 52px; padding: 2px 8px; grid-template-columns: minmax(0, 1fr) 218px; gap: 8px; overflow: hidden; } .tac .timbres { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 4px; } .tac .timbres button { border-width: 2px; } .tac .timbres span { font-size: 10px; line-height: 1.1; } .tac .secret { padding: 2px 8px; grid-template-columns: 34px 1fr; } .tac .secret svg { width: 34px; } .tac .secret b { font-size: 16px; } .tac .secret small { font-size: 11px; } .tac .album aside { gap: 5px; } .tac .accuser { padding: 7px; font-size: 15px; } .tac .log { margin: 0; max-height: 34px; font-size: 12px; } .tac .qs { min-height: 70px; } #arcade.g-quicache.tac #ainfo { left: 8px; right: auto; top: auto; bottom: 10px; }
+  .tac .tapis { inset: 6px 8px 50px 138px; gap: 7px; overflow: auto; } .tac .noire { padding: 7px 16px; font-size: 17px; border-radius: 12px; } .tac .blanche { width: 112px; min-height: 70px; font-size: 12px; padding: 7px; border-radius: 9px; } .tac .blanche.dos { font-size: 24px; } .tac :is(.props, .main) { gap: 6px; min-height: 0; } .tac .main { padding: 2px 0 0; } .tac .phe { width: 100%; } .tac .phe input { font-size: 16px; padding: 8px 12px; }
+  .tac .gb-mot { left: 138px; right: 250px; top: 4px; } .tac .gb-mot small { font-size: 13px; } .tac .gb-mot b { font-size: 21px; } .tac .gb-cote { left: auto; right: 8px; top: 46px; bottom: 8px; width: 160px; height: auto; } .tac .gb-cote ol { font-size: 14px; padding: 6px; } .tac .gb-cote input { font-size: 16px; padding: 7px 9px; } .tac .gb-outils { left: 8px; top: auto; bottom: 8px; width: 160px; box-sizing: border-box; grid-template-columns: repeat(5, 1fr); padding: 6px; gap: 5px; } .tac .gb-outils button { height: 27px; } .tac .gb-outils .t[data-z] { grid-column: span 5; } .tac .gb-choix button { font-size: 22px; padding: 12px 20px; }
+  .tac .qz { inset: 14px 8px 50px 138px; gap: 7px; } .tac .qz-r { grid-template-columns: 1fr 1fr; } .tac .qz-r button { min-height: 46px; }
+  .tac .dt { inset: 34px 0 52px; gap: 7px; padding: 2px 12px; } .tac .dt-p { padding: 8px 18px; min-height: 0; border-top-width: 6px; box-shadow: 0 4px 0 #22302b; flex: none; } .tac .dt-p p { font-size: 17px; line-height: 1.4; } .tac .dt input { font-size: 17px; padding: 7px 12px; margin-top: 2px; } .tac .dt-c { grid-template-columns: 1fr 1fr; gap: 3px 16px; } .tac .dt-l { grid-template-columns: 60px 1fr 74px; gap: 6px; font-size: 12px; }
+  .tac .ech-ab { left: 8px; bottom: 10px; padding: 9px 12px; font-size: 13px; } .tac .ech-pb { left: auto; right: 8px; top: 46px; transform: none; width: 176px; padding: 10px; } .tac .ech-pb b { font-size: 18px; } .tac .ech-pb p { font-size: 13px; margin: 5px 0 8px; } .tac .ech-pb div { flex-wrap: wrap; } .tac .ech-pb button { min-height: 38px; }
+  .tac .ht { inset: 4px 8px 50px 138px; gap: 4px; overflow: auto; } .tac .ht-a { gap: 4px 8px; } .tac .ht-j { padding: 1px 8px; border-bottom-width: 3px; font-size: 13px; } .tac .ht-j div { display: none; } .tac .ht-j em { font-size: 12px; margin-left: 5px; } .tac .ht-m { gap: 12px; margin: 0; } .tac .ht-m .cj { width: 56px; height: 78px; } .tac .ht-m .cj span { font-size: 28px; } .tac .ht-m .cj.pioche span { font-size: 12px; } .tac .ht-c { width: 70px; height: 70px; border-width: 3px; } .tac .ht-c b { font-size: 28px; } .tac .ht-h { padding: 13px 0 0 22px; } .tac .ht-h .cj { width: 58px; height: 80px; margin-bottom: 2px; font-size: 14px; } .tac .ht-h .cj span { font-size: 28px; } .tac .ht-h .cj:not(:disabled) { transform: translateY(-9px); } .tac .ht-f button { width: 54px; height: 54px; font-size: 28px; }
+  .tac .de { inset: 34px 8px 50px; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; overflow: hidden; } .tac .de-g { gap: 14px; } .tac .de-d { gap: 8px; flex-wrap: nowrap; } .tac .de-d button { width: 52px; border-radius: 13px; } .tac .de-g .big { font-size: 18px; padding: 9px 20px; } .tac .de-s { max-height: 100%; box-sizing: border-box; padding: 4px 8px; touch-action: pan-y; } .tac .de-s table { font-size: 13px; } .tac .de-s td button { min-height: 28px; min-width: 40px; }
+  .tac .aby-t { left: 8px; top: 38px; width: 172px; font-size: 11px; padding: 5px 9px; border-radius: 10px; } .tac .aby-t b { font-size: 13px; } #arcade.tac:has(#apad) .aby-b { bottom: 12px; right: 8px; max-width: 220px; } .tac .conseil { max-height: 92dvh; overflow: auto; padding: 8px 14px; } .tac .vv { gap: 5px; margin: 6px 0; } .tac .vv button { padding: 7px; font-size: 14px; } .tac .conseil h3 { font-size: 20px; } .tac .job { padding: 8px 16px; } .tac .job h4 { font-size: 18px; margin-bottom: 4px; } .tac .mer, .tac .vitre { height: 170px; } .tac .fils { max-height: 60dvh; }
+  .tac .pk-actions button { font-size: 14px; padding: 7px 6px; white-space: nowrap; min-height: 40px; }
+}

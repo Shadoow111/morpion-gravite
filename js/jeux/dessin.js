@@ -56,7 +56,8 @@
     }
   }
   GM.engine('dessin', {
-    create: (c, P) => new G(c, P), nocount: true, hud: 'left', perPlayer: true, hz: 9, cursor: 'crosshair', pad: [92, 250, 60, 226],
+    create: (c, P) => new G(c, P), nocount: true, hud: 'left', perPlayer: true, hz: 9, cursor: 'crosshair', pad: [92, 250, 60, 226], padCouche: [48, 176, 8, 178],
+    keysT: 'À toi de dessiner avec le doigt. Sinon, écris ce que tu vois puis valide',
     keys: 'À toi de dessiner : souris ou doigt. Sinon, écris ce que tu vois puis [Entrée]',
     theme: { bg: '#fdfbf3', fg: '#28304a', ac: '#e63946', panel: 'rgba(255,255,255,.95)', font: "'Patrick Hand',cursive", gfont: 'Patrick+Hand', rad: '10px 16px 9px 14px' },
     client(C) {

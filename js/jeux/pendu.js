@@ -89,6 +89,7 @@
   const VISAGE = { peur: '<path d="M180 80v3M196 80v3M182 95q6-5 12 0"/>', perdu: '<path d="M177 77l6 6m0-6l-6 6M193 77l6 6m0-6l-6 6M181 96h14"/>' };
   GM.engine('pendu', {
     create: (c, P) => new G(c, P), dom: true, perPlayer: true, nocount: true, hud: 'left', hz: 6,
+    keysT: 'À ton tour, touche une lettre. Les accents ne comptent pas : E trouve aussi É',
     keys: 'À ton tour, tape une lettre au clavier ou clique dessus. Les accents ne comptent pas : E trouve aussi É',
     theme: { bg: '#24392f', fg: '#f4f1e6', ac: '#ffd75e', panel: 'rgba(18,32,26,.88)', font: "'Cabin Sketch',cursive", gfont: 'Cabin+Sketch:wght@400;700', rad: '6px' },
     client(C) {

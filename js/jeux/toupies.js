@@ -30,6 +30,7 @@
   }
   GM.engine('toupies', {
     create: (c, P) => new G(c, P), lerp: ['p'], hud: 'right', pads: 'UDLRF', tlabel: { F: 'Charge' },
+    keysT: '[Croix] ou glisse le doigt : diriger. [Charge] : foncer',
     keys: '{MOVE} ou souris : diriger. {F} ou clic : charge',
     theme: { bg: '#1c0f13', fg: '#f7e7c6', ac: '#d8a03a', panel: 'rgba(60,12,20,.88)', font: "'Yuji Syuku',serif", gfont: 'Yuji+Syuku', rad: '40px 6px' },
     client(C) {

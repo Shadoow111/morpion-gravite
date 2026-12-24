@@ -200,7 +200,18 @@
   let S = null; // partie affichée
   const TOUCH = (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches)
     || (typeof navigator === 'object' && navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent)); // téléphone ou tablette, même s'il annonce aussi une souris ou un stylet
+  const dit = new Set(); // jeux pour lesquels on a déjà conseillé de tourner le téléphone
   let bits = 0, sentBits = 0, sentM = '', mAt = 0;
+
+  /** Texte d'aide d'un écran tactile : les touches deviennent les boutons affichés, le clic devient un toucher. */
+  function aide(def) {
+    if (!TOUCH) return keyText(def.keys || '');
+    const L = def.tlabel || {}, b = (t) => `<kbd>${U.esc(t)}</kbd>`;
+    if (def.keysT) return U.esc(def.keysT).replace(/\[([^\]]+)\]/g, '<kbd>$1</kbd>');
+    return U.esc(def.keys || '').replace(/\{L\}\/\{R\}/g, b('◀ ▶')).replace(/\{U\}\/\{D\}/g, b('▲ ▼')).replace(/\{MOVE\}/g, b('flèches')).replace(/\{F\}/g, b(L.F || '●')).replace(/\{E\}/g, b(L.E || 'Pouvoir')).replace(/\{([ULRD])\}/g, (_, k) => b({ U: '▲', L: '◀', R: '▶', D: '▼' }[k])).replace(/\[([^\]]+)\]/g, '<kbd>$1</kbd>').replace(/Clique/g, 'Touche').replace(/clique/g, 'touche');
+  }
+
+  GM.aide = aide;
 
   /**
    * o : { def, cfg, players, me, send(action), local() → instantané direct chez l'hôte ou null }
@@ -208,7 +219,7 @@
   function open(o) {
     close();
     const def = o.def, root = $('arcade');
-    root.className = `screen g-${def.id} hud-${def.hud || 'top'}`;
+    root.className = `screen g-${def.id} hud-${def.hud || 'top'}${TOUCH ? ' tac' : ''}${def.dom ? '' : ' cvs'}`;
     const th = def.theme || {};
     for (const k of ['bg', 'fg', 'ac', 'panel', 'font', 'rad']) root.style.setProperty('--' + k, th[k] || '');
     const lum = (c) => { const m = /^#(..)(..)(..)$/.exec(c || ''); return m ? (0.3 * parseInt(m[1], 16) + 0.59 * parseInt(m[2], 16) + 0.11 * parseInt(m[3], 16)) / 255 : 0.5; };
@@ -222,12 +233,14 @@
     cv.style.cursor = def.cursor || 'default';
     const C = (S.C = {
       touch: TOUCH, me: o.me, P: o.players, cfg: o.cfg, ui: $('aui'), cv, W: 0, H: 0, cam: { s: 1, x: 0, y: 0 }, mx: 0, my: 0, down: false,
-      send: (a) => { if (S && !S.rj && o.me >= 0) S.send(a); }, sfx, keyText, get bits() { return bits; },
+      get couche() { return TOUCH && C.H < 500 && C.W > C.H; }, send: (a) => { if (S && !S.rj && o.me >= 0) S.send(a); }, sfx, keyText, get bits() { return bits; },
       /** Cadre le monde w × h dans l'écran, en laissant la place aux panneaux. */
       fit(ctx, w, h) {
+        if (TOUCH && S && C.W < 600 && C.W < C.H && w > h * 1.3 && !dit.has(def.id)) { dit.add(def.id); setTimeout(() => toast('Tourne ton téléphone : le terrain sera plus grand'), 600); }
         const p = def.pad || ({ top: [64, 12, 44, 12], left: [14, 14, 44, 210], right: [14, 210, 44, 14], bottom: [14, 14, 96, 14] })[def.hud || 'top'];
-        const land = C.H < 500 && C.W > C.H, small = C.W < 760, rj = S && S.rj, q = (land ? [34, 8, 8, 8] : small ? [70, 6, TOUCH && S && S.def.pads && !rj ? 210 : 60, 6] : p).slice(); if (rj) q[2] = Math.max(q[2], small && !land ? 118 : 74); // la barre de rediffusion ne cache rien
-        const s = Math.min((C.W - q[1] - q[3]) / w, (C.H - q[0] - q[2]) / h);
+        const land = C.H < 500 && C.W > C.H, small = C.W < 760, rj = S && S.rj, pd = TOUCH && S && !!(S.def.pads || S.def.tkeys) && !rj && S.me >= 0, q = (land ? [TOUCH ? 42 : 34, 8, 8, 8] : small ? [70, 6, pd ? 242 : TOUCH ? 84 : 60, 6] : p).slice(); if (rj) q[2] = Math.max(q[2], small && !land ? 118 : 74); // la barre de rediffusion ne cache rien
+        const libre = () => Math.min((C.W - q[1] - q[3]) / w, (C.H - q[0] - q[2]) / h); let s = libre();
+        if (land && TOUCH && !rj && def.padCouche) { q.splice(0, 4, ...def.padCouche); s = libre(); } else if (land && TOUCH && !rj) { q[3] = 138; q[1] = pd && /[FE]/.test(S.def.pads || '') ? 112 : 8; if (pd) q[3] = 176; s = Math.max(libre(), s * 0.86); if (s > libre()) { const m = Math.max(8, C.W - 16 - w * s); q[3] = 8 + (m - 8) * 0.6; q[1] = C.W - q[3] - w * s; } } // le terrain se décale entre les scores, la croix et les boutons
         C.cam = { s, x: q[3] + (C.W - q[1] - q[3] - w * s) / 2, y: q[0] + (C.H - q[0] - q[2] - h * s) / 2 };
         ctx.translate(C.cam.x, C.cam.y); ctx.scale(s, s);
       },
@@ -236,8 +249,7 @@
     });
     const ou = $('aOutil'); ou.hidden = !def.outil; if (def.outil) { ou.innerHTML = def.outil.html(); ou.title = def.outil.titre; ou.setAttribute('aria-label', def.outil.titre); ou.onclick = () => { if (document.pointerLockElement) document.exitPointerLock(); def.outil.clic(C); }; }
     S.inst = def.client(C);
-    const sk = (TOUCH && def.keysT) || def.keys || '';
-    $('akeys').innerHTML = keyText(sk);
+    $('akeys').innerHTML = aide(def);
     pads(def);
     resize();
     cv.focus && cv.focus();
@@ -292,7 +304,6 @@
       b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { if (!dn) return; dn = false; b.classList.remove('on'); if (held) off(k); else if (S && S.inst.keyup) S.inst.keyup(k); };
     });
     box.oncontextmenu = (e) => e.preventDefault();
-    if (def.wide && innerWidth < innerHeight && !pads.told) { pads.told = true; setTimeout(() => toast('Tourne ton téléphone : le terrain sera plus grand'), 600); }
   }
 
   /** Nouvel instantané reçu (invité). */
@@ -402,7 +413,7 @@
   const typing = () => { const a = document.activeElement; return !!a && /INPUT|SELECT|TEXTAREA/.test(a.tagName); };
   function keyPanel() {
     GM.App.openModal(`<h3>Touches</h3><p class="hint">Clique sur une action puis appuie sur la touche voulue. Les flèches marchent toujours.</p><div class="keylist">${Object.keys(KNAME).map((k) => `<button type="button" data-k="${k}"><span>${KNAME[k]}</span><kbd>${U.esc(label(binds[k]))}</kbd></button>`).join('')}</div><div class="actions"><button type="button" class="ghost" id="kReset">Par défaut</button><button type="button" class="big" id="kOk">Reprendre</button></div>`);
-    const save = () => { localStorage.setItem('mg-keys', JSON.stringify(binds)); if (S) $('akeys').innerHTML = keyText((TOUCH && S.def.keysT) || S.def.keys || ''); };
+    const save = () => { localStorage.setItem('mg-keys', JSON.stringify(binds)); if (S) $('akeys').innerHTML = aide(S.def); };
     const back = () => GM.App.closeModal();
     $('kOk').onclick = back;
     $('kReset').onclick = () => { binds = Object.assign({}, DEFKEYS); save(); keyPanel(); };
@@ -435,7 +446,13 @@
     cv.addEventListener('pointermove', (e) => { if (!S || S.rj) return; pos(e); if (S.inst.moved) S.inst.moved(...S.C.world(S.C.mx, S.C.my), e); });
     const up = (e) => { if (!S || !S.C.down) return; pos(e); S.C.down = false; if (S.inst.release) S.inst.release(...S.C.world(S.C.mx, S.C.my), e.button); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    $('akeysBtn').onclick = keyPanel; $('aReplay').onclick = revoir;
+    $('akeysBtn').onclick = keyPanel;
+    if (TOUCH) {
+      document.body.classList.add('tac'); const q = $('akeysBtn'); q.textContent = '?'; q.title = 'Comment jouer'; q.setAttribute('aria-label', q.title); q.onclick = () => $('arcade').classList.toggle('aide');
+      $('aRoom').textContent = '👥'; $('aRoom').setAttribute('aria-label', 'Joueurs');
+      document.addEventListener('pointerdown', (e) => { if (e.target !== q) $('arcade').classList.remove('aide'); }, true);
+      if (typeof ResizeObserver === 'function') new ResizeObserver(() => { const l = $('atools').offsetWidth; if (l) document.body.style.setProperty('--ato', l + 'px'); }).observe($('atools')); // le chat se range à côté de la barre
+    } $('aReplay').onclick = revoir;
   }
 
   /** Réglage changé en direct : les écrans déjà ouverts lisent la même configuration. */
