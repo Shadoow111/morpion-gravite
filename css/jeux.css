@@ -431,6 +431,8 @@ button.ll-c:hover, .ll-c.on { transform: translateY(-8px); } .soir button.ll-c.o
 @media (orientation: portrait) and (max-width: 760px) { .ab-role .ab-l { flex-wrap: wrap; justify-content: center; gap: 8px; } .ab-role .ab-l > div { flex: 0 0 clamp(58px, 19vw, 84px); padding: 0; } .ab-role .ab-l .moi { flex: 0 0 100%; order: -1; } .ab-role .ab-l .moi .ab-b { width: 38vw; margin: auto; } .ab-role .ab-l.ng > div:not(.moi) { flex-basis: 15vw; } }
 @media (max-height: 500px) { .aby-a .ab-role h2 { font-size: 21vh; } .aby-a .ab-but { font-size: 17px; } .ab-role .ab-l { padding: 0 12px; } .ab-role .ab-l .moi { flex-basis: 20vh; } .ab-role .ab-l > div { flex-basis: calc(16vh - var(--e) * 3px); } }
 
+.g-cuisine #ainfo, .g-cuisine #apad .F { color: var(--fg); }
+
 /* ===== Loup-garou ===== */
 #arcade.g-loupgarou { background: #8fc3dd; } #arcade.g-loupgarou::before, #arcade.g-loupgarou::after { content: ''; position: absolute; inset: 0; pointer-events: none; transition: opacity 1.6s; }
 #arcade.g-loupgarou::before { background: radial-gradient(circle at 5% 13%, #f7ecc0 0 46px, rgba(247, 236, 192, .28) 48px, transparent 150px), radial-gradient(circle at 12% 20%, #fff 0 1.5px, transparent 2px), radial-gradient(circle at 33% 9%, #fff 0 1px, transparent 2px), radial-gradient(circle at 58% 14%, #fff 0 1.5px, transparent 2px), radial-gradient(circle at 70% 32%, #fff 0 1px, transparent 2px), radial-gradient(circle at 22% 36%, #fff 0 1px, transparent 2px), linear-gradient(#0d1430, #263463 65%, #3b3f6b); opacity: 0; } #arcade.g-loupgarou[data-lg=nuit]::before, #arcade.g-loupgarou:not([data-lg])::before { opacity: 1; } #arcade.g-loupgarou[data-lg=aube] { background: linear-gradient(#5d6fae, #f0a27a 62%, #ffd9a0); }
