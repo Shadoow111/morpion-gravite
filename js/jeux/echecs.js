@@ -39,16 +39,52 @@
     step(dt) { const i = this.turn; this.lt[i] -= dt; if (this.lt[i] <= 0) { this.sc[1 - i] = 1; return this.finish(`Temps écoulé : ${this.P[1 - i].name} gagne !`); } if (this.bot(i) && (this.bt -= dt) <= 0) this.mv(think(this.s, this.cfg.bot)); }
     view() { return { b: this.s.b.join(''), m: this.lg, l: this.lm, k: this.ck ? 1 : 0, w: this.s.w ? 1 : 0, t: this.lt.map((t) => Math.max(0, Math.ceil(t))), c: this.cap }; }
   }
+  /** Position écrite en notation courte (chiffres = cases vides), blancs au trait. */
+  const lire = (t) => ({ b: [...t.replace(/\d+/g, (n) => '.'.repeat(+n))], w: true, c: '', e: -1, h: 0 });
+  /** Mode solo : les blancs jouent et matent en n coups. Toute solution exacte est acceptée, pas seulement celle prévue. */
+  class Prob extends GM.Base {
+    constructor(c, P) { super(c, P); this.lvs = Array.from({ length: c.problemes }, (_, k) => (c.niveau === 'prog' ? 1 + Math.min(2, Math.floor(k * 3 / c.problemes)) : +c.niveau)); this.tas = {}; this.k = -1; this.pts = 0; this.sans = 0; this.next(); }
+    next() {
+      this.k++; if (this.k >= this.lvs.length) return this.finish(`${this.pts} point${this.pts > 1 ? 's' : ''} sur ${this.lvs.length * 3} · ${this.sans} résolu${this.sans > 1 ? 's' : ''} du premier coup`);
+      const n = this.lvs[this.k]; if (!this.tas[n] || !this.tas[n].length) this.tas[n] = U.shuffle(GM.PROBLEMES[n].slice());
+      this.s0 = lire(this.tas[n].pop()); this.N = n; this.val = 3; this.vu = false; this.debut();
+    }
+    debut() { this.s = this.s0; this.n = this.N; this.lm = null; this.aide = -1; this.ph = 'jeu'; this.pret(); }
+    pret() { this.turn = 0; this.ph = this.vu ? 'montre' : 'jeu'; this.lg = legal(this.s); this.bt = this.vu ? 1.1 : U.rnd(1, 2.5); this.info = `Problème ${this.k + 1}/${this.lvs.length} · ${this.pts} pt${this.pts > 1 ? 's' : ''}`; }
+    cle() { return mat(this.s, this.n); }
+    mv(m) {
+      const q = this.lg.find((l) => l[0] === m[0] && l[1] === m[1]); if (!q) return; this.av = [this.s, this.lm]; this.s = play(this.s, q); this.lm = q; this.aide = -1; this.turn = -1; this.lg = [];
+      if (!perdu(this.s, this.n)) { this.ph = 'non'; this.tm = 1.5; this.val = Math.max(1, this.val - 1); this.ev('bad'); return; }
+      const l = legal(this.s); this.ev(l.length ? 'tock' : 'win');
+      if (!l.length) { this.ph = 'mat'; this.tm = 2.6; if (!this.vu) { this.pts += this.val; this.sc[0] = this.pts; if (this.val === 3) this.sans++; } this.info = `Problème ${this.k + 1}/${this.lvs.length} · ${this.pts} pt${this.pts > 1 ? 's' : ''}`; return; }
+      this.n--; this.ph = 'rep'; this.tm = 0.8;
+    }
+    /** Défense des noirs : celle qui tient le plus longtemps. */
+    repondre() { const l = U.shuffle(legal(this.s)), d = l.find((m) => !mat(play(this.s, m), this.n - 1)) || l[0]; this.s = play(this.s, d); this.lm = d; this.ev('tock'); this.pret(); }
+    input(i, a) {
+      if (i !== 0 || this.over) return;
+      if (a.t === 'm' && this.ph === 'jeu') this.mv([a.f | 0, a.a | 0]);
+      if (a.t === 'ind' && this.ph === 'jeu' && this.aide < 0) { this.aide = this.cle()[0]; this.val = Math.max(1, this.val - 1); }
+      if (a.t === 'sol' && this.ph === 'jeu') { this.vu = true; this.val = 0; this.pret(); }
+    }
+    step(dt) {
+      if (this.ph === 'jeu') { if (this.bot(0) && (this.bt -= dt) <= 0) this.mv(Math.random() < [0.4, 0.75, 1][this.cfg.bot] ? this.cle() : U.pick(this.lg)); return; }
+      if (this.ph === 'montre') { if ((this.bt -= dt) <= 0) this.mv(this.cle()); return; }
+      if ((this.tm -= dt) > 0) return;
+      if (this.ph === 'non') { [this.s, this.lm] = this.av; this.pret(); } else if (this.ph === 'rep') this.repondre(); else if (this.ph === 'mat') this.next();
+    }
+    view() { return { b: this.s.b.join(''), m: this.ph === 'jeu' ? this.lg : [], l: this.lm, k: check(this.s, this.s.w) ? 1 : 0, w: this.s.w ? 1 : 0, t: [0, 0], c: ['', ''], pb: { n: this.n, N: this.N, ph: this.ph, a: this.aide, v: this.val, vu: this.vu ? 1 : 0 } }; }
+  }
   /** Pièces dessinées pour ce jeu, dans un carré de 100. */
   function piece(c, p, x, y, z) { const w = white(p), P = p.toUpperCase(); c.save(); c.translate(x, y); c.scale(z / 100, z / 100); c.fillStyle = w ? '#fffdf5' : '#1c1c28'; c.strokeStyle = w ? '#1c1c28' : '#fffdf5'; c.lineWidth = 4; c.lineJoin = 'round'; const poly = (...l) => { c.beginPath(); for (let i = 0; i < l.length; i += 2) c.lineTo(l[i], l[i + 1]); c.closePath(); c.fill(); c.stroke(); }, base = () => { U.rr(c, -30, 26, 60, 13, 4); c.fill(); c.stroke(); };
     if (P === 'P') { poly(-19, 26, -9, -4, 9, -4, 19, 26); U.circ(c, 0, -14, 14); c.fill(); c.stroke(); } if (P === 'R') { poly(-20, 26, -16, -10, 16, -10, 20, 26); poly(-25, -10, -25, -34, -13, -34, -13, -26, -6, -26, -6, -34, 6, -34, 6, -26, 13, -26, 13, -34, 25, -34, 25, -10); } if (P === 'N') { poly(-20, 26, -12, 2, -27, 8, -31, -4, -12, -26, -8, -39, 3, -31, 19, -18, 24, 6, 21, 26); U.circ(c, -6, -17, 3); c.fillStyle = c.strokeStyle; c.fill(); c.fillStyle = w ? '#fffdf5' : '#1c1c28'; } if (P === 'B') { poly(-18, 26, -9, 6, 9, 6, 18, 26); c.beginPath(); c.moveTo(0, -36); c.quadraticCurveTo(28, -8, 11, 8); c.lineTo(-11, 8); c.quadraticCurveTo(-28, -8, 0, -36); c.fill(); c.stroke(); c.beginPath(); c.moveTo(4, -22); c.lineTo(-7, -6); c.stroke(); U.circ(c, 0, -38, 5); c.fill(); c.stroke(); } if (P === 'Q') { poly(-21, 26, -31, -24, -14, -4, -11, -34, 0, -8, 11, -34, 14, -4, 31, -24, 21, 26); for (const [a, b] of [[-31, -26], [-11, -36], [11, -36], [31, -26]]) { U.circ(c, a, b, 5); c.fill(); c.stroke(); } } if (P === 'K') { poly(-22, 26, -29, -8, -14, -18, 0, -8, 14, -18, 29, -8, 22, 26); poly(-4, -12, -4, -25, -13, -25, -13, -33, -4, -33, -4, -42, 4, -42, 4, -33, 13, -33, 13, -25, 4, -25, 4, -12); } base(); c.restore(); }
   GM.engine('echecs', {
-    create: (c, P) => new G(c, P), draw: true, nocount: true, noscore: true, fixedOrder: true, hud: 'left', cursor: 'pointer', hz: 8, pad: [20, 226, 56, 226],
+    create: (c, P) => (c.mode === 'mat' ? new Prob(c, P) : new G(c, P)), draw: true, nocount: true, noscore: true, fixedOrder: true, hud: 'left', cursor: 'pointer', hz: 8, pad: [20, 226, 56, 226],
     keys: 'Clique une pièce puis sa case, ou fais-la glisser. Le pion arrivé au bout devient une dame',
     theme: { bg: '#e8b04a', fg: '#1c1c28', ac: '#c8321f', panel: '#fffdf5', font: "'Archivo Black',sans-serif", gfont: 'Archivo+Black', rad: '0px' },
     client(C) {
       let v = null, sel = -1, dr = false; const S = 100, fl = C.me === 1, ix = (x, y) => { let a = Math.floor(x / S), b = Math.floor(y / S); if (a < 0 || b < 0 || a > 7 || b > 7) return -1; if (fl) { a = 7 - a; b = 7 - b; } return b * 8 + a; }, xy = (i) => (fl ? [7 - (i & 7), 7 - (i >> 3)] : [i & 7, i >> 3]), my = () => v && C.snap.tu === C.me && !C.snap.ov;
-      C.ui.innerHTML = '<button type="button" class="ech-ab">Abandonner</button>'; const ab = C.ui.firstChild; let sure = 0; ab.hidden = C.me < 0; ab.onclick = () => { if (Date.now() - sure < 3000) C.send({ t: 'ab' }); else { sure = Date.now(); ab.textContent = 'Sûr ? Reclique'; setTimeout(() => { ab.textContent = 'Abandonner'; }, 3000); } };
+      const solo = C.cfg.mode === 'mat'; C.ui.innerHTML = '<button type="button" class="ech-ab">Abandonner</button><div class="ech-pb" hidden><b></b><p></p><div><button type="button" data-t="ind">Indice</button><button type="button" data-t="sol">Solution</button></div></div>'; const ab = C.ui.firstChild, pb = C.ui.lastChild; pb.hidden = !solo; pb.querySelectorAll('button').forEach((b) => (b.onclick = () => C.send({ t: b.dataset.t }))); let sure = 0; ab.hidden = C.me < 0 || solo; ab.onclick = () => { if (Date.now() - sure < 3000) C.send({ t: 'ab' }); else { sure = Date.now(); ab.textContent = 'Sûr ? Reclique'; setTimeout(() => { ab.textContent = 'Abandonner'; }, 3000); } };
       const go = (t) => { if (v.m.some((m) => m[0] === sel && m[1] === t)) { C.send({ t: 'm', f: sel, a: t }); sel = -1; return true; } return false; }, tm = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
       return {
         press(x, y) { if (!my()) return; const i = ix(x, y); if (i < 0) { sel = -1; return; } if (sel >= 0 && go(i)) return; sel = v.b[i] !== '.' && white(v.b[i]) === (C.me === 0) ? i : -1; dr = sel >= 0; }, release(x, y) { if (dr && my() && sel >= 0) { const i = ix(x, y); if (i !== sel) go(i); } dr = false; },
@@ -57,6 +93,11 @@
           for (let i = 0; i < 64; i++) { const [x, y] = xy(i); c.fillStyle = (x + y) % 2 ? '#4f7f95' : '#f1e6cc'; c.fillRect(x * S, y * S, S, S); if (g.l && g.l.includes(i)) { c.fillStyle = 'rgba(232,176,74,.6)'; c.fillRect(x * S, y * S, S, S); } if (i === sel) { c.fillStyle = 'rgba(200,50,31,.45)'; c.fillRect(x * S, y * S, S, S); } if (g.k && g.b[i] === (g.w ? 'K' : 'k')) { c.fillStyle = '#c8321f'; U.circ(c, (x + 0.5) * S, (y + 0.5) * S, 47); c.fill(); } }
           for (let i = 0; i < 64; i++) if (g.b[i] !== '.' && !(dr && i === sel)) { const [x, y] = xy(i); piece(c, g.b[i], (x + 0.5) * S, (y + 0.55) * S, 98); } if (sel >= 0) for (const m of g.m) if (m[0] === sel) { const [x, y] = xy(m[1]); c.fillStyle = 'rgba(200,50,31,.75)'; U.circ(c, (x + 0.5) * S, (y + 0.5) * S, 13); c.fill(); } if (dr && sel >= 0) piece(c, g.b[sel], ...C.world(C.mx, C.my), 112);
           c.font = '15px "Archivo Black",sans-serif'; c.fillStyle = 'rgba(28,28,40,.55)'; c.textAlign = 'left'; for (let k = 0; k < 8; k++) { c.fillText(fl ? k + 1 : 8 - k, 4, k * S + 18); c.fillText('abcdefgh'[fl ? 7 - k : k], k * S + 86, 794); }
+          if (g.pb) {
+            const p = g.pb, mots = { jeu: [`Mat en ${p.n} coup${p.n > 1 ? 's' : ''}`, p.n < p.N ? 'Bien joué, continue.' : 'Les blancs jouent et gagnent, quoi que fassent les noirs.'], rep: [p.vu ? 'Solution' : 'Bien vu', 'Les noirs répondent…'], non: ['Pas ce coup-là', 'Les noirs s’en sortent. Réessaie.'], mat: ['Échec et mat', p.vu ? 'Voilà la solution : 0 point.' : `+${p.v} point${p.v > 1 ? 's' : ''}`], montre: ['Solution', 'Regarde bien…'] }[p.ph];
+            pb.className = `ech-pb ${p.ph}`; if (pb.dataset.s !== mots.join()) { pb.dataset.s = mots.join(); pb.children[0].textContent = mots[0]; pb.children[1].textContent = mots[1]; } pb.children[2].hidden = C.me < 0; for (const b of pb.querySelectorAll('button')) b.disabled = p.ph !== 'jeu' || (b.dataset.t === 'ind' && p.a >= 0);
+            if (p.a >= 0) { const [x, y] = xy(p.a); c.strokeStyle = '#c8321f'; c.lineWidth = 7; c.strokeRect(x * S + 5, y * S + 5, 90, 90); } return;
+          }
           const sm = C.W < 760; for (const k of [0, 1]) { const top = (k === 0) === fl, X = sm ? (top ? 0 : 410) : 826, Y = sm ? 822 : top ? 0 : 640; c.fillStyle = C.snap.tu === k ? '#c8321f' : '#1c1c28'; c.fillRect(X, Y, 190, 74); c.fillStyle = '#fffdf5'; c.textAlign = 'left'; c.font = '38px "Archivo Black",sans-serif'; c.fillText(tm(g.t[k]), X + 14, Y + 52); if (!sm) { [...g.c[k]].sort((a, b) => VAL[b.toUpperCase()] - VAL[a.toUpperCase()]).forEach((p, q) => piece(c, p, X + 16 + (q % 8) * 23, Y + (top ? 100 : -58) + Math.floor(q / 8) * 32, 34)); } }
         },
       };

@@ -1,4 +1,4 @@
-/* Deux navigateurs en vrai réseau : node tests/reseau.js <prive|public|camps|jeux|tournoi|revanche|records> [jeu…]  (serveur local sur le port 8123) */
+/* Deux navigateurs en vrai réseau : node tests/reseau.js <prive|public|camps|jeux|tournoi|revanche|records|listes> [jeu…]  (serveur local sur le port 8123) */
 const { chromium } = require('/home/shadoow/projets/tiktok/node_modules/playwright'), what = process.argv[2], games = process.argv.slice(3);
 const ok = (c, t) => { console.log((c ? 'ok   ' : 'RATÉ ') + t); if (!c) process.exitCode = 1; };
 (async () => {
@@ -52,6 +52,10 @@ const ok = (c, t) => { console.log((c ? 'ok   ' : 'RATÉ ') + t); if (!c) proces
         for (let k = 0; k < 5; k++) { ok(await vis(B, 'arcade'), `épreuve ${k + 1} chez B`); await A.waitForTimeout(3600); await A.evaluate(() => { window.FIN = true; }); ok(await wait(B, (n) => !document.getElementById('aover').hidden && new RegExp(n).test(document.getElementById('aTour').textContent), k < 4 ? `après ${k + 1}` : 'final'), 'classement chez B'); if (k === 1) await B.screenshot({ path: '/tmp/mj/tourB.png' }); if (k < 4) { await A.waitForTimeout(1000); await A.click('#aAgain'); await A.waitForTimeout(600); } }
         console.log(await B.innerText('#aTour')); await B.click('#aReplay'); await B.waitForTimeout(400); ok(await B.isVisible('#rejeu'), 'B revoit la partie'); await A.click('#aChange'); await B.waitForTimeout(800); ok(await B.isVisible('#rejeu'), 'l’hôte change de jeu, B garde sa rediffusion'); await B.click('#rejeu .q'); ok(await vis(B, 'hub'), 'puis B rejoint l’accueil');
         await A.click('[data-game="taupes"] .gplay'); await A.click('#lobbyStart'); ok(await vis(B, 'arcade'), 'partie privée'); await A.waitForTimeout(3600); await A.evaluate(() => { window.FIN = true; }); await vis(B, 'aover'); await B.click('#aAgain'); ok(await wait(A, () => /1\/2/.test(document.getElementById('aAgain').textContent)), 'l’hôte voit la demande de revanche'); await A.click('#aAgain'); ok(await wait(B, () => document.getElementById('aover').hidden), 'revanche');
+      } else if (what === 'listes') {
+        await A.click('[data-game="dessin"] .gplay'); await A.fill('textarea[data-p]', 'Zanzibarov\nKwakwouille\nTrucmuche'); await A.press('textarea[data-p]', 'Tab');
+        ok(await wait(B, () => /Tes mots à dessiner\s*3/.test(document.getElementById('settingsView').textContent)), 'B voit seulement le nombre de mots'); ok(!/Zanzibarov/.test(await B.content()), 'aucun mot en clair chez B');
+        await A.click('#lobbyStart'); ok(await vis(B, 'arcade'), 'partie lancée'); ok(await wait(B, () => GM.Arcade.state && GM.Arcade.state.cfg.mots === 3), 'réglages reçus par B sans les mots');
       } else if (what === 'prive') {
         await B.click('[data-game="golf"] .gplay'); ok(/Seul l/.test(await B.textContent('#setupMsg')), 'B ne peut pas choisir le jeu');
         await A.click('[data-game="chars"] .gplay'); ok(await vis(B, 'lobby'), 'B suit dans le salon'); await A.click('[data-m="teams"]'); ok(await wait(B, () => document.querySelectorAll('#seatList .team').length >= 2), 'B voit les équipes');

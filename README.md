@@ -9,9 +9,11 @@ Quarante-six jeux multijoueurs dans le navigateur, sans installation ni compte :
 ## Deux façons de jouer
 
 - **Partie rapide** : clique sur un jeu. On rejoint la salle publique (ou on l'ouvre), et la partie démarre seule après un compte à rebours dès qu'il y a assez de monde. Réglages par défaut, non modifiables. Le compteur d'une vignette montre les joueurs en attente sur le nombre de places.
-- **Partie privée** : « Créer une partie », puis partage le lien ou le code (mot de passe facultatif). L'hôte clique sur un jeu, règle la partie, glisse les pseudos d'une équipe à l'autre ou vers les spectateurs, puis lance. Tout le monde le suit d'un jeu à l'autre. Il peut rendre muet, exclure ou bannir.
+- **Partie privée** : « Créer une partie », puis partage le lien ou le code (mot de passe facultatif). L'hôte clique sur un jeu, règle la partie, glisse les pseudos d'une équipe à l'autre ou vers les spectateurs, puis lance. Tout le monde le suit d'un jeu à l'autre. Il peut rendre muet, exclure ou bannir. Il peut aussi lancer un **tournoi** : cinq jeux choisis dans l'ordre (le même peut revenir), parmi ceux qui conviennent au nombre de joueurs.
 
 Les places libres sont jouées par des bots, dont l'hôte peut choisir le niveau un par un. En équipe, il choisit aussi le nombre d'équipes (jusqu'à 4 : rouge, bleu, vert, jaune). Les touches sont affichées en jeu ; Échap permet de les changer, et les flèches doublent toujours ZQSD. Sur téléphone, des boutons apparaissent à l'écran.
+
+À la fin d'une partie : **revanche** et **rediffusion**. Le chat a des réactions rapides et des notifications visibles pendant le jeu.
 
 ## Les jeux
 
@@ -19,13 +21,15 @@ Morpion sans gravité, Tetris, Pac-Man, Riposte (tir 3D), Chars, Escadre Stellai
 
 Et depuis la deuxième fournée : Grand Prix du Salon (karts), Cave à Pétards, Coup de Peinture, Le Sol est en Lave, Foot de Poche, Patates en Guerre (artillerie), Pictionnary (dessine et devine), Question Express (quiz), Dactylo Turbo, Paires Cachées, Échecs, Retourne-Jetons (reversi), Huit Américain, Cinq Dés.
 
-Troisième fournée : Le Téléphone Dessiné, Sur la Même Longueur, Le Grand Bluff, Petit Bac, La Patate Chaude, Cache-Objets (vue 2D ou 3D ; bibliothèque, restaurant, école, entrepôt, supermarché, musée, maison hantée ; la tenue des chercheurs change avec le lieu), et deux jeux en coopération, Cuisine en Folie et Le Sous-Marin. Puis le Poker (Texas Hold’em sans limite) et Arène de Murs (duel de pions et de murs).
+Troisième fournée : Le Téléphone Dessiné, Sur la Même Longueur, Le Grand Bluff, Petit Bac, La Patate Chaude, Cache-Objets (vue 2D ou 3D ; bibliothèque, restaurant, école, entrepôt, supermarché, musée, maison hantée ; la tenue des chercheurs change avec le lieu), et deux jeux en coopération, Cuisine en Folie et Le Sous-Marin. Puis le Poker (Texas Hold’em sans limite) et Arène de Murs (pions et murs, à deux ou à quatre, cases spéciales en option).
+
+À jouer seul aussi : contre-la-montre du Grand Prix du Salon (fantôme du meilleur tour, classement derrière le bouton podium) et problèmes d'échecs (mats en 1, 2 ou 3 coups). Au Pictionnary et au Petit Bac, l'hôte peut écrire ses mots ou ses catégories.
 
 L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
 
 ## Riposte
 
-Cinq modes : chacun pour soi, équipes, contrôle de zone en solo ou en équipe, capture du drapeau. Cinq cartes (le port, l'étang, le building, les ruelles, l'ancien port) et trois cartes réservées au drapeau. Tir à la tête ×1,5, lance-roquettes, bonus rares, temps de recharge réglable, 2 s d'invulnérabilité à la réapparition.
+Six modes : chacun pour soi, équipes, contrôle de zone en solo ou en équipe, capture du drapeau, course à l'armement. Cinq cartes (le port, l'étang, le building, les ruelles, l'ancien port) et trois cartes réservées au drapeau. Tir à la tête ×1,5, lance-roquettes, bonus rares, temps de recharge réglable, 2 s d'invulnérabilité à la réapparition.
 
 ## Morpion sans gravité
 
@@ -71,7 +75,7 @@ Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:
 - `node tests/simuler.js [jeu…]` : des bots jouent chaque jeu jusqu'au bout.
 - `node tests/visuel.js <dossier> [jeu…]` : une capture par jeu.
 - `node tests/fantome.js` : l’hébergeur d’une partie publique disparaît brutalement, les autres se retrouvent.
-- `node tests/reseau.js prive`, `public`, `jeux <jeu…>` ou `actions 1|2` : deux navigateurs en vrai réseau.
+- `node tests/reseau.js prive`, `public`, `jeux <jeu…>`, `actions 1|2`, `tournoi`, `revanche`, `records` ou `listes` : plusieurs navigateurs en vrai réseau.
 
 ## Appli Android
 
@@ -79,4 +83,6 @@ Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:
 
 ## Technique
 
-HTML, CSS et JavaScript sans compilation. L'hôte fait tourner la partie et n'envoie à chacun que ce qu'il a le droit de voir ; si l'hôte part, la partie s'arrête. Moteur commun dans `js/arcade.js`, un fichier par jeu dans `js/jeux/`, catalogue et réglages dans `js/games-list.js`, réseau et annuaire des joueurs dans `js/net.js`.
+HTML, CSS et JavaScript sans compilation. L'hôte fait tourner la partie et n'envoie à chacun que ce qu'il a le droit de voir ; si l'hôte part, la partie s'arrête. Moteur commun dans `js/arcade.js`, un fichier par jeu dans `js/jeux/`, catalogue et réglages dans `js/games-list.js`, réseau et annuaire des joueurs dans `js/net.js`, tournoi dans `js/tournoi.js`, rediffusion dans `js/rejeu.js`.
+
+Le classement des karts (`js/records.js`) n'est stocké sur aucun serveur : les navigateurs des visiteurs se le recopient. Il survit tant qu'un navigateur le garde, et un tricheur décidé pourrait le falsifier.
