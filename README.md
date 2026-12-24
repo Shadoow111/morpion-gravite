@@ -29,7 +29,7 @@ L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
 
 ## Riposte
 
-Six modes : chacun pour soi, équipes, contrôle de zone en solo ou en équipe, capture du drapeau, course à l'armement. Cinq cartes (le port, l'étang, le building, les ruelles, l'ancien port) et trois cartes réservées au drapeau. Tir à la tête ×1,5, lance-roquettes, lance patate (tir en cloche, 90 PV au corps, 100 à la tête, 5 s de recharge), bonus rares, temps de recharge réglable, 2 s d'invulnérabilité à la réapparition.
+Six modes : chacun pour soi, équipes, contrôle de zone en solo ou en équipe, capture du drapeau, course à l'armement. Cinq cartes (le port, l'étang, le building, les ruelles, l'ancien port) et trois cartes réservées au drapeau. Tir à la tête ×1,5, lance-roquettes, lance patate (tir en cloche, 50 PV à bout portant jusqu'à 100 de très loin, ×1,5 à la tête, 5 s de recharge), bonus rares, temps de recharge réglable, 2 s d'invulnérabilité à la réapparition.
 
 ## Éditeur de carte
 

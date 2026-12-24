@@ -4,10 +4,11 @@
   'use strict';
   const { GM } = window, U = GM.U, K = GM.K, R3 = GM.R3, EYE = 1.5, JUMP = R3.JUMP, TAU = 6.2832;
   // d dégâts, c cadence, m chargeur, r recharge, s dispersion, p plombs, a automatique, z lunette
-  const ARM = { fusil: { n: 'Fusil d’assaut', d: 17, c: 0.105, m: 30, r: 1.9, s: 0.018, p: 1, a: 1 }, pistolet: { n: 'Pistolet', d: 32, c: 0.26, m: 12, r: 1.2, s: 0.008, p: 1 }, pompe: { n: 'Fusil à pompe', d: 13, c: 0.85, m: 6, r: 2.4, s: 0.07, p: 8 }, precision: { n: 'Carabine', d: 85, c: 1.25, m: 5, r: 2.6, s: 0.001, p: 1, z: 1 }, roquette: { n: 'Lance-roquettes', d: 75, c: 0.7, m: 1, r: 3.6, s: 0.002, p: 1 }, patate: { n: 'Lance patate', d: 90, c: 0.7, m: 1, r: 5, s: 0.002, p: 1 } }, AK = Object.keys(ARM);
+  const ARM = { fusil: { n: 'Fusil d’assaut', d: 17, c: 0.105, m: 30, r: 1.9, s: 0.018, p: 1, a: 1 }, pistolet: { n: 'Pistolet', d: 32, c: 0.26, m: 12, r: 1.2, s: 0.008, p: 1 }, pompe: { n: 'Fusil à pompe', d: 13, c: 0.85, m: 6, r: 2.4, s: 0.07, p: 8 }, precision: { n: 'Carabine', d: 85, c: 1.25, m: 5, r: 2.6, s: 0.001, p: 1, z: 1 }, roquette: { n: 'Lance-roquettes', d: 75, c: 0.7, m: 1, r: 3.6, s: 0.002, p: 1 }, patate: { n: 'Lance patate', d: 100, c: 0.7, m: 1, r: 5, s: 0.002, p: 1 } }, AK = Object.keys(ARM);
   const BLAST = 5, ROCK = 27;
-  // Lance patate : vitesse de départ, pesanteur, dégâts à la tête (ceux au corps sont dans ARM)
-  const PAT = { v: 26, g: 13, tete: 100 };
+  // Lance patate : vitesse de départ, pesanteur, puis dégâts au corps : min jusqu'à `pres` mètres, max à partir de `loin`, en dégradé entre les deux ; à la tête, multipliés par `tete`
+  const PAT = { v: 26, g: 13, min: 50, max: 100, pres: 1.5, loin: 28, tete: 1.5 };
+  const degats = (d, tete) => Math.round((PAT.min + (PAT.max - PAT.min) * U.clamp((d - PAT.pres) / (PAT.loin - PAT.pres), 0, 1)) * (tete ? PAT.tete : 1));
   /** Tangage qu'il faut donner à une patate pour toucher un point à d mètres et dz plus haut (tir tendu, 45° si c'est trop loin). */
   const cloche = (d, dz) => { const v2 = PAT.v * PAT.v, k = v2 * v2 - PAT.g * (PAT.g * d * d + 2 * dz * v2); return d < 0.3 ? Math.atan2(dz, d) : k < 0 ? Math.PI / 4 : Math.atan((v2 - Math.sqrt(k)) / (PAT.g * d)); };
   /** Une patate au point x,y,z touche-t-elle ce joueur ? 2 la tête, 1 le corps, 0 rien. */
@@ -55,7 +56,7 @@
       let au = null; if (ch.aura) { let b = 0.86; for (const o of this.q) if (o.on && !this.ally(o.i, q.i)) { const v = [o.x - q.x, o.y - q.y, o.z + 1.1 - q.z - EYE], l = Math.hypot(...v), k = (v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2]) / l; if (k > b) { b = k; au = o; dir = v.map((e) => e / l); } } if (au && q.w === 'patate') dir = vec(Math.atan2(au.y - q.y, au.x - q.x), cloche(Math.hypot(au.x - q.x, au.y - q.y), au.z + 1 - q.z - EYE + 0.1)); }
       const t = this.m.ray(q.x, q.y, q.z + EYE, ...dir, 90), D = [q.i, ...[q.x + dir[0] * t, q.y + dir[1] * t, q.z + EYE + dir[2] * t].map(U.r1), AK.indexOf(q.w)]; this.ev('tir', q.x, q.y, D);
       if (q.w === 'roquette') { this.rk.push({ i: ++this.pn, by: q.i, x: q.x + dir[0] * 0.5, y: q.y + dir[1] * 0.5, z: q.z + EYE - 0.1 + dir[2] * 0.5, d: dir, t: 4 }); return; }
-      if (q.w === 'patate') { this.rk.push({ i: ++this.pn, by: q.i, k: 1, f: q.ef.force ? 2 : 1, x: q.x, y: q.y, z: q.z + EYE - 0.1, d: dir.map((e) => e * PAT.v), t: 8 }); return; }
+      if (q.w === 'patate') { this.rk.push({ i: ++this.pn, by: q.i, k: 1, f: q.ef.force ? 2 : 1, o: [q.x, q.y, q.z + EYE - 0.1], x: q.x, y: q.y, z: q.z + EYE - 0.1, d: dir.map((e) => e * PAT.v), t: 8 }); return; }
       const pow = q.ef.force ? 2 : 1; if (au) { this.hurt(au, w.d * pow * (q.w === 'pompe' ? 5 : 1), q.i, false); return; }
       for (const h of Array.isArray(a.h) ? a.h.slice(0, w.p) : []) { if (!Array.isArray(h)) continue; const o = this.q[h[0]]; if (!o || !o.on || o === q) continue; const dx = o.x - q.x, dy = o.y - q.y, d = Math.hypot(dx, dy); if (d > 1.5 && Math.abs(U.dang(q.a, Math.atan2(dy, dx))) > 0.25 + 1.2 / d) continue; if (!this.sees(q, o, 1.1) && !this.sees(q, o, 1.6) && !this.sees(q, o, 0.3)) continue; this.hurt(o, w.d * pow * (h[1] ? 1.5 : 1) * (q.w === 'pompe' ? U.clamp(1.3 - d / 22, 0.2, 1) : 1), q.i, !!h[1]); }
     }
@@ -83,7 +84,7 @@
     patate(r, dt) {
       const D = [r.d[0] * dt, r.d[1] * dt, r.d[2] * dt - PAT.g * dt * dt / 2], L = Math.hypot(...D) || 1e-6, u = D.map((e) => e / L), w = this.m.ray(r.x, r.y, r.z, ...u, L), M = Math.min(w, L), n = Math.ceil(M / 0.07) || 1; r.d[2] -= PAT.g * dt; r.t -= dt; let o = null, k = 0, l = M;
       for (let j = 1; j <= n && !k; j++) { const s = M * j / n; for (const e of this.q) if (e.on && !this.ally(e.i, r.by) && (k = toucheP(r.x + u[0] * s, r.y + u[1] * s, r.z + u[2] * s, e))) { o = e; l = s; break; } }
-      r.x += u[0] * l; r.y += u[1] * l; r.z += u[2] * l; if (r.z < -4) r.t = 0; if (!o && w >= L) return; r.t = 0; this.ev('splat', r.x, r.y, U.r1(r.z)); if (o) this.hurt(o, (k > 1 ? PAT.tete : ARM.patate.d) * r.f, r.by, k > 1, 'patate');
+      r.x += u[0] * l; r.y += u[1] * l; r.z += u[2] * l; if (r.z < -4) r.t = 0; if (!o && w >= L) return; r.t = 0; this.ev('splat', r.x, r.y, U.r1(r.z)); if (o) this.hurt(o, degats(Math.hypot(r.x - r.o[0], r.y - r.o[1], r.z - r.o[2]), k > 1) * r.f, r.by, k > 1, 'patate');
     }
     rockets(dt) { for (const r of this.rk) { if (r.k) { this.patate(r, dt); if (this.over) return; continue; } let L = ROCK * dt, hit = false; const w = this.m.ray(r.x, r.y, r.z, ...r.d, L); if (w < L) { L = w; hit = true; } for (const o of this.q) if (o.on && !this.ally(o.i, r.by)) { const t = hitP(r.x, r.y, r.z, ...r.d, o); if (t && t[0] <= L) { L = t[0]; hit = true; } } r.x += r.d[0] * L; r.y += r.d[1] * L; r.z += r.d[2] * L; r.t -= dt; if (hit || r.t <= 0) { r.t = -1; r.x -= r.d[0] * 0.15; r.y -= r.d[1] * 0.15; r.z -= r.d[2] * 0.15; this.blast(r); if (this.over) return; } } this.rk = this.rk.filter((r) => r.t > 0); }
     bonus(dt) {
