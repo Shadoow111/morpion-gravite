@@ -6,7 +6,7 @@ const load = (f) => new Function('window', fs.readFileSync(path.join(root, f), '
 load('arcade.js'); for (const f of fs.readdirSync(path.join(root, 'jeux')).filter((x) => x.endsWith('.js'))) load('jeux/' + f);
 load('cartes-perso.js'); load('games-list.js');
 const GM = global.window.GM, only = process.argv.slice(2); let ko = 0;
-for (const g of GM.GAMES) {
+for (const g of GM.GAMES.concat(GM.CACHES)) {
   const def = GM.ENG[g.id]; if (g.special || (only.length && !only.includes(g.id))) continue;
   if (!def) { console.log('ABSENT', g.id); ko++; continue; }
   for (const mode of g.modes) for (const n of new Set([mode.n || Math.max(2, g.min), mode.n || g.reco, mode.n || Math.min(g.max, 10)])) for (const bot of ['easy', 'hard']) {

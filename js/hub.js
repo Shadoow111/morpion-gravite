@@ -36,6 +36,26 @@
     return [];
   }
 
+  /** Vignette d'un jeu. */
+  const carte = (g) => `
+      <div class="gcard" role="listitem" data-game="${g.id}"${g.cle ? ' data-cache' : ''} style="--bg:${g.bg}">
+        <button type="button" class="gplay" aria-label="${esc(g.nom)}">${art(g)}<span class="gname">${esc(g.nom)}</span></button>
+        <span class="gcount" title="Joueurs en attente dans la partie publique / places"><b>0</b>/${g.max}</span>
+        <button type="button" class="ginfo" aria-label="À propos de ${esc(g.nom)}">i</button>
+        <div class="gtip" role="tooltip"><p>${esc(g.desc)}</p><small>${g.min === g.max ? g.max : `${g.min} à ${g.max}`} places · ${g.modes.map((m) => esc(m.l)).join(', ')}</small></div>
+      </div>`;
+  function brancher(c, filtre) {
+    c.querySelector('.gplay').onclick = () => (c.dataset.game ? GM.App.pick(GM.GAME_BY_ID[c.dataset.game]) : GM.App.pickRandom(filtre()));
+    const info = c.querySelector('.ginfo'); if (info) info.onclick = () => c.classList.toggle('tip');
+    c.onmouseleave = () => c.classList.remove('tip');
+  }
+  /** Montre la vignette du jeu caché débloqué (juste après « Aléatoire »), ou la retire. */
+  function cache(g) {
+    const grid = $('hubGrid'), v = grid.querySelector('[data-cache]'); if ((v ? v.dataset.game : null) === (g ? g.id : null)) return;
+    if (v) v.remove(); if (!g) return;
+    const r = grid.querySelector('[data-random]'); r.insertAdjacentHTML('afterend', carte(g)); brancher(r.nextElementSibling); r.nextElementSibling.hidden = !!$('hubQ').value.trim();
+  }
+
   function initHub() {
     const grid = $('hubGrid');
     let filtre = null; // catégorie affichée : « Aléatoire » pioche dedans
@@ -44,18 +64,8 @@
         <button type="button" class="gplay" aria-label="Aléatoire : un jeu au hasard">${art({ art: HASARD })}<span class="gname">Aléatoire</span></button>
         <button type="button" class="ginfo" aria-label="À propos de Aléatoire">i</button>
         <div class="gtip" role="tooltip"><p>Un jeu tiré au hasard dans la catégorie affichée.</p><small>${GM.GAMES.length} jeux possibles</small></div>
-      </div>` + GM.GAMES.map((g) => `
-      <div class="gcard" role="listitem" data-game="${g.id}" style="--bg:${g.bg}">
-        <button type="button" class="gplay" aria-label="${esc(g.nom)}">${art(g)}<span class="gname">${esc(g.nom)}</span></button>
-        <span class="gcount" title="Joueurs en attente dans la partie publique / places"><b>0</b>/${g.max}</span>
-        <button type="button" class="ginfo" aria-label="À propos de ${esc(g.nom)}">i</button>
-        <div class="gtip" role="tooltip"><p>${esc(g.desc)}</p><small>${g.min === g.max ? g.max : `${g.min} à ${g.max}`} places · ${g.modes.map((m) => esc(m.l)).join(', ')}</small></div>
-      </div>`).join('');
-    grid.querySelectorAll('.gcard').forEach((c) => {
-      c.querySelector('.gplay').onclick = () => (c.dataset.game ? GM.App.pick(GM.GAME_BY_ID[c.dataset.game]) : GM.App.pickRandom(filtre));
-      const info = c.querySelector('.ginfo'); if (info) info.onclick = () => c.classList.toggle('tip');
-      c.onmouseleave = () => c.classList.remove('tip');
-    });
+      </div>` + GM.GAMES.map(carte).join('');
+    grid.querySelectorAll('.gcard').forEach((c) => brancher(c, () => filtre));
     const cats = $('hubCats');
     cats.innerHTML = GM.CATS.map(([n, l], i) => `<button type="button" class="${i ? '' : 'on'}" aria-pressed="${!i}">${esc(n)} <small>${l ? l.length : GM.GAMES.length}</small></button>`).join('');
     [...cats.children].forEach((b, i) => (b.onclick = () => {
@@ -66,7 +76,7 @@
     // Recherche : dans tous les jeux, quelle que soit la catégorie affichée
     const Q = $('hubQ'), vide = $('hubVide');
     function montrer(l, q) {
-      grid.querySelectorAll('.gcard[data-game]').forEach((c) => { c.hidden = !!l && !l.includes(c.dataset.game); });
+      grid.querySelectorAll('.gcard[data-game]').forEach((c) => { c.hidden = c.dataset.cache !== undefined ? !!q : !!l && !l.includes(c.dataset.game); });
       grid.querySelector('[data-random]').hidden = !!q;
       cats.classList.toggle('off', !!q); $('hubX').hidden = !q; vide.hidden = !(q && !grid.querySelector('.gcard:not([hidden])')); vide.textContent = vide.hidden ? '' : `Aucun jeu ne correspond à « ${q} ».`;
     }
@@ -86,5 +96,5 @@
     });
   }
 
-  GM.Hub = { ME, saveMe, initHub, art };
+  GM.Hub = { ME, saveMe, initHub, art, cache };
 })();

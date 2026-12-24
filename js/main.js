@@ -774,7 +774,7 @@
     $('botLevel').onchange = (e) => { st.botLevel = e.target.value; saveSettings(); broadcastRoom(); };
     $('powersOn').onchange = (e) => { st.powersOn = e.target.checked; renderToggles(); saveSettings(); broadcastRoom(); };
     $('roomPass').value = '';
-    $('roomPass').onchange = (e) => { sess.password = e.target.value.trim(); broadcastRoom(); };
+    $('roomPass').onchange = (e) => { motDePasse(e.target.value); broadcastRoom(); };
     fillSettings();
   }
 
@@ -836,7 +836,7 @@
       if (v === 'perso' && g.params.find((p) => p.k === k).perso) { const c = GM.Perso.memoire[g.id]; st[k] = v; if (c) return prendrePerso(g, c); buildSettingsForm(); broadcastRoom(); return ouvrirPerso(g); }
       const avant = GM.Perso.actif(g, st); st[k] = v; if (avant !== GM.Perso.actif(g, st) || (k === 'voleur' && g.id === 'loupgarou')) setTimeout(buildSettingsForm);
       if (g.params.find((p) => p.k === k).eq) fixTeams(true); saveSettings(); broadcastRoom(); });
-    byId('roomPass').onchange = (e) => { sess.password = e.target.value.trim(); broadcastRoom(); };
+    byId('roomPass').onchange = (e) => { motDePasse(e.target.value); broadcastRoom(); };
     byId('gReset').onclick = () => { sess.settings = GM.gameDefaults(g, st.mode); afterMode(); };
   }
   /** Fichier de carte choisi par l'hôte. */
@@ -1088,10 +1088,17 @@
   }
   function showCd() { const o = byId('cdOut'); if (o && sess && sess.cdAt) o.textContent = `${Math.max(0, Math.ceil((sess.cdAt - Date.now()) / 1000))} s`; }
 
+  /** Mot de passe choisi par l'hôte ; certains débloquent un jeu caché (GM.CACHES). */
+  function motDePasse(v) {
+    const avant = GM.cache(sess.password), g = GM.cache(sess.password = v.trim()); if (!byId('hub').hidden) GM.Hub.cache(g);
+    if (g && g !== avant) toast(byId('hub').hidden ? `Jeu caché débloqué : « ${g.nom} » t’attend dans « Changer de jeu »` : `Jeu caché débloqué : « ${g.nom} »`);
+  }
+
   /* ---------- Partie privée affichée sur l'accueil ---------- */
   function renderParty() {
     const box = byId('party'), on = !!sess && !sess.pub && (sess.kind === 'host' || !!sess.room);
     byId('entry').hidden = on;
+    GM.Hub.cache(on && sess.kind === 'host' ? GM.cache(sess.password) : null);
     box.hidden = !on;
     byId('hub').classList.toggle('inparty', on);
     byId('hubTag').textContent = !on ? 'Clique sur un jeu pour rejoindre une partie publique, ou crée la tienne pour jouer entre amis.'
@@ -1104,7 +1111,7 @@
     byId('pQuit').onclick = () => backToMenu();
     if (byId('pTour')) byId('pTour').onclick = openTour;
     if (byId('pCopy')) byId('pCopy').onclick = () => copyText(location.origin + location.pathname + '?join=' + room.code, byId('pCopy'));
-    if (byId('pPass')) byId('pPass').onchange = (e) => { sess.password = e.target.value.trim(); };
+    if (byId('pPass')) byId('pPass').onchange = (e) => { motDePasse(e.target.value); };
     box.querySelectorAll('.mini').forEach((b) => (b.onclick = () => {
       const id = b.dataset.id, a = b.dataset.act;
       if (a === 'mute') toggleMute(b.dataset.mid); else if (a === 'spec') { member(id).manualSpec = !member(id).manualSpec; renderParty(); } else kick(id, a === 'ban');
@@ -1841,10 +1848,11 @@
     const t = document.createElement('div');
     t.className = 'toast';
     t.textContent = text;
-    $('toasts').append(t);
+    const box = byId(byId('game').hidden ? 'toastsSalon' : 'toasts'); // l'autre est caché avec l'écran du morpion
+    box.append(t);
     setTimeout(() => t.classList.add('out'), 2600);
     setTimeout(() => t.remove(), 3100);
-    while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+    while (box.children.length > 4) box.firstChild.remove();
   }
 
   /* ================= HUD ================= */

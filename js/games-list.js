@@ -260,10 +260,18 @@
     ['Coopération', ['cuisine', 'sousmarin']],
     ['À deux', ['loveletter', 'mastermind', 'pendu', 'gravity-tictactoe', 'navale', 'quicache', 'echecs', 'reversi', 'murs', 'raquettes', 'hockey', 'couteaux', 'flechettes', 'paires', 'des', 'boulon', 'golf']],
   ];
+  /** Jeux cachés : absents de la grille, de la recherche, du hasard et du tournoi. « cle » : mot de passe de partie qui les débloque chez l'hôte. */
+  GM.CACHES = [
+    { id: 'litiere', cle: 'sagorin', nom: 'Combien d’Ulya ?', min: 1, max: 12, reco: 4, bg: '#2f6f8f', modes: [FFA],
+      desc: 'De gros chats noirs entrent dans la litière et en ressortent. Garde le compte : à la fin, il faut dire combien d’Ulya il y a dedans.',
+      art: '<path d="M0 0h160v66H0z" fill="#a9d5cb"/><path d="M0 66h160v24H0z" fill="#d8a56d"/><path d="M50 8h60v60H50z" fill="#7a4a2b"/><path d="M55 13h50v55H55z" fill="#ffe2a0"/><path d="M55 13l-15-5v66l15-6z" fill="#b06c3c"/><path d="M56 62q-14-3-11-17" fill="none" stroke="#17151d" stroke-width="6" stroke-linecap="round"/><path d="M61 70v10M72 72v8M88 72v8M98 70v10" stroke="#17151d" stroke-width="7" stroke-linecap="round"/><ellipse cx="78" cy="62" rx="27" ry="16" fill="#17151d"/><path d="M85 48l1-19 11 9h7l11-9 1 19z" fill="#17151d"/><ellipse cx="100" cy="48" rx="17" ry="14" fill="#17151d"/><ellipse cx="94" cy="46" rx="4" ry="4.6" fill="#ffd84a"/><ellipse cx="107" cy="46" rx="4" ry="4.6" fill="#ffd84a"/><path d="M94 42.5v7M107 42.5v7" stroke="#17151d" stroke-width="2"/><path d="M98 52h5l-2.5 3z" fill="#e58ca0"/>',
+      params: [R('rounds', 'Manches', 1, 8, 3), R('duree', 'Durée du passage', 10, 60, 25, 5, ' s', 'Pendant ce temps, les chats vont et viennent.'), R('think', 'Temps pour répondre', 5, 30, 15, 1, ' s', 'Compte exact : 3 points. À un chat près : 1 point.'), S('vit', 'Vitesse des chats', [['lent', 'Tranquille'], ['normal', 'Normale'], ['rapide', 'Quart d’heure de folie']], 'normal', 'Elle augmente un peu à chaque manche.')] },
+  ];
+  GM.cache = (mdp) => GM.CACHES.find((g) => g.cle === String(mdp || '').trim().toLowerCase()) || null;
   /** Un réglage peut n'exister que dans certains modes. */
   GM.paramOn = (p, mode) => !p.only || [].concat(p.only).includes(mode);
   GM.GAME_BY_ID = {};
-  for (const g of GM.GAMES) { g.defMode = g.modes[0].v; if (!g.special) g.params.push(S('botLevel', 'Niveau des bots', [['easy', 'Facile'], ['normal', 'Moyen'], ['hard', 'Difficile']], 'normal')); GM.GAME_BY_ID[g.id] = g; }
+  for (const g of GM.GAMES.concat(GM.CACHES)) { g.defMode = g.modes[0].v; if (!g.special) g.params.push(S('botLevel', 'Niveau des bots', [['easy', 'Facile'], ['normal', 'Moyen'], ['hard', 'Difficile']], 'normal')); GM.GAME_BY_ID[g.id] = g; }
   GM.SKINS = ['', '🐶', '🐱', '🦊', '🐼', '🐸', '🦄', '🐙', '🦉', '🐝', '🐢', '🦖', '🤖', '👻', '👽', '🎃', '🍄', '🌵', '🔥', '⭐', '🍩', '🍉', '🎩', '👑'];
 
   /* ---------- Réglages ---------- */
