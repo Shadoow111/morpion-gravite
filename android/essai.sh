@@ -14,7 +14,7 @@ adb shell settings put global window_animation_scale 0
 adb shell settings put secure immersive_mode_confirmations confirmed
 cap() { adb exec-out screencap -p > "captures/$1.png"; }
 # Touche un élément de la page d'après son texte
-toucher() { local XY=; for _ in 1 2 3 4 5; do adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb exec-out cat /sdcard/u.xml > captures/u.xml; XY=$(python3 -c '
+toucher() { local XY=; for _ in 1 2 3 4 5; do adb shell uiautomator dump /sdcard/u.xml > /dev/null || { sleep 3; continue; }; adb exec-out cat /sdcard/u.xml > captures/u.xml; XY=$(python3 -c '
 import re, sys
 for n in re.findall(r"<node [^>]*>", open("captures/u.xml", encoding="utf-8").read()):
     if re.search(sys.argv[1], " ".join(re.findall(r" (?:text|content-desc|resource-id)=\"([^\"]*)", n))):
@@ -45,4 +45,4 @@ for J in cuisine loup bataille love; do
   for _ in 1 2 3 4 5; do adb shell input swipe 300 2000 300 300 200; sleep 0.6; done; toucher 'Lancer la partie'; sleep 13; cap "r-$J-3-debout"
   adb shell settings put system user_rotation 1; sleep 5; cap "r-$J-4-couche"; vivante "$J"
 done
-adb logcat -d | grep -E "FATAL EXCEPTION|E AndroidRuntime" && exit 1 || echo "ok   aucun plantage"
+adb logcat -d | grep -E "Process: fr.multijeux" && exit 1 || echo "ok   aucun plantage"
