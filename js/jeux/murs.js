@@ -101,12 +101,13 @@
       if (!this.bot(w) || (this.bt -= dt) > 0) return; const lv = this.cfg.bot;
       const c = lv === 0 ? (Math.random() < 0.2 ? U.pick(coups(this.n, this.s, w, this.rival(w), 99)) : this.avancer()) : reflechir(this.n, this.s, w, this.rival(w), lv === 1 ? 2 : 4, lv === 1 ? 25 : 70, lv === 1 ? 1.2 : 0); if (c) this.play(c); else this.tm = 0;
     }
-    view(i) { return { n: this.n, p: this.s.p, w: this.w, r: this.s.r, m: i === this.turn ? this.mv : [], l: this.lm, a: this.cfg.aide ? 1 : 0, x: this.s.sp ? Object.entries(this.s.sp).map(([k, e]) => [+k, ...e]) : undefined }; }
+    view() { return { n: this.n, p: this.s.p, w: this.w, r: this.s.r, m: this.mv, l: this.lm, a: this.cfg.aide ? 1 : 0, x: this.s.sp ? Object.entries(this.s.sp).map(([k, e]) => [+k, ...e]) : undefined }; }
   }
 
   GM.engine('murs', {
     create: (c, P) => new G(c, P), nocount: true, noscore: true, fixedOrder: true, hud: 'right', pad: [12, 210, 66, 14], cursor: 'pointer', hz: 8, draw: true, board: ['taille', 'murs', 'murs4', 'speciales'], freshScore: true, pads: 'FE', tlabel: { F: 'Poser', E: 'Pivoter' },
     keys: 'Clique sur une case éclairée pour avancer, entre deux cases pour poser un mur. {E} : pivoter, {F} : poser',
+    keysT: 'Touche une case éclairée pour avancer. Pour un mur, touche entre deux cases, puis « Poser »',
     theme: { bg: '#2b1b33', fg: '#ffeeda', ac: '#ffb35c', panel: 'rgba(58,36,62,.94)', font: "'Bitter',serif", gfont: 'Bitter:wght@600;800', rad: '6px' },
     client(C) {
       const S = 100, F = 18, M = 34, RES = 58; let g = null, m = [], mur = null, note = '', nt = 0, an = null, pose = {}, cles = '', sol = null, solN = 0, dd = null;
@@ -134,12 +135,16 @@
       };
       /** Dalles de sable, peintes une fois par taille de plateau. */
       const dallage = (n) => U.bake(n * S - F, n * S - F, (c) => { const r = U.seeded(n * 31); c.fillStyle = '#5a3a4c'; c.fillRect(0, 0, n * S, n * S); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const s = S - F; c.save(); c.translate(x * S, y * S); c.fillStyle = '#8d6350'; U.rr(c, 0, 3, s, s - 3, 7); c.fill(); c.fillStyle = ['#e2b581', '#dcab76', '#e8be8c', '#d8a56f'][Math.floor(r() * 4)]; U.rr(c, 0, 0, s, s - 5, 7); c.fill(); for (let k = 0; k < 7; k++) { c.fillStyle = r() > 0.5 ? 'rgba(255,240,205,.4)' : 'rgba(120,70,50,.25)'; c.fillRect(6 + r() * (s - 16), 6 + r() * (s - 20), 3 + r() * 5, 3); } if (r() < 0.16) { c.strokeStyle = 'rgba(110,65,50,.5)'; c.lineWidth = 2; c.beginPath(); let a = r() * s, b = 0; c.moveTo(a, b); for (let k = 0; k < 3; k++) { a += (r() - 0.5) * 26; b += 9 + r() * 9; c.lineTo(a, b); } c.stroke(); } c.restore(); } });
-      const viser = (x, y, e) => { if (!g) return; const doigt = !!e && e.pointerType === 'touch'; if (doigt && !C.down) return; const v = vise(x, y, doigt); if (v && moi() && g.r[C.me]) { if (!mur || mur.k !== v.k) mur = v; } else if (!doigt) mur = null; };
+      let bouge = false; // le doigt vient de déplacer le pion : le même geste ne doit pas viser un mur
+      /** Au doigt, une case où l'on peut aller répond sur presque toute sa surface ; viser un mur demande d'être vraiment entre deux cases. */
+      const caseDoigt = (x, y, k) => { const a = (x + F / 2) - Math.floor((x + F / 2) / S) * S, b = (y + F / 2) - Math.floor((y + F / 2) / S) * S; return g.m.includes(k) && Math.min(a, b, S - a, S - b) > 15; };
+      const viser = (x, y, e) => { if (!g) return; const doigt = !!e && e.pointerType === 'touch'; if (doigt && (!C.down || bouge)) return; const v = vise(x, y, doigt); if (v && moi() && g.r[C.me]) { if (!mur || mur.k !== v.k) mur = v; } else if (!doigt) mur = null; };
       return {
         key(k, e) { if (e.repeat || !g) return; if (k === 'E' && mur) mur = { k: mur.k, t: 3 - mur.t }; if (k === 'F') poser(); },
         moved: viser,
         press(x, y, b, e) {
-          if (!moi()) return; const doigt = e.pointerType === 'touch', X = Math.floor((x + F / 2) / S), Y = Math.floor((y + F / 2) / S), k = X >= 0 && Y >= 0 && X < g.n && Y < g.n ? sac(Y * g.n + X) : -1, v = vise(x, y, doigt);
+          if (!moi()) return; const doigt = e.pointerType === 'touch', X = Math.floor((x + F / 2) / S), Y = Math.floor((y + F / 2) / S), k = X >= 0 && Y >= 0 && X < g.n && Y < g.n ? sac(Y * g.n + X) : -1, v = vise(x, y, doigt); bouge = doigt && caseDoigt(x, y, k);
+          if (bouge) { mur = null; return C.send({ t: 'p', k }); }
           if (v) { if (!g.r[C.me]) return dire('Tu n’as plus de murs'); if (doigt) { mur = v; return; } if (!mur || mur.k !== v.k) mur = v; return poser(); }
           mur = null; if (g.m.includes(k)) C.send({ t: 'p', k });
         },

@@ -236,7 +236,7 @@
     });
     const ou = $('aOutil'); ou.hidden = !def.outil; if (def.outil) { ou.innerHTML = def.outil.html(); ou.title = def.outil.titre; ou.setAttribute('aria-label', def.outil.titre); ou.onclick = () => { if (document.pointerLockElement) document.exitPointerLock(); def.outil.clic(C); }; }
     S.inst = def.client(C);
-    const sk = def.keys || '';
+    const sk = (TOUCH && def.keysT) || def.keys || '';
     $('akeys').innerHTML = keyText(sk);
     pads(def);
     resize();
@@ -402,7 +402,7 @@
   const typing = () => { const a = document.activeElement; return !!a && /INPUT|SELECT|TEXTAREA/.test(a.tagName); };
   function keyPanel() {
     GM.App.openModal(`<h3>Touches</h3><p class="hint">Clique sur une action puis appuie sur la touche voulue. Les flèches marchent toujours.</p><div class="keylist">${Object.keys(KNAME).map((k) => `<button type="button" data-k="${k}"><span>${KNAME[k]}</span><kbd>${U.esc(label(binds[k]))}</kbd></button>`).join('')}</div><div class="actions"><button type="button" class="ghost" id="kReset">Par défaut</button><button type="button" class="big" id="kOk">Reprendre</button></div>`);
-    const save = () => { localStorage.setItem('mg-keys', JSON.stringify(binds)); if (S) $('akeys').innerHTML = keyText(S.def.keys || ''); };
+    const save = () => { localStorage.setItem('mg-keys', JSON.stringify(binds)); if (S) $('akeys').innerHTML = keyText((TOUCH && S.def.keysT) || S.def.keys || ''); };
     const back = () => GM.App.closeModal();
     $('kOk').onclick = back;
     $('kReset').onclick = () => { binds = Object.assign({}, DEFKEYS); save(); keyPanel(); };

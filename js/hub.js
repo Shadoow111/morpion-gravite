@@ -23,6 +23,19 @@
   /** Deux flèches qui se croisent, blanches sur fond noir. */
   const HASARD = '<path d="M0 0h160v90H0z" fill="#000"/><g fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M42 27h13c17 0 33 36 50 36h12"/><path d="M42 63h13c6 0 11-4 16-10M89 37c5-6 10-10 16-10h12"/><path d="M107 16l12 11-12 11M107 52l12 11-12 11"/></g>';
 
+  /** Autres noms sous lesquels on cherche un jeu : le jeu connu dont il s'inspire, ou ce qu'on y fait. */
+  const ALIAS = { 'gravity-tictactoe': 'morpion gravité tic tac toe puissance 4', briques: 'briques blocs', souris: 'pacman labyrinthe fantômes', riposte: 'tir fps krunker fusil', chars: 'tank char', essaim: 'espace vaisseau space invaders', abysse: 'among us imposteur saboteur', bowling: 'quilles', boulon: 'docteur maboul opération', golf: 'minigolf', hockey: 'palet table', navale: 'touché coulé bateau', serpents: 'snake slither', raquettes: 'pong tennis ping', taupes: 'taupe marteau', intrus: 'undercover imposteur mot', couteaux: 'knife', toupies: 'beyblade', quicache: 'qui est ce', flechettes: 'darts', phrases: 'blanc manger coco cards against humanity limite limite', boule: 'cookie clicker', karts: 'mario kart voiture course', petards: 'bomberman bombe', peinture: 'splatoon paint', lave: 'plateforme floor is lava', foot: 'football ballon', patates: 'worms artillerie', dessin: 'dessiner skribbl gartic', quiz: 'kahoot questions culture générale', dactylo: 'clavier typing', paires: 'memory mémoire', echecs: 'chess', reversi: 'othello', murs: 'quoridor mur pion', huit: 'uno crazy cartes', des: 'yahtzee yams dé', telephone: 'gartic phone téléphone arabe', longueur: 'wavelength longueur d’onde', bluff: 'fibbage mensonge', bac: 'baccalauréat scattergories', chaude: 'patate chaude chat', cache: 'cache cache prop hunt hide and seek', cuisine: 'overcooked cuisinier', sousmarin: 'submarine', poker: 'texas holdem cartes', pendu: 'hangman mot lettres', mastermind: 'code couleurs', loveletter: 'lettre d’amour cartes', codenames: 'code name mots espion', timesup: 'time s up mime célébrités', loupgarou: 'loup garou thiercelieux werewolf' };
+  const mots = (s) => GM.U.norm(String(s).replace(/œ/gi, 'oe'));
+  /** Une faute de frappe est pardonnée dans un mot d'au moins 5 lettres. */
+  function presque(a, b) { let i = 0; while (i < a.length && a[i] === b[i]) i++; return [[1, 1], [1, 0], [0, 1]].some(([x, y]) => b.slice(i + y).startsWith(a.slice(i + x))) || (a[i] === b[i + 1] && a[i + 1] === b[i] && b.slice(i + 2).startsWith(a.slice(i + 2))); }
+  /** Jeux qui répondent à la recherche. On élargit seulement si rien ne correspond : nom, puis autres noms, puis description. */
+  function chercher(q) {
+    const w = mots(q).split(' ').filter(Boolean), colle = w.join(''), l = GM.GAMES.map((g) => ({ id: g.id, n: mots(g.nom), a: mots(ALIAS[g.id] || ''), d: mots(g.desc) })), debut = (t, x) => t.split(' ').some((m) => m.startsWith(x));
+    if (!w.length) return null;
+    for (const f of [(g) => w.every((x) => debut(g.n, x) || debut(g.a, x)) || (colle.length > 2 && (g.n.replace(/ /g, '').includes(colle) || g.a.replace(/ /g, '').includes(colle))), (g) => w.every((x) => debut(g.n + ' ' + g.a, x) || (x.length > 4 && (g.n + ' ' + g.a).split(' ').some((m) => m.length > 3 && presque(x, m)))), (g) => w.every((x) => x.length > 1 && debut(g.n + ' ' + g.a + ' ' + g.d, x))]) { const r = l.filter(f).map((g) => g.id); if (r.length) return r; }
+    return [];
+  }
+
   function initHub() {
     const grid = $('hubGrid');
     let filtre = null; // catégorie affichée : « Aléatoire » pioche dedans
@@ -51,8 +64,18 @@
     [...cats.children].forEach((b, i) => (b.onclick = () => {
       [...cats.children].forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
       const l = filtre = GM.CATS[i][1];
-      grid.querySelectorAll('.gcard[data-game]').forEach((c) => { c.hidden = !!l && !l.includes(c.dataset.game); }); grid.querySelector('[data-faux]').hidden = !!l;
+      $('hubQ').value = ''; montrer(l);
     }));
+    // Recherche : dans tous les jeux, quelle que soit la catégorie affichée
+    const Q = $('hubQ'), vide = $('hubVide');
+    function montrer(l, q) {
+      grid.querySelectorAll('.gcard[data-game]').forEach((c) => { c.hidden = !!l && !l.includes(c.dataset.game); });
+      grid.querySelector('[data-faux]').hidden = q ? !mots(GM.Belek.nom).split(' ').some((m) => m.startsWith(mots(q))) : !!l; grid.querySelector('[data-random]').hidden = !!q;
+      cats.classList.toggle('off', !!q); $('hubX').hidden = !q; vide.hidden = !(q && !grid.querySelector('.gcard:not([hidden])')); vide.textContent = vide.hidden ? '' : `Aucun jeu ne correspond à « ${q} ».`;
+    }
+    Q.oninput = () => { const q = Q.value.trim(), l = chercher(q); if (l) montrer(l, q); else montrer(filtre); };
+    Q.onkeydown = (e) => { if (e.key === 'Escape') { Q.value = ''; Q.oninput(); } else if (e.key === 'Enter' && Q.value.trim()) { const c = grid.querySelector('.gcard:not([hidden]) .gplay'); if (c) { Q.blur(); c.click(); } } };
+    $('hubX').onclick = () => { Q.value = ''; Q.oninput(); Q.focus(); };
     GM.Dir.onChange = counts;
     counts({});
   }

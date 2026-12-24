@@ -20,25 +20,30 @@
 
   class G extends GM.Base {
     constructor(c, P) {
-      super(c, P); const perso = U.shuffle(U.liste(c.mots, /[\n;]+/, 200, 40).map((s) => { const a = s.split('/').map((n) => n.trim()).filter(Boolean); return { n: a[0], a, mot: '', phrase: '' }; }).filter((x) => x.n));
+      super(c, P); this.cote2 = c.mode === 'cote' && P.some((p) => p.type !== 'bot'); this.un = this.cote2 && (c.tel === 'un' || (c.tel !== 'chacun' && P.filter((p) => p.type !== 'bot').length < 2)); const perso = U.shuffle(U.liste(c.mots, /[\n;]+/, 200, 40).map((s) => { const a = s.split('/').map((n) => n.trim()).filter(Boolean); return { n: a[0], a, mot: '', phrase: '' }; }).filter((x) => x.n));
       this.jeu = U.shuffle((perso.length && c.melange === 'seuls' ? perso : perso.concat(U.shuffle(GM.TUNOMS.slice()))).slice(0, c.cartes));
       this.m = 0; this.tt = U.int(0, this.teams.length - 1); this.der = this.teams.map(() => -1); this.pts = this.teams.map(() => [0, 0, 0]); this.pose = REPOS.slice(); this.manche();
     }
     manche() { this.m++; if (this.m > 3) return this.finish(); this.pile = U.shuffle(this.jeu.slice()); this.info = `Manche ${this.m}/3 · ${M[this.m]}`; this.prochain(true); }
     /** Équipes où il reste quelqu'un pour parler et quelqu'un pour deviner. */
-    camp(t) { return this.active().filter((i) => this.P[i].team === t); }
+    camp(t) { return this.active().filter((i) => this.P[i].team === t && (!this.cote2 || this.un || this.P[i].type !== 'bot')); }
+    /** Côte à côte, une seule personne connectée par équipe suffit : les autres devinent à voix haute. */
+    mini() { return this.cote2 ? 1 : 2; }
+    /** Appareil qui tient les cartes : celui de l'orateur, ou l'unique téléphone. */
+    tient() { return this.un ? this.P.findIndex((p) => p.type !== 'bot' && !p.out) : this.turn; }
+    robotise() { return !this.cote2 && this.bot(this.turn); }
     prochain(debut) {
-      let t = this.tt, k = 0; do { t = (t + 1) % this.teams.length; k++; } while (this.camp(t).length < 2 && k <= this.teams.length); if (this.camp(t).length < 2) return this.finish();
+      let t = this.tt, k = 0; do { t = (t + 1) % this.teams.length; k++; } while (this.camp(t).length < this.mini() && k <= this.teams.length); if (this.camp(t).length < this.mini()) return this.finish();
       this.tt = t; const l = this.camp(t); this.turn = this.der[t] = l.find((i) => i > this.der[t]) ?? l[0]; this.ph = 'pret'; this.tm = debut ? 25 : 18; this.bt = U.rnd(2, 3); this.fait = []; this.cote = []; this.fil = [];
     }
-    ecrit() { return this.cfg.comment === 'ecran' || this.bot(this.turn); }
+    ecrit() { return !this.cote2 && (this.cfg.comment === 'ecran' || this.bot(this.turn)); }
     debut() { this.ph = 'tour'; this.tm = this.cfg.turnTime; this.ev('jump'); this.carte(); }
     carte() { this.c = this.pile[0]; this.dit = 0; this.nb = 0; this.t0 = 0; this.pose = REPOS.slice(); this.bt = U.rnd(0.9, 1.8); if (!this.c) this.finTour(); }
     trouve(i, s) { this.pile.shift(); this.fait.push([this.c.n, 1]); this.sc[i]++; this.pts[this.tt][this.m - 1]++; if (s) this.fil.push(['r', i, s, 1]); this.fil.push(['c', i, this.c.n, 1]); this.ev('pick'); this.carte(); }
     passe(pourquoi) { this.pile.shift(); this.cote.push(this.c); this.fait.push([this.c.n, 0]); this.fil.push(['c', this.turn, pourquoi, 0]); this.ev('bad'); this.carte(); }
     finTour() { if (this.ph !== 'tour') return; if (this.pile.length || this.cote.length) this.pile = U.shuffle(this.pile.concat(this.cote)); this.cote = []; this.ph = this.pile.length ? 'fin' : 'manche'; this.tm = this.pile.length ? 5 : 10; this.ev(this.pile.length ? 'tock' : 'win'); }
     input(i, a) {
-      const d = i === this.turn, eq = this.P[i].team === this.tt;
+      const d = i === this.tient(), eq = this.P[i].team === this.tt;
       if (a.t === 'go' && d && this.ph === 'pret') return this.debut(); if (this.ph !== 'tour') return;
       if (a.t === 'dit' && d && this.m < 3 && this.ecrit()) { const s = U.ligne(a.s, this.m === 2 ? 25 : 90); if ((this.m === 2 && this.nb) || refus(this.c, s, this.m)) return; this.fil.push(['i', i, s, 0]); this.nb++; this.dit = 1; this.ev('tick'); }
       if (a.t === 'rep' && !d && eq && this.ecrit()) { const s = U.ligne(a.s, 40); if (s) this.repond(i, s); }
@@ -51,9 +56,10 @@
       if (this.m > 1 && this.cfg.unique && this.dit) this.passe('Mauvaise réponse : carte mise de côté');
     }
     step(dt) {
-      this.tm -= dt; const b = this.bot(this.turn);
-      if (this.ph === 'pret') { if (b ? (this.bt -= dt) <= 0 : this.tm <= 0) this.debut(); return; } if (this.ph === 'fin') { if (this.tm <= 0) this.prochain(); return; } if (this.ph === 'manche') { if (this.tm <= 0) this.manche(); return; }
-      if (this.tm <= 0) return this.finTour(); this.t0 += dt; const c = this.c;
+      this.tm -= dt; const b = this.robotise();
+      if (this.cote2 && (this.ph === 'pret' || this.ph === 'tour')) { const k = this.tient(); if (k < 0) return this.finish(); if (this.P[k].type === 'bot') return this.ph === 'tour' ? this.finTour() : this.prochain(); } // l'orateur est parti
+      if (this.ph === 'pret') { if (b ? (this.bt -= dt) <= 0 : !this.cote2 && this.tm <= 0) this.debut(); return; } if (this.ph === 'fin') { if (this.tm <= 0) this.prochain(); return; } if (this.ph === 'manche') { if (this.tm <= 0) this.manche(); return; }
+      if (this.tm <= 0) return this.finTour(); this.t0 += dt; if (this.cote2) return; const c = this.c;
       if (b && (this.bt -= dt) <= 0) { // robot qui fait deviner
         const init = `Initiales : ${plat(c.n).split(' ').map((w) => w[0].toUpperCase()).join('. ')}.`, l = this.m === 1 ? [c.phrase || init, c.mot, init] : this.m === 2 ? [c.mot || init] : [null, null, init];
         if (this.nb < l.length) { if (l[this.nb]) this.fil.push(['i', this.turn, l[this.nb], 0]); this.nb++; this.dit = 1; } if (this.m === 3) this.pose = U.pick(POSES).slice(); this.bt = this.m === 1 ? U.rnd(5, 7) : 1.6;
@@ -61,10 +67,10 @@
       const l = this.camp(this.tt).filter((i) => i !== this.turn); if ((!this.dit && this.ecrit()) || this.t0 < 1.8 || l.some((i) => !this.bot(i))) return; const i = U.pick(l); this.bot(i); // un humain dans l'équipe : c'est à lui de deviner
       if (Math.random() < dt * [[0.1, 0.16, 0.24], [0.13, 0.22, 0.34], [0.09, 0.16, 0.26]][this.m - 1][this.cfg.bot]) { if (Math.random() < 0.82) this.trouve(i, c.n); else if (this.m === 1 || this.cfg.unique) this.repond(i, (U.pick(this.jeu.filter((x) => x !== c)) || { n: '…' }).n); }
     }
-    drop(i) { if (this.over) return; if (i === this.turn && this.ph === 'tour') { this.finTour(); return; } if (i === this.turn && this.ph === 'pret') this.prochain(); }
+    drop(i) { if (this.over) return; if (i === this.turn && !this.un && this.ph === 'tour') { this.finTour(); return; } if (i === this.turn && this.ph === 'pret') this.prochain(); }
     view(i) {
-      const moi = i === this.turn && i >= 0, tour = this.ph === 'tour';
-      return { ph: this.ph, m: this.m, t: this.tt, c: tour && this.c && moi ? this.c.n : null, n: this.pile.length, k: this.jeu.length, z: this.fait.length, f: this.ph === 'tour' ? [] : this.fait, l: this.fil.slice(-9), e: this.ecrit() ? 1 : 0, nb: this.nb || 0, d: this.dit ? 1 : 0, p: this.m === 3 && tour ? this.pose : null, s: this.pts, u: this.cfg.unique ? 1 : 0, tm: Math.max(0, Math.ceil(this.tm)) };
+      const moi = i === this.tient() && i >= 0, tour = this.ph === 'tour';
+      return { ph: this.ph, m: this.m, t: this.tt, c: tour && this.c && moi ? this.c.n : null, n: this.pile.length, k: this.jeu.length, z: this.fait.length, f: this.ph === 'tour' ? [] : this.fait, l: this.fil.slice(-9), e: this.ecrit() ? 1 : 0, nb: this.nb || 0, d: this.dit ? 1 : 0, p: this.m === 3 && tour && !this.cote2 ? this.pose : null, co: this.cote2 ? (this.un ? 2 : 1) : 0, x: moi ? 1 : 0, s: this.pts, u: this.cfg.unique ? 1 : 0, tm: Math.max(0, Math.ceil(this.tm)) };
     }
   }
 
@@ -89,21 +95,21 @@
       const jeu = () => C.snap && C.snap.g, eq = (t) => C.cfg.teams[t], nom = (i) => `<b style="--c:${C.P[i].color}">${e(C.name(i))}</b>`, coul = () => C.P[C.snap.tu].color;
       const envoie = (f) => { const t = performance.now(); if (f || t - env > 80) { env = t; C.send({ t: 'pose', p: pose.map(Math.round) }); } };
       const pt = (ev) => { const r = svg.getBoundingClientRect(), s = Math.min(r.width / 200, r.height / 204); return [(ev.clientX - r.left - (r.width - 200 * s) / 2) / s, (ev.clientY - r.top - (r.height - 204 * s) / 2) / s]; };
-      svg.addEventListener('pointerdown', (ev) => { const g = jeu(); if (!g || C.snap.tu !== C.me || g.ph !== 'tour') return; const [x, y] = pt(ev); let m = 34; for (const k of [4, 6, 8, 10, 2, 0]) { const q = svg.querySelector(`[data-k="${k}"]`), d = q ? Math.hypot(+q.getAttribute('cx') - x, +q.getAttribute('cy') - y) : 99; if (d < m) { m = d; prise = k; } } if (prise >= 0) { ev.preventDefault(); svg.setPointerCapture(ev.pointerId); } });
+      svg.addEventListener('pointerdown', (ev) => { const g = jeu(); if (!g || !g.x || g.ph !== 'tour') return; const [x, y] = pt(ev); let m = 34; for (const k of [4, 6, 8, 10, 2, 0]) { const q = svg.querySelector(`[data-k="${k}"]`), d = q ? Math.hypot(+q.getAttribute('cx') - x, +q.getAttribute('cy') - y) : 99; if (d < m) { m = d; prise = k; } } if (prise >= 0) { ev.preventDefault(); svg.setPointerCapture(ev.pointerId); } });
       svg.addEventListener('pointermove', (ev) => { if (prise < 0) return; const [x, y] = pt(ev).map((v) => U.clamp(v, 6, 196)); if (prise === 0) { const dx = x - pose[0], dy = y - pose[1]; for (let k = 0; k < 8; k++) pose[k] = U.clamp(pose[k] + (k % 2 ? dy : dx), 0, 200); if (y < 100) for (const k of [9, 11]) pose[k] = U.clamp(pose[k] + dy, 0, 200); } else { pose[prise] = x; pose[prise + 1] = y; if (prise === 2) { const q = vers([pose[0], pose[1]], [x, y], 78); pose[2] = q[0]; pose[3] = q[1]; } } envoie(); });
       const lache = () => { if (prise >= 0) { prise = -1; envoie(true); } }; svg.addEventListener('pointerup', lache); svg.addEventListener('pointercancel', lache);
       const score = (g) => `<div class="tu-sc">${g.s.map((l, t) => `<div class="${t === g.t ? 'tour' : ''}" style="--k:${eq(t).c}"><b>${eq(t).n}</b><span>${l.map((n, k) => `<i class="${k + 1 === g.m ? 'on' : ''}" title="Manche ${k + 1}">${k < g.m ? n : '·'}</i>`).join('')}</span><strong>${l.reduce((a, b) => a + b)}</strong></div>`).join('')}</div>`;
       function peindre() {
-        const g = jeu(); if (!g) return; const tu = C.snap.tu, moi = tu === C.me && C.me >= 0, T = C.me >= 0 ? C.P[C.me].team : -1, dev = !moi && T === g.t && g.ph === 'tour' && g.e, id = `${g.m}.${tu}.${g.z}.${g.ph}`; if (id !== carte) { carte = id; pose = REPOS.slice(); prise = -1; avert = ''; }
-        const neuf = ecran([g.ph, g.m, g.t, tu, g.c, g.n, g.f, g.s, g.e, g.m === 2 ? g.nb : 0, dev, avert, !!C.snap.ov], () => {
+        const g = jeu(); if (!g) return; const tu = C.snap.tu, moi = !!g.x, T = C.me >= 0 ? C.P[C.me].team : -1, dev = !moi && T === g.t && g.ph === 'tour' && g.e, id = `${g.m}.${tu}.${g.z}.${g.ph}`; if (id !== carte) { carte = id; pose = REPOS.slice(); prise = -1; avert = ''; }
+        const neuf = ecran([g.ph, g.m, g.t, tu, g.c, g.n, g.f, g.s, g.e, g.m === 2 ? g.nb : 0, dev, avert, !!C.snap.ov, g.co, g.x], () => {
           const tete = `<p class="tu-m"><span>Manche ${g.m}</span> ${M[g.m]}</p>`;
-          if (g.ph === 'pret') return `<div class="tu">${score(g)}<div class="tu-bloc">${tete}<p class="tu-r">${{ 1: 'Parle autant que tu veux, sans dire un mot du nom. Interdit de passer.', 2: 'Un seul mot par carte, et une seule réponse. Tu peux passer.', 3: 'Plus un mot : des gestes et des bruits. Une seule réponse. Tu peux passer.' }[g.m]}</p><p class="tu-g">${moi ? 'C’est à toi de faire deviner !' : `${nom(tu)} fait deviner l’équipe ${eq(g.t).n}`}</p>${moi ? '<button type="button" class="go gros" data-a="go">Retourner le sablier</button>' : ''}<p><em class="tu-tm"></em></p></div></div>`;
-          if (g.ph !== 'tour') return `<div class="tu">${score(g)}<div class="tu-bloc">${g.ph === 'manche' ? `<p class="tu-m"><span>Fin de la manche ${g.m}</span></p><p class="tu-r">${g.m < 3 ? `Les ${g.k} mêmes noms reviennent. Prochaine manche : ${M[g.m + 1].toLowerCase()}.` : 'Le rideau tombe !'}</p>` : `<p class="tu-m"><span>Temps écoulé</span> encore ${g.n} carte${g.n > 1 ? 's' : ''}</p>`}<ul class="tu-f">${g.f.map(([n, k]) => `<li class="${k ? 'ok' : 'ko'}">${e(n)}</li>`).join('') || '<li>Aucune carte ce tour-ci</li>'}</ul></div></div>`;
-          const mime = g.m === 3 ? `<div class="tu-scene"></div>${moi ? `<div class="tu-o">${['Content', 'Triste', 'Fâché', 'Surpris'].map((x, k) => `<button type="button" data-v="${k}">${x}</button>`).join('')}<button type="button" data-a="droit">Redresser</button></div><div class="tu-o">${SONS.map(([k, x]) => `<button type="button" class="s" data-s="${k}">${x}</button>`).join('')}</div>` : ''}` : '';
-          const haut = g.c ? `<div class="tu-carte"><small>Fais deviner</small>${e(g.c)}</div>` : `<p class="tu-g">${nom(tu)} ${g.m === 3 ? 'mime' : 'parle'}…${dev ? ' Devine !' : ''}</p>`;
+          const cl = `tu ${g.co ? 'co' : ''} ${g.co === 2 ? 'un' : ''}`; if (g.ph === 'pret') return `<div class="${cl}">${score(g)}<div class="tu-bloc">${tete}<p class="tu-r">${{ 1: 'Parle autant que tu veux, sans dire un mot du nom. Interdit de passer.', 2: 'Un seul mot par carte, et une seule réponse. Tu peux passer.', 3: 'Plus un mot : tu mimes, bruitages permis. Une seule réponse. Tu peux passer.' }[g.m]}</p><p class="tu-g">${g.co === 2 ? `<span class="tu-eq" style="--k:${eq(g.t).c}">Équipe ${eq(g.t).n}</span>Passe le téléphone à celui qui fait deviner` : moi ? 'C’est à toi de faire deviner !' : `${nom(tu)} fait deviner l’équipe ${eq(g.t).n}`}</p>${moi ? '<button type="button" class="go gros" data-a="go">Retourner le sablier</button>' : ''}<p><em class="tu-tm"></em></p></div></div>`;
+          if (g.ph !== 'tour') return `<div class="${cl}">${score(g)}<div class="tu-bloc">${g.ph === 'manche' ? `<p class="tu-m"><span>Fin de la manche ${g.m}</span></p><p class="tu-r">${g.m < 3 ? `Les ${g.k} mêmes noms reviennent. Prochaine manche : ${M[g.m + 1].toLowerCase()}.` : 'Le rideau tombe !'}</p>` : `<p class="tu-m"><span>Temps écoulé</span> encore ${g.n} carte${g.n > 1 ? 's' : ''}</p>`}<ul class="tu-f">${g.f.map(([n, k]) => `<li class="${k ? 'ok' : 'ko'}">${e(n)}</li>`).join('') || '<li>Aucune carte ce tour-ci</li>'}</ul></div></div>`;
+          const mime = g.m === 3 && !g.co ? `<div class="tu-scene"></div>${moi ? `<div class="tu-o">${['Content', 'Triste', 'Fâché', 'Surpris'].map((x, k) => `<button type="button" data-v="${k}">${x}</button>`).join('')}<button type="button" data-a="droit">Redresser</button></div><div class="tu-o">${SONS.map(([k, x]) => `<button type="button" class="s" data-s="${k}">${x}</button>`).join('')}</div>` : ''}` : '';
+          const haut = g.c ? `<div class="tu-carte"><small>Fais deviner</small>${e(g.c)}</div>` : `<p class="tu-g">${g.co === 2 ? `Équipe ${eq(g.t).n}` : nom(tu)} ${g.m === 3 ? 'mime' : 'parle'}…${dev ? ' Devine !' : g.co === 1 && T === g.t ? ' Devine à voix haute !' : ''}</p>`;
           const dire = moi && g.e && g.m < 3 && !(g.m === 2 && g.nb) ? `<form class="tu-form" data-f="dit"><input name="dit" maxlength="${g.m === 2 ? 25 : 90}" autocomplete="off" placeholder="${g.m === 2 ? 'Ton seul mot' : 'Décris-le sans dire son nom'}" aria-label="Ton indice"><button class="go">Dire</button></form>` : dev ? '<form class="tu-form" data-f="rep"><input name="rep" maxlength="40" autocomplete="off" placeholder="C’est qui ?" aria-label="Ta réponse"><button class="go">Répondre</button></form>' : '';
           const actes = moi ? `<div class="tu-o">${g.e ? '' : '<button type="button" class="go gros" data-a="oui">Trouvé !</button>'}${g.m > 1 || !g.e ? `<button type="button" class="${g.e ? '' : 'gros'}" data-a="non">${g.m === 1 ? 'Faute' : 'Passer'}</button>` : ''}</div>` : '';
-          return `<div class="tu">${score(g)}<div class="tu-bloc">${tete}<div class="tu-sab"><i></i><em class="tu-tm"></em><small>${g.n} carte${g.n > 1 ? 's' : ''}</small></div>${haut}${mime}${avert ? `<p class="tu-av">${e(avert)}</p>` : ''}${dire}${actes}<ul class="tu-l"></ul></div></div>`;
+          return `<div class="${cl}">${score(g)}<div class="tu-bloc">${tete}<div class="tu-sab"><i></i><em class="tu-tm"></em><small>${g.n} carte${g.n > 1 ? 's' : ''}</small></div>${haut}${mime}${avert ? `<p class="tu-av">${e(avert)}</p>` : ''}${dire}${actes}<ul class="tu-l"></ul></div></div>`;
         }, (ui, mem) => {
           filS = ''; vuP = null; const sc = ui.querySelector('.tu-scene'); if (sc) sc.append(svg);
           ui.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => { const a = b.dataset.a; if (a === 'droit') { pose = REPOS.slice(); envoie(true); } else C.send({ t: a }); })); ui.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { pose[12] = +b.dataset.v; envoie(true); })); ui.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => C.send({ t: 'son', k: b.dataset.s })));
@@ -114,7 +120,7 @@
         const L = C.ui.querySelector('.tu-l'); if (L) { const s = JSON.stringify(g.l); if (s !== filS) { filS = s; L.innerHTML = g.l.map(([t, i, x, k]) => (t === 'i' ? `<li class="i">« ${e(x)} »</li>` : t === 'r' ? `<li class="${k ? 'ok' : 'ko'}">${nom(i)} ${e(x)}</li>` : `<li class="c ${k ? 'ok' : 'ko'}">${k ? 'Trouvé : ' : ''}${e(x)}</li>`)).reverse().join(''); } }
       }
       const noms = (n) => (GM.TUNOMS.find((x) => x.n === n) || { a: [n] }).a;
-      return { draw(c, w, h, g) { peindre(); const t = C.ui.querySelector('.tu-tm'); if (t) t.textContent = `${g.tm} s`; const s = C.ui.querySelector('.tu-sab'); if (s) { s.style.setProperty('--p', g.tm / C.cfg.turnTime); s.classList.toggle('vite', g.tm <= 8); } } };
+      return { draw(c, w, h, g) { peindre(); const t = C.ui.querySelector('.tu-tm'); if (t) t.textContent = g.co && g.ph === 'pret' ? '' : `${g.tm} s`; const s = C.ui.querySelector('.tu-sab'); if (s) { s.style.setProperty('--p', g.tm / C.cfg.turnTime); s.classList.toggle('vite', g.tm <= 8); } } };
     },
   });
 })();

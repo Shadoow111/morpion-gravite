@@ -88,7 +88,7 @@ Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:
 - `node tests/cartes.js [jeu…]` : cartes personnalisées, règles de l'éditeur et fichiers abîmés.
 - `node tests/visuel.js <dossier> [jeu…]` : une capture par jeu.
 - `node tests/fantome.js` : l’hébergeur d’une partie publique disparaît brutalement, les autres se retrouvent.
-- `node tests/reseau.js prive`, `public`, `jeux <jeu…>`, `actions 1|2|3|4|5`, `tournoi`, `revanche`, `records`, `listes` ou `carte <fichier>` : plusieurs navigateurs en vrai réseau.
+- `node tests/reseau.js prive`, `public`, `jeux <jeu…>`, `actions 1` à `actions 6`, `tournoi`, `revanche`, `records`, `listes` ou `carte <fichier>` : plusieurs navigateurs en vrai réseau.
 
 ## Appli Android
 

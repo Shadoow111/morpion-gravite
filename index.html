@@ -43,8 +43,14 @@
   </header>
   <p id="setupMsg" class="msg" role="status"></p>
   <section id="party" hidden aria-label="Ta partie"></section>
+  <div id="hubFind" role="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+    <input id="hubQ" type="search" maxlength="40" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Chercher un jeu" aria-label="Chercher un jeu">
+    <button type="button" id="hubX" aria-label="Effacer la recherche" hidden>✕</button>
+  </div>
   <nav id="hubCats" aria-label="Catégories de jeux"></nav>
   <main class="hub-grid" id="hubGrid" role="list"></main>
+  <p id="hubVide" role="status" hidden></p>
   <p id="hubApp"><a href="app/multijeux.apk" download>Télécharger l’appli Android</a> <small>elle suit les mises à jour du site</small></p>
 </div>
 
