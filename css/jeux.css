@@ -207,7 +207,7 @@ body.inarcade:has(#apad:not([hidden])) #chat { bottom: auto; top: 96px; }
 #apad button.F, #apad button[data-k="tir"], .pad-dir b { box-shadow: 0 0 0 2px color-mix(in srgb, var(--fg) 55%, transparent); } .g-peinture #apad button.F { font-size: 13px; padding: 0; } .g-lave #apad button.F { background: #fff; color: #7a1e10; }
 #arcade.g-navale:has(#apad:not([hidden])) .navbar { bottom: 232px; }
 @media (max-width: 760px) { #arcade.g-patates:has(#apad:not([hidden])) #ainfo { bottom: 176px; max-width: none; } }
-.g-souris .ac, .g-souris #ainfo, .g-souris #akeys { border: 2px solid #d63cff; font-size: 10px; line-height: 1.6; } .g-souris .ac { border-left: 8px solid var(--c); }
+.g-souris .ac, .g-souris #ainfo, .g-souris #akeys { border: 2px solid #2121de; font-size: 10px; line-height: 1.6; } .g-souris .ac { border-left: 8px solid var(--c); }
 #hubApp { margin: 28px 0 8px; text-align: center; color: #DCE2FF; } #hubApp a { color: var(--sun); font-weight: 700; font-size: 18px; } #hubApp small { display: block; margin-top: 3px; } #hubApp[hidden] { display: none; }
 
 /* ===== Jeux de soirée (écrans en HTML) ===== */
