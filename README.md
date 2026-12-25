@@ -27,8 +27,6 @@ Ensuite quatre jeux de société : Loup-garou (4 à 18 joueurs, 28 cartes décri
 
 À jouer seul aussi : contre-la-montre du Grand Prix du Salon (fantôme du meilleur tour, classement derrière le bouton podium) et problèmes d'échecs (mats en 1, 2 ou 3 coups). Au Pictionnary, au Pendu et au Petit Bac, l'hôte peut écrire ses mots ou ses catégories.
 
-« Belek à la corde » (2 à 12 joueurs) : une catégorie, une réponse chacun son tour, et une corde qui lâche au bout d'une durée secrète. 225 catégories et 19 656 réponses, vote à l'unanimité pour les mots absents, mot pouvoir, challenge rapidité en option, équipes, 26 personnages à choisir dans le salon. Pour jouer à plusieurs sur un seul appareil, l'hôte met des places sur « Sur mon écran ». Un joueur qui se déconnecte est éliminé. Règles : `js/jeux/belek.js`, écran : `belek-ecran.js`, mots : `belek-mots.js` (chargé seulement chez l'hôte, au lancement).
-
 L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
 
 ## Riposte

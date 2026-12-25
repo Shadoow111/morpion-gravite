@@ -1090,15 +1090,15 @@
 
   /** Mot de passe choisi par l'hôte ; certains débloquent un jeu caché (GM.CACHES). */
   function motDePasse(v) {
-    const avant = GM.cache(sess.password), g = GM.cache(sess.password = v.trim()); if (!byId('hub').hidden) GM.Hub.cache(g);
-    if (g && g !== avant) toast(byId('hub').hidden ? `Jeu caché débloqué : « ${g.nom} » t’attend dans « Changer de jeu »` : `Jeu caché débloqué : « ${g.nom} »`);
+    const avant = GM.cache(sess.password), l = GM.cache(sess.password = v.trim()), salon = byId('hub').hidden; if (!salon) GM.Hub.cache(l);
+    if (l.length && !avant.length) toast(`${l.length > 1 ? 'Jeux cachés débloqués' : 'Jeu caché débloqué'} : ${l.map((g) => `« ${g.nom} »`).join(' et ')}${salon ? ', à retrouver dans « Changer de jeu »' : ''}`);
   }
 
   /* ---------- Partie privée affichée sur l'accueil ---------- */
   function renderParty() {
     const box = byId('party'), on = !!sess && !sess.pub && (sess.kind === 'host' || !!sess.room);
     byId('entry').hidden = on;
-    GM.Hub.cache(on && sess.kind === 'host' ? GM.cache(sess.password) : null);
+    GM.Hub.cache(on && sess.kind === 'host' ? GM.cache(sess.password) : []);
     box.hidden = !on;
     byId('hub').classList.toggle('inparty', on);
     byId('hubTag').textContent = !on ? 'Clique sur un jeu pour rejoindre une partie publique, ou crée la tienne pour jouer entre amis.'
