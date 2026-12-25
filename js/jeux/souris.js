@@ -62,12 +62,22 @@
       let t = 0; const S = 32, F = "'Press Start 2P',monospace";
       /* Sprites en gros pixels, propres à ce jeu (vus de face, 12 × 12). X = robe, o = rose, w = œil, k = noir. */
       const SOURIS = ['.XX......XX.', 'XooX....XooX', 'XooX....XooX', '.XXXXXXXXXX.', '.XXXXXXXXXX.', 'XXwwXXXXwwXX', 'XXwwXXXXwwXX', 'XXXXXooXXXXX', '.XXXXooXXXX.', '..XXXwwXXX..', '...XXXXXX...', '..oo....oo..'];
-      const CHAT = ['X..........X', 'XX........XX', 'XoX......XoX', 'XXXXXXXXXXXX', 'XXXXXXXXXXXX', 'XwwwXXXXwwwX', 'XwwwXXXXwwwX', 'XXXXXooXXXXX', 'kkXXkXXkXXkk', 'XXXXXkkXXXXX', '.XXXXXXXXXX.', '..XX....XX..'];
-      const sprite = (c, map, col, fx, fy, peur) => {
+      /* Chats : toujours ce rond jaune (21 × 22, demandé tel quel), sans couleur ni chapeau de joueur. j = jaune, k = noir, w = blanc. */
+      const CHAT = ['........kkkkkk.......', '......kkjjjjjjkk.....', '....kkjjjjjjjjjjkk...', '...kjjjjjjjjjjjjjjk..', '..kjjjjjjjjkwjjjjjjk.', '..kjjjjjjjkkwwjjjjjk.', '.kjjjjjjjjkkkkjjjjjjk', '.kjjjjjjjjkkkkjjjjjjk', 'kjjjjjjjjjjkkjjjjjkk.', 'kjjjjjjjjjjjjjjjkk...', 'kjjjjjjjjjjjjjkk.....', 'kjjjjjjjjjjjkk.......', 'kjjjjjjjjjkk.........', 'kjjjjjjjjjjkk........', '.kjjjjjjjjjjjkk......', '.kjjjjjjjjjjjjjkk....', '..kjjjjjjjjjjjjjjkk..', '..kjjjjjjjjjjjjjjjjk.', '...kjjjjjjjjjjjjjjk..', '....kkjjjjjjjjjjkk...', '......kkjjjjjjkk.....', '........kkkkkk.......'];
+      const rond = document.createElement('canvas'); rond.width = 21 * 4; rond.height = 22 * 4;
+      { const q = rond.getContext('2d'); CHAT.forEach((l, y) => [...l].forEach((p, x) => { if (p === '.') return; q.fillStyle = p === 'j' ? '#ffed5d' : p === 'k' ? '#000' : '#fff'; q.fillRect(x * 4, y * 4, 4, 4); })); }
+      /** Tourné vers sa direction de marche ; apeuré, il tremble dans un halo rose qui clignote à la fin du piment. */
+      const chat = (c, d, peur, halo) => {
+        if (peur) c.translate(Math.sin(t * 45) * 1.2, 0);
+        if (halo) { c.fillStyle = 'rgba(255,61,110,.55)'; U.circ(c, 0, 0, 18); c.fill(); }
+        if (d === 2) c.scale(-1, 1); else if (d < 2) c.rotate(d ? Math.PI / 2 : -Math.PI / 2);
+        c.drawImage(rond, -14, -14.7, 28, 29.4);
+      };
+      const sprite = (c, map, col, fx, fy) => {
         const u = 2.4, o = -6 * u;
         for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { const p = map[y][x]; if (p === '.') continue; c.fillStyle = p === 'X' ? col : p === 'o' ? '#ff8fc8' : p === 'k' ? '#0a0612' : '#fff'; c.fillRect(o + x * u, o + y * u, u + 0.3, u + 0.3); }
         // pupilles tournées vers la direction de marche
-        c.fillStyle = peur ? '#ff3d6e' : '#0a0612'; const l = map === CHAT ? [1, 8] : [2, 8]; for (const x of l) c.fillRect(o + (x + (fx > 0 ? 1 : 0)) * u, o + (fy > 0 ? 6 : 5) * u, u, u);
+        c.fillStyle = '#0a0612'; for (const x of [2, 8]) c.fillRect(o + (x + (fx > 0 ? 1 : 0)) * u, o + (fy > 0 ? 6 : 5) * u, u, u);
       };
       return {
         draw(c, w, h, g, dt) {
@@ -86,7 +96,9 @@
             const P = C.P[a.i]; if (a.z || P.out) continue; const x = a.x * S + S / 2, y = a.y * S + S / 2 + (Math.floor(t * 8 + a.i) % 2), big = a.m && g.w > 0 ? 1.35 : 1, peur = !a.m && g.w > 0;
             c.save(); c.translate(x, y); c.scale(big, big);
             if (a.i === C.me) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(-16, -16, 32, 32); }
-            sprite(c, a.m ? SOURIS : CHAT, peur && (g.w > 1.5 || t * 6 % 2 < 1) ? '#5b6b9a' : P.color, DX[a.d], DY[a.d], peur); const ch = GM.Skins.de('chapeau', P); GM.Skins.chapeau(c, ch, 0, -4, 13, P.color); c.restore(); const hn = y - 22 - GM.Skins.haut(ch, 13) * big;
+            let hn = y - 22;
+            if (a.m) { sprite(c, SOURIS, P.color, DX[a.d], DY[a.d]); const ch = GM.Skins.de('chapeau', P); GM.Skins.chapeau(c, ch, 0, -4, 13, P.color); hn -= GM.Skins.haut(ch, 13) * big; } else chat(c, a.d, peur, peur && (g.w > 1.5 || t * 6 % 2 < 1));
+            c.restore();
             c.font = '8px ' + F; c.textAlign = 'center'; c.strokeStyle = '#05030a'; c.lineWidth = 4; c.strokeText(P.name, x, hn); c.fillStyle = '#fff'; c.fillText(P.name, x, hn);
           }
           // lignes de balayage d'un écran de borne
