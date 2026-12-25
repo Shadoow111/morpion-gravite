@@ -85,8 +85,8 @@
         CORPS.forEach((l, y) => [...l].forEach((p, x) => { if (p === 'X') R(col, x, y, 1, 1); })); const ox = [2, 2, 1, 3][d], oy = [2, 4, 3, 3][d], [px, py] = [[1, 0], [1, 3], [0, 2], [2, 2]][d];
         for (const x of [ox, ox + 6]) { R('#f1f1f1', x + 1, oy, 2, 5); R('#f1f1f1', x, oy + 1, 4, 3); R('#0a1ee6', x + px, oy + py, 2, 2); } return v;
       })());
-      /** Apeuré : il tremble et vire au bleu foncé, puis clignote quand le piment s'épuise. */
-      const chat = (c, d, col, peur, bleu) => { const x = peur ? Math.sin(t * 45) * 1.2 : 0; c.drawImage(fantome(bleu ? '#2f3fa8' : col, d), -14 + x, -14, 28, 28); };
+      /** Apeuré : il tremble et devient gris, puis clignote quand le piment s'épuise. */
+      const chat = (c, d, col, peur, gris) => { const x = peur ? Math.sin(t * 45) * 1.2 : 0; c.drawImage(fantome(gris ? '#8d919c' : col, d), -14 + x, -14, 28, 28); };
       return {
         draw(c, w, h, g, dt) {
           t += dt; const { W, H } = g; c.fillStyle = '#05030a'; c.fillRect(0, 0, w, h); C.fit(c, W * S, H * S);
