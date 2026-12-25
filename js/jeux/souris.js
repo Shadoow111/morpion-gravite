@@ -54,17 +54,30 @@
     drop(i) { if (this.a[i].m) this.finish('La souris a filé : les chats gagnent !'); }
     view() { return { W: this.W, H: this.H, cx: this.cx, cy: this.cy, g: this.g.map((r) => r.join('')).join(''), d: [...this.dot], pp: [...this.pep], p: this.a.map((a) => ({ i: a.i, x: U.r2(a.x), y: U.r2(a.y), d: a.d, m: a.m ? 1 : 0, z: a.dead > 0 ? 1 : 0 })), w: U.r1(this.pw) }; }
   }
+  /* Souris : toujours ce rond jaune (demandé tel quel), pour tous, sans couleur ni chapeau de joueur. j = jaune, k = noir, w = blanc. */
+  const ROND = ['........kkkkkk.......', '......kkjjjjjjkk.....', '....kkjjjjjjjjjjkk...', '...kjjjjjjjjjjjjjjk..', '..kjjjjjjjjkwjjjjjjk.', '..kjjjjjjjkkwwjjjjjk.', '.kjjjjjjjjkkkkjjjjjjk', '.kjjjjjjjjkkkkjjjjjjk', 'kjjjjjjjjjjkkjjjjjkk.', 'kjjjjjjjjjjjjjjjkk...', 'kjjjjjjjjjjjjjkk.....', 'kjjjjjjjjjjjkk.......', 'kjjjjjjjjjkk.........', 'kjjjjjjjjjjkk........', '.kjjjjjjjjjjjkk......', '.kjjjjjjjjjjjjjkk....', '..kjjjjjjjjjjjjjjkk..', '..kjjjjjjjjjjjjjjjjk.', '...kjjjjjjjjjjjjjjk..', '....kkjjjjjjjjjjkk...', '......kkjjjjjjkk.....', '........kkkkkk.......'];
+  /** Bouche : 0 ouverte (le dessin ci-dessus), 1 à moitié, 2 fermée. Les deux autres viennent du cercle complet, moitié gauche en miroir. */
+  const bouches = [], rond = (b) => bouches[b] || (bouches[b] = (() => {
+    const v = document.createElement('canvas'), q = v.getContext('2d'); v.width = v.height = 22 * 4;
+    ROND.forEach((l, y) => {
+      const bord = l.search(/[^.]/), plein = l.search(/j/);
+      for (let x = 0; x < 22; x++) {
+        let p = l[x] || '.'; const e = b === 1 ? Math.round((x - 10) * 0.2) : 0;
+        if (b) { if (x > 10 && !(y > 3 && y < 9 && x < 14)) p = x > 21 - bord ? '.' : plein < 0 || x > 21 - plein ? 'k' : 'j'; if (x > 9 && x <= 21 - bord) { const h = Math.abs(y - 12); if (h < e) p = '.'; else if (h === e) p = 'k'; } }
+        if (p !== '.') { q.fillStyle = p === 'j' ? '#ffed5d' : p === 'k' ? '#000' : '#fff'; q.fillRect(x * 4, y * 4, 4, 4); }
+      }
+    }); return v;
+  })());
+  /** Skin imposé à une équipe : le salon le montre à la place du chapeau, sans bouton pour en changer (js/main.js). */
+  (GM.Impose = GM.Impose || {}).souris = { team: 0, nom: 'La souris', mot: 'Skin imposé : il ne peut pas être modifié.', img: () => rond(0).toDataURL() };
   GM.engine('souris', {
     create: (c, P) => new G(c, P), lerp: ['p'], jump: 2.5, hud: 'left', pads: 'UDLR', pad4: true, board: ['mapSize'],
     keys: '{MOVE} : se diriger',
     theme: { bg: '#05030a', fg: '#ffffff', ac: '#ffd23f', panel: 'rgba(26,11,46,.92)', font: "'Press Start 2P',monospace", gfont: 'Press+Start+2P', rad: '0px' },
     client(C) {
       let t = 0; const S = 32, F = "'Press Start 2P',monospace";
-      /* Souris : toujours ce rond jaune (21 × 22, demandé tel quel), sans couleur ni chapeau de joueur. j = jaune, k = noir, w = blanc. */
-      const ROND = ['........kkkkkk.......', '......kkjjjjjjkk.....', '....kkjjjjjjjjjjkk...', '...kjjjjjjjjjjjjjjk..', '..kjjjjjjjjkwjjjjjjk.', '..kjjjjjjjkkwwjjjjjk.', '.kjjjjjjjjkkkkjjjjjjk', '.kjjjjjjjjkkkkjjjjjjk', 'kjjjjjjjjjjkkjjjjjkk.', 'kjjjjjjjjjjjjjjjkk...', 'kjjjjjjjjjjjjjkk.....', 'kjjjjjjjjjjjkk.......', 'kjjjjjjjjjkk.........', 'kjjjjjjjjjjkk........', '.kjjjjjjjjjjjkk......', '.kjjjjjjjjjjjjjkk....', '..kjjjjjjjjjjjjjjkk..', '..kjjjjjjjjjjjjjjjjk.', '...kjjjjjjjjjjjjjjk..', '....kkjjjjjjjjjjkk...', '......kkjjjjjjkk.....', '........kkkkkk.......'];
-      const rond = document.createElement('canvas'); rond.width = 21 * 4; rond.height = 22 * 4;
-      { const q = rond.getContext('2d'); ROND.forEach((l, y) => [...l].forEach((p, x) => { if (p === '.') return; q.fillStyle = p === 'j' ? '#ffed5d' : p === 'k' ? '#000' : '#fff'; q.fillRect(x * 4, y * 4, 4, 4); })); }
-      const souris = (c, d) => { c.save(); if (d === 2) c.scale(-1, 1); else if (d < 2) c.rotate(d ? Math.PI / 2 : -Math.PI / 2); c.drawImage(rond, -14, -14.7, 28, 29.4); c.restore(); };
+      let bouge = 0, vu = null; // la souris mâche tant qu'elle avance, et garde la bouche ouverte à l'arrêt
+      const souris = (c, d) => { c.save(); if (d === 2) c.scale(-1, 1); else if (d < 2) c.rotate(d ? Math.PI / 2 : -Math.PI / 2); c.drawImage(rond(bouge > 0 ? [0, 1, 2, 1][Math.floor(t * 14) % 4] : 0), -14.7, -14.7, 29.4, 29.4); c.restore(); };
       /* Chats : fantômes (14 × 14, demandés tels quels) à la couleur du joueur, les yeux vers la direction de marche. Une image par couleur et direction. */
       const CORPS = ['.....XXXX.....', '...XXXXXXXX...', '..XXXXXXXXXX..', '.XXXXXXXXXXXX.', '.XXXXXXXXXXXX.', '.XXXXXXXXXXXX.', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XX.XXX..XXX.XX', 'X...XX..XX...X'], faits = {};
       const fantome = (col, d) => faits[col + d] || (faits[col + d] = (() => {
@@ -92,7 +105,7 @@
             c.save(); c.translate(x, y); c.scale(big, big);
             if (a.i === C.me) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(-16, -16, 32, 32); }
             let hn = y - 22;
-            if (a.m) souris(c, a.d); else { chat(c, a.d, P.color, peur, peur && (g.w > 1.5 || t * 6 % 2 < 1)); const ch = GM.Skins.de('chapeau', P); GM.Skins.chapeau(c, ch, 0, -4, 13, P.color); hn -= GM.Skins.haut(ch, 13); }
+            if (a.m) { bouge = vu && Math.hypot(a.x - vu[0], a.y - vu[1]) > 0.002 ? 0.12 : bouge - dt; vu = [a.x, a.y]; souris(c, a.d); } else { chat(c, a.d, P.color, peur, peur && (g.w > 1.5 || t * 6 % 2 < 1)); const ch = GM.Skins.de('chapeau', P); GM.Skins.chapeau(c, ch, 0, -4, 13, P.color); hn -= GM.Skins.haut(ch, 13); }
             c.restore();
             c.font = '8px ' + F; c.textAlign = 'center'; c.strokeStyle = '#05030a'; c.lineWidth = 4; c.strokeText(P.name, x, hn); c.fillStyle = '#fff'; c.fillText(P.name, x, hn);
           }

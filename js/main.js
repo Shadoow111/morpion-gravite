@@ -436,14 +436,16 @@
   function prendrePersonnage(x, id) { const g = GM.GAME_BY_ID[sess.gameId], S = serie(g); if (!x || !S || !S.valide(id) || !partage(S, id) && [...sess.members, ...sess.seats.filter((s) => s.kind === 'local')].some((y) => y !== x && y.perso === id)) return; x.perso = id; (x.voeux = x.voeux || {})[g.persos] = id; broadcastRoom(); }
   /** Couleur d'un joueur dans la partie à venir : celle de son équipe, sinon la sienne. */
   const teinteDe = (room, s) => { const T = curTeams2(room), t = sess.pub ? -1 : s.team; return T && T[t] ? T[t].c : s.color; };
+  /** Skin imposé à cette place par le jeu (la souris de Pac-Man), si l'équipe est déjà connue. */
+  const impose = (g, s) => { const m = g && GM.Impose && GM.Impose[g.id]; return m && s && !sess.pub && (s.team || 0) === m.team ? m : null; };
   /** Dans le salon : mon personnage, et ceux des places jouées sur l'écran de l'hôte. */
   function salonPersos(g, room, me, edit) {
     const box = byId('persoBox'), m = room.members.find((x) => x.id === me), S = serie(g); box.hidden = !S || !m || !S.valide(m.perso); if (box.hidden) return;
     const pris = () => { const r = currentRoom(), o = {}; for (const x of r.members) if (!partage(S, x.perso)) o[x.perso] = x.name; for (const s of r.seats) if (s.kind === 'local' && !partage(S, s.perso)) o[s.perso] = s.name; return o; };
-    const col = teinteDe(room, room.seats.find((s) => s.kind === 'member' && s.id === me) || m);
-    box.innerHTML = `<img src="${S.img(m.perso, col)}" alt=""><div><b>${esc(S.nomPerso(m.perso))}</b><button type="button" id="persoBtn">${S.mots.bouton}</button>${S.regles ? '<button type="button" class="link" id="persoRegles">Règles du jeu</button>' : ''}</div>`;
-    if (S.regles) byId('persoRegles').onclick = S.regles;
-    byId('persoBtn').onclick = () => GM.Belek.choisir(S, S.mots.titre, () => ({ pris: pris(), col: teinteDe(currentRoom(), currentRoom().seats.find((s) => s.kind === 'member' && s.id === myMemberId()) || currentRoom().members.find((x) => x.id === myMemberId()) || {}), moi: (currentRoom().members.find((x) => x.id === myMemberId()) || {}).perso }), (id) => { localStorage.setItem(CLE_PERSO[g.persos], id); if (sess.kind === 'host') prendrePersonnage(member('host'), id); else sess.net.send({ t: 'perso', v: id }); });
+    const place = room.seats.find((s) => s.kind === 'member' && s.id === me), col = teinteDe(room, place || m), fixe = impose(g, place);
+    if (fixe) box.innerHTML = `<img src="${fixe.img()}" alt=""><div><b>${esc(fixe.nom)}</b><span>${esc(fixe.mot)}</span></div>`; else box.innerHTML = `<img src="${S.img(m.perso, col)}" alt=""><div><b>${esc(S.nomPerso(m.perso))}</b><button type="button" id="persoBtn">${S.mots.bouton}</button>${S.regles ? '<button type="button" class="link" id="persoRegles">Règles du jeu</button>' : ''}</div>`;
+    if (S.regles && !fixe) byId('persoRegles').onclick = S.regles;
+    if (!fixe) byId('persoBtn').onclick = () => GM.Belek.choisir(S, S.mots.titre, () => ({ pris: pris(), col: teinteDe(currentRoom(), currentRoom().seats.find((s) => s.kind === 'member' && s.id === myMemberId()) || currentRoom().members.find((x) => x.id === myMemberId()) || {}), moi: (currentRoom().members.find((x) => x.id === myMemberId()) || {}).perso }), (id) => { localStorage.setItem(CLE_PERSO[g.persos], id); if (sess.kind === 'host') prendrePersonnage(member('host'), id); else sess.net.send({ t: 'perso', v: id }); });
     if (edit) byId('seatList').querySelectorAll('[data-pl]').forEach((b) => (b.onclick = () => { const s = sess.seats[+b.dataset.pl]; GM.Belek.choisir(S, `${S.mots.de} ${s.name}`, () => ({ pris: pris(), col: teinteDe(currentRoom(), Object.assign({}, s, seatPlayer(s, sess.seats.indexOf(s)))), moi: s.perso }), (id) => prendrePersonnage(s, id)); }));
     GM.Belek.rafraichir();
   }
@@ -1104,8 +1106,8 @@
         const label = s.kind === 'open' ? 'Place libre (bot)' : s.kind === 'bot' ? `🤖 ${esc(s.name)}${s.lv && !edit ? ` <span class="badge">${{ easy: 'facile', normal: 'moyen', hard: 'difficile' }[s.lv] || ''}</span>` : ''}` : `${esc(s.name)} <span class="badge">écran de l’hôte</span>`;
         body = `<span class="nm">${label}</span>` + (edit ? seatKindSelect(i, s) : '');
       }
-      const SP = generic ? serie(game) : null, pers = SP ? (s.kind === 'member' ? (room.members.find((x) => x.id === s.id) || {}).perso : s.perso) : null;
-      li.innerHTML = `${pers ? (edit && s.kind === 'local' ? `<button type="button" class="sym pers" data-pl="${i}" aria-label="Changer son personnage"><img src="${SP.img(pers, teinteDe(room, s))}" alt=""></button>` : `<span class="sym pers"><img src="${SP.img(pers, teinteDe(room, s))}" alt="${esc(SP.nomPerso(pers))}"></span>`) : `<span class="sym" aria-hidden="true">${generic ? (s.kind === 'member' ? esc(s.skin || '🙂') : '🤖') : SYM[i]}</span>`}${body}` + (T && edit ? `<select class="seat-team" data-seat="${i}" aria-label="Équipe">${T.map((t, k) => `<option value="${k}" ${k === s.team ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>` : '');
+      const SP = generic ? serie(game) : null, pers = SP ? (s.kind === 'member' ? (room.members.find((x) => x.id === s.id) || {}).perso : s.perso) : null, fixe = pers && impose(game, s);
+      li.innerHTML = `${fixe ? `<span class="sym pers"><img src="${fixe.img()}" alt="${esc(fixe.nom)}"></span>` : pers ? (edit && s.kind === 'local' ? `<button type="button" class="sym pers" data-pl="${i}" aria-label="Changer son personnage"><img src="${SP.img(pers, teinteDe(room, s))}" alt=""></button>` : `<span class="sym pers"><img src="${SP.img(pers, teinteDe(room, s))}" alt="${esc(SP.nomPerso(pers))}"></span>`) : `<span class="sym" aria-hidden="true">${generic ? (s.kind === 'member' ? esc(s.skin || '🙂') : '🤖') : SYM[i]}</span>`}${body}` + (T && edit ? `<select class="seat-team" data-seat="${i}" aria-label="Équipe">${T.map((t, k) => `<option value="${k}" ${k === s.team ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>` : '');
       if (edit && (s.kind === 'member' || T)) { li.draggable = true; li.dataset.member = s.kind === 'member' ? s.id : '#' + i; }
       ol.append(li);
     });
