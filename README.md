@@ -29,6 +29,8 @@ Ensuite quatre jeux de société : Loup-garou (4 à 18 joueurs, 28 cartes décri
 
 Dans Riposte, chacun choisit sa tenue dans le salon (16, une différente par joueur). Tenues : `js/jeux/riposte-skins.js` ; leurs images se refont avec `node tests/tenues.js`.
 
+Vingt autres jeux ont aussi des skins à choisir dans le salon (motifs, chapeaux, vaisseaux, marteaux, couleurs, dégradés). Le corps garde la couleur du joueur, ou celle de l'équipe. Tout est dessiné dans `js/skins.js`.
+
 L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
 
 ## Riposte

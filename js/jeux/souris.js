@@ -86,8 +86,8 @@
             const P = C.P[a.i]; if (a.z || P.out) continue; const x = a.x * S + S / 2, y = a.y * S + S / 2 + (Math.floor(t * 8 + a.i) % 2), big = a.m && g.w > 0 ? 1.35 : 1, peur = !a.m && g.w > 0;
             c.save(); c.translate(x, y); c.scale(big, big);
             if (a.i === C.me) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(-16, -16, 32, 32); }
-            sprite(c, a.m ? SOURIS : CHAT, peur && (g.w > 1.5 || t * 6 % 2 < 1) ? '#5b6b9a' : P.color, DX[a.d], DY[a.d], peur); c.restore();
-            c.font = '8px ' + F; c.textAlign = 'center'; c.strokeStyle = '#05030a'; c.lineWidth = 4; c.strokeText(P.name, x, y - 22); c.fillStyle = '#fff'; c.fillText(P.name, x, y - 22);
+            sprite(c, a.m ? SOURIS : CHAT, peur && (g.w > 1.5 || t * 6 % 2 < 1) ? '#5b6b9a' : P.color, DX[a.d], DY[a.d], peur); const ch = GM.Skins.de('chapeau', P); GM.Skins.chapeau(c, ch, 0, -4, 13, P.color); c.restore(); const hn = y - 22 - GM.Skins.haut(ch, 13) * big;
+            c.font = '8px ' + F; c.textAlign = 'center'; c.strokeStyle = '#05030a'; c.lineWidth = 4; c.strokeText(P.name, x, hn); c.fillStyle = '#fff'; c.fillText(P.name, x, hn);
           }
           // lignes de balayage d'un écran de borne
           c.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < H * S; y += 4) c.fillRect(0, y, W * S, 1.5);

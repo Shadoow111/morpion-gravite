@@ -26,7 +26,7 @@
       return {
         mouse: () => C.world(C.mx, C.my).map(Math.round),
         press(x, y) { if (!v || lk > 0 || C.me < 0 || C.snap.cd) return; hit = 0.16; for (const m of v.m) { if (m[5] >= 0) continue; const cx = m[1] % v.n * S + S / 2, cy = Math.floor(m[1] / v.n) * S + S / 2; if (Math.hypot(x - cx, y - cy) < 52) { C.send({ t: 'tap', id: m[0] }); return; } } if (C.cfg.miss > 0) { lk = C.cfg.miss; C.send({ t: 'rate' }); C.sfx('bad'); } },
-        fx(e) { if (e.d !== undefined) pop.push([e.x, e.y, 0.7, C.P[e.d].color, e.s === 'pick' ? '+3' : '+1']); },
+        fx(e) { if (e.d !== undefined) pop.push([e.x, e.y, 0.7, C.col(e.d), e.s === 'pick' ? '+3' : '+1']); },
         draw(c, w, h, g, dt) {
           v = g; hit = Math.max(0, hit - dt); lk = Math.max(0, lk - dt); const Z = g.n * S; c.fillStyle = '#9ccc65'; c.fillRect(0, 0, w, h); const r = U.seeded(5); for (let i = 0; i < 260; i++) { const x = r() * w, y = r() * h; c.strokeStyle = ['#7cb342', '#aed581', '#689f38'][i % 3]; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 5, y - 12); c.moveTo(x, y); c.lineTo(x + 5, y - 13); c.stroke(); if (i % 13 === 0) { c.fillStyle = i % 2 ? '#fff' : '#ffd54f'; U.circ(c, x + 9, y - 6, 4); c.fill(); } }
           C.fit(c, Z, Z); c.strokeStyle = 'rgba(85,55,25,.25)'; c.lineWidth = 4; c.setLineDash([16, 10]); U.rr(c, -8, -8, Z + 16, Z + 16, 30); c.stroke(); c.setLineDash([]);
@@ -38,8 +38,8 @@
             c.fillStyle = '#fff'; c.fillRect(-5, 15, 10, 8); if (gold) { c.fillStyle = '#fff'; c.font = '20px sans-serif'; c.textAlign = 'center'; c.fillText('✦', 22, -22); } c.restore();
           }
           pop = pop.filter((p) => (p[2] -= dt) > 0); c.font = '40px "Gochi Hand",cursive'; c.textAlign = 'center'; for (const p of pop) { c.lineWidth = 7; c.strokeStyle = '#fff'; c.strokeText(p[4], p[0], p[1] - 40 + p[2] * 30); c.fillStyle = p[3]; c.fillText(p[4], p[0], p[1] - 40 + p[2] * 30); }
-          g.c.forEach((p, i) => { if (p && i !== C.me) { c.globalAlpha = 0.6; c.fillStyle = C.P[i].color; U.circ(c, p[0], p[1], 9); c.fill(); c.globalAlpha = 1; } });
-          const [x, y] = C.world(C.mx, C.my); c.save(); c.translate(x + 26, y + 10); c.rotate(lk ? 1.5 + Math.sin(lk * 30) * 0.15 : hit ? -0.75 : 0.25); c.globalAlpha = lk ? 0.6 : 1; c.fillStyle = '#b5773f'; U.rr(c, -5, -4, 10, 78, 4); c.fill(); c.fillStyle = C.me >= 0 ? C.P[C.me].color : '#ef6c35'; U.rr(c, -36, -30, 72, 34, 9); c.fill(); c.strokeStyle = '#3b2a1a'; c.lineWidth = 3; c.stroke(); c.restore(); if (lk) { c.strokeStyle = '#fff'; c.lineWidth = 9; c.beginPath(); c.arc(x, y, 26, 0, 7); c.stroke(); c.strokeStyle = '#d6402b'; c.lineWidth = 5; c.beginPath(); c.arc(x, y, 26, -1.57, -1.57 + 6.283 * lk / C.cfg.miss); c.stroke(); c.font = '30px "Gochi Hand",cursive'; c.lineWidth = 6; c.strokeStyle = '#fff'; c.strokeText('Raté !', x, y - 38); c.fillStyle = '#d6402b'; c.fillText('Raté !', x, y - 38); }
+          g.c.forEach((p, i) => { if (p && i !== C.me) { c.save(); c.globalAlpha = 0.7; c.fillStyle = C.col(i); U.circ(c, p[0], p[1], 5); c.fill(); c.translate(p[0] + 12, p[1] + 5); c.rotate(0.25); c.scale(0.45, 0.45); GM.Skins.marteau(c, GM.Skins.de('marteaux', C.P[i]), C.col(i)); c.restore(); } });
+          const [x, y] = C.world(C.mx, C.my); c.save(); c.translate(x + 26, y + 10); c.rotate(lk ? 1.5 + Math.sin(lk * 30) * 0.15 : hit ? -0.75 : 0.25); c.globalAlpha = lk ? 0.6 : 1; GM.Skins.marteau(c, GM.Skins.de('marteaux', C.P[C.me]), C.me >= 0 ? C.col(C.me) : '#ef6c35'); c.restore(); if (lk) { c.strokeStyle = '#fff'; c.lineWidth = 9; c.beginPath(); c.arc(x, y, 26, 0, 7); c.stroke(); c.strokeStyle = '#d6402b'; c.lineWidth = 5; c.beginPath(); c.arc(x, y, 26, -1.57, -1.57 + 6.283 * lk / C.cfg.miss); c.stroke(); c.font = '30px "Gochi Hand",cursive'; c.lineWidth = 6; c.strokeStyle = '#fff'; c.strokeText('Raté !', x, y - 38); c.fillStyle = '#d6402b'; c.fillText('Raté !', x, y - 38); }
         },
       };
     },

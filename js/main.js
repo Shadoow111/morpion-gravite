@@ -373,7 +373,8 @@
 
   /* ---------- Personnages (jeux « persos ») : un différent par joueur, l'hôte tranche ----------
    * persos : nom de la série, propre au jeu. x.perso : celui porté dans le jeu en cours ; x.voeux : le préféré de chaque série. */
-  const SERIES = { belek: GM.Belek, riposte: GM.Tenues }, CLE_PERSO = { belek: 'mg-perso', riposte: 'mg-tenue' };
+  const SERIES = Object.assign({ belek: GM.Belek, riposte: GM.Tenues }, GM.Skins.series), CLE_PERSO = { belek: 'mg-perso', riposte: 'mg-tenue' }; for (const k in GM.Skins.series) CLE_PERSO[k] = 'mg-sk-' + k;
+  const partage = (S, id) => !!S.multi && S.multi(id); // « sans chapeau », « uni » : plusieurs joueurs peuvent l'avoir
   const serie = (g) => (g && g.persos ? SERIES[g.persos] : null), serieDe = (id) => Object.keys(SERIES).find((k) => SERIES[k].valide(id));
   const voeuxDe = (v) => { const o = {}; for (const k in SERIES) o[k] = SERIES[k].valide(v && typeof v === 'object' ? v[k] : k === 'belek' ? v : null); return o; };
   const mesVoeux = () => { const o = {}; for (const k in SERIES) o[k] = localStorage.getItem(CLE_PERSO[k]); return voeuxDe(o); };
@@ -381,20 +382,23 @@
   /** Donne un personnage libre à qui n'en a pas ; les bots cèdent le leur. */
   function habiller(depart) {
     const g = GM.GAME_BY_ID[sess.gameId], S = serie(g); if (!S || (sess.phase !== 'lobby' && !depart)) return;
-    const tous = [...sess.members, ...sansMembre().sort((a, b) => (a.kind === 'local' ? 0 : 1) - (b.kind === 'local' ? 0 : 1))], pris = new Set(), libre = (id) => S.valide(id) && !pris.has(id);
+    const tous = [...sess.members, ...sansMembre().sort((a, b) => (a.kind === 'local' ? 0 : 1) - (b.kind === 'local' ? 0 : 1))], pris = new Set(), libre = (id) => S.valide(id) && (partage(S, id) || !pris.has(id));
     for (const x of tous) { const v = (x.voeux || {})[g.persos]; x.perso = libre(x.perso) ? x.perso : libre(v) ? v : null; if (x.perso) pris.add(x.perso); }
-    for (const x of tous) if (!x.perso) { const l = S.PERSOS.map((p) => p.id), n = l.filter((p) => !pris.has(p)); x.perso = GM.U.pick(n.length ? n : l); pris.add(x.perso); }
+    for (const x of tous) if (!x.perso) { const l = S.PERSOS.map((p) => p.id), n = l.filter((p) => !pris.has(p) && !partage(S, p)); x.perso = GM.U.pick(n.length ? n : l); pris.add(x.perso); }
   }
   /** x : membre ou place de l'écran de l'hôte. */
-  function prendrePersonnage(x, id) { const g = GM.GAME_BY_ID[sess.gameId], S = serie(g); if (!x || !S || !S.valide(id) || [...sess.members, ...sess.seats.filter((s) => s.kind === 'local')].some((y) => y !== x && y.perso === id)) return; x.perso = id; (x.voeux = x.voeux || {})[g.persos] = id; broadcastRoom(); }
+  function prendrePersonnage(x, id) { const g = GM.GAME_BY_ID[sess.gameId], S = serie(g); if (!x || !S || !S.valide(id) || !partage(S, id) && [...sess.members, ...sess.seats.filter((s) => s.kind === 'local')].some((y) => y !== x && y.perso === id)) return; x.perso = id; (x.voeux = x.voeux || {})[g.persos] = id; broadcastRoom(); }
+  /** Couleur d'un joueur dans la partie à venir : celle de son équipe, sinon la sienne. */
+  const teinteDe = (room, s) => { const T = curTeams2(room), t = sess.pub ? -1 : s.team; return T && T[t] ? T[t].c : s.color; };
   /** Dans le salon : mon personnage, et ceux des places jouées sur l'écran de l'hôte. */
   function salonPersos(g, room, me, edit) {
     const box = byId('persoBox'), m = room.members.find((x) => x.id === me), S = serie(g); box.hidden = !S || !m || !S.valide(m.perso); if (box.hidden) return;
-    const pris = () => { const r = currentRoom(), o = {}; for (const x of r.members) o[x.perso] = x.name; for (const s of r.seats) if (s.kind === 'local') o[s.perso] = s.name; return o; };
-    box.innerHTML = `<img src="${S.img(m.perso)}" alt=""><div><b>${esc(S.nomPerso(m.perso))}</b><button type="button" id="persoBtn">${S.mots.bouton}</button>${S.regles ? '<button type="button" class="link" id="persoRegles">Règles du jeu</button>' : ''}</div>`;
+    const pris = () => { const r = currentRoom(), o = {}; for (const x of r.members) if (!partage(S, x.perso)) o[x.perso] = x.name; for (const s of r.seats) if (s.kind === 'local' && !partage(S, s.perso)) o[s.perso] = s.name; return o; };
+    const col = teinteDe(room, room.seats.find((s) => s.kind === 'member' && s.id === me) || m);
+    box.innerHTML = `<img src="${S.img(m.perso, col)}" alt=""><div><b>${esc(S.nomPerso(m.perso))}</b><button type="button" id="persoBtn">${S.mots.bouton}</button>${S.regles ? '<button type="button" class="link" id="persoRegles">Règles du jeu</button>' : ''}</div>`;
     if (S.regles) byId('persoRegles').onclick = S.regles;
-    byId('persoBtn').onclick = () => GM.Belek.choisir(S, S.mots.titre, () => ({ pris: pris(), moi: (currentRoom().members.find((x) => x.id === myMemberId()) || {}).perso }), (id) => { localStorage.setItem(CLE_PERSO[g.persos], id); if (sess.kind === 'host') prendrePersonnage(member('host'), id); else sess.net.send({ t: 'perso', v: id }); });
-    if (edit) byId('seatList').querySelectorAll('[data-pl]').forEach((b) => (b.onclick = () => { const s = sess.seats[+b.dataset.pl]; GM.Belek.choisir(S, `${S.mots.de} ${s.name}`, () => ({ pris: pris(), moi: s.perso }), (id) => prendrePersonnage(s, id)); }));
+    byId('persoBtn').onclick = () => GM.Belek.choisir(S, S.mots.titre, () => ({ pris: pris(), col: teinteDe(currentRoom(), currentRoom().seats.find((s) => s.kind === 'member' && s.id === myMemberId()) || currentRoom().members.find((x) => x.id === myMemberId()) || {}), moi: (currentRoom().members.find((x) => x.id === myMemberId()) || {}).perso }), (id) => { localStorage.setItem(CLE_PERSO[g.persos], id); if (sess.kind === 'host') prendrePersonnage(member('host'), id); else sess.net.send({ t: 'perso', v: id }); });
+    if (edit) byId('seatList').querySelectorAll('[data-pl]').forEach((b) => (b.onclick = () => { const s = sess.seats[+b.dataset.pl]; GM.Belek.choisir(S, `${S.mots.de} ${s.name}`, () => ({ pris: pris(), col: teinteDe(currentRoom(), Object.assign({}, s, seatPlayer(s, sess.seats.indexOf(s)))), moi: s.perso }), (id) => prendrePersonnage(s, id)); }));
     GM.Belek.rafraichir();
   }
 
@@ -621,6 +625,7 @@
     const order = GM.U.shuffle(sess.seats.map((_, i) => i));
     const players = order.map((si, k) => {
       const s = sess.seats[si], p = seatPlayer(s, si), o = { name: p.name, color: p.color, skin: p.skin, sym: si % 8, si, team: s.team || 0, perso: s.kind === 'member' ? member(s.id).perso : s.perso, type: s.kind === 'local' ? 'human' : 'bot', lv: s.kind === 'bot' ? s.lv : undefined };
+      const SC = serie(g), cs = SC && SC.couleur && SC.couleur(o.perso); if (cs) o.color = cs; // Parmi nous, Serpentins, balles de golf unies
       if (s.kind === 'member') { sess.seatMap[s.id] = k; o.type = s.id === 'host' ? 'human' : 'online'; }
       return o;
     });
@@ -1029,7 +1034,7 @@
         body = `<span class="nm">${label}</span>` + (edit ? seatKindSelect(i, s) : '');
       }
       const SP = generic ? serie(game) : null, pers = SP ? (s.kind === 'member' ? (room.members.find((x) => x.id === s.id) || {}).perso : s.perso) : null;
-      li.innerHTML = `${pers ? (edit && s.kind === 'local' ? `<button type="button" class="sym pers" data-pl="${i}" aria-label="Changer son personnage"><img src="${SP.img(pers)}" alt=""></button>` : `<span class="sym pers"><img src="${SP.img(pers)}" alt="${esc(SP.nomPerso(pers))}"></span>`) : `<span class="sym" aria-hidden="true">${generic ? (s.kind === 'member' ? esc(s.skin || '🙂') : '🤖') : SYM[i]}</span>`}${body}` + (T && edit ? `<select class="seat-team" data-seat="${i}" aria-label="Équipe">${T.map((t, k) => `<option value="${k}" ${k === s.team ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>` : '');
+      li.innerHTML = `${pers ? (edit && s.kind === 'local' ? `<button type="button" class="sym pers" data-pl="${i}" aria-label="Changer son personnage"><img src="${SP.img(pers, teinteDe(room, s))}" alt=""></button>` : `<span class="sym pers"><img src="${SP.img(pers, teinteDe(room, s))}" alt="${esc(SP.nomPerso(pers))}"></span>`) : `<span class="sym" aria-hidden="true">${generic ? (s.kind === 'member' ? esc(s.skin || '🙂') : '🤖') : SYM[i]}</span>`}${body}` + (T && edit ? `<select class="seat-team" data-seat="${i}" aria-label="Équipe">${T.map((t, k) => `<option value="${k}" ${k === s.team ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>` : '');
       if (edit && (s.kind === 'member' || T)) { li.draggable = true; li.dataset.member = s.kind === 'member' ? s.id : '#' + i; }
       ol.append(li);
     });

@@ -65,7 +65,7 @@
         c.fillStyle = '#1d110a'; U.rr(c, -30, H / 2 - GO, 30, GO * 2, 8); c.fill(); U.rr(c, W, H / 2 - GO, 30, GO * 2, 8); c.fill();
         c.fillStyle = 'rgba(60,30,10,.3)'; U.circ(c, v.b.x + 4, v.b.y + 6, PR); c.fill(); c.fillStyle = '#2a2a33'; U.circ(c, v.b.x, v.b.y, PR); c.fill(); c.strokeStyle = '#f2a541'; c.lineWidth = 4; U.circ(c, v.b.x, v.b.y, PR - 7); c.stroke();
         for (const m of v.p) { const P = C.P[m.i]; if (P.out) continue; let { x, y } = m; if (m.i === C.me && (C.mx || C.my)) { const q = bound(P.team, ...C.world(C.mx, C.my)); x = x * 0.35 + q[0] * 0.65; y = y * 0.35 + q[1] * 0.65; }
-          c.fillStyle = 'rgba(60,30,10,.3)'; U.circ(c, x + 6, y + 9, R); c.fill(); c.fillStyle = U.shade(P.color, -0.25); U.circ(c, x, y, R); c.fill(); c.fillStyle = P.color; U.circ(c, x, y, R - 7); c.fill(); c.fillStyle = U.shade(P.color, 0.35); U.circ(c, x, y - 2, 15); c.fill(); if (m.i === C.me) { c.strokeStyle = '#fff'; c.lineWidth = 3; U.circ(c, x, y, R); c.stroke(); } c.font = '16px sans-serif'; c.fillText(P.skin || '', x, y); }
+          c.fillStyle = 'rgba(60,30,10,.3)'; U.circ(c, x + 6, y + 9, R); c.fill(); const sk = GM.Skins.de('palets', P); c.save(); c.translate(x, y); GM.Skins.palet(c, sk, C.col(m.i), R); c.restore(); if (m.i === C.me) { c.strokeStyle = '#fff'; c.lineWidth = 3; U.circ(c, x, y, R); c.stroke(); } if (sk === 'uni') { c.font = '16px sans-serif'; c.fillText(P.skin || '', x, y); } }
       } }),
   });
 })();

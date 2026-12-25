@@ -246,6 +246,8 @@
       },
       world: (px, py) => [(px - C.cam.x) / C.cam.s, (py - C.cam.y) / C.cam.s],
       name: (i) => (o.players[i] ? o.players[i].name : '?'),
+      /** Couleur du corps : celle de l'équipe s'il y en a, sinon celle du joueur. */
+      col: (i) => { const p = o.players[i], T = o.cfg.teams; return T && p && T[p.team] ? T[p.team].c : p ? p.color : '#888888'; },
     });
     const ou = $('aOutil'); ou.hidden = !def.outil; if (def.outil) { ou.innerHTML = def.outil.html(); ou.title = def.outil.titre; ou.setAttribute('aria-label', def.outil.titre); ou.onclick = () => { if (document.pointerLockElement) document.exitPointerLock(); def.outil.clic(C); }; }
     S.inst = def.client(C);

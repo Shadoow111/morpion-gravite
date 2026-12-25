@@ -1,4 +1,4 @@
-/* Deux navigateurs en vrai réseau : node tests/reseau.js <prive|public|secret|tenues|camps|jeux|tournoi|revanche|records|listes|carte> [jeu…]  (serveur local sur le port 8123) */
+/* Deux navigateurs en vrai réseau : node tests/reseau.js <prive|public|secret|tenues|skins|camps|jeux|tournoi|revanche|records|listes|carte> [jeu…]  (serveur local sur le port 8123) */
 const { chromium } = require('/home/shadoow/projets/tiktok/node_modules/playwright'), what = process.argv[2], games = process.argv.slice(3);
 const ok = (c, t) => { console.log((c ? 'ok   ' : 'RATÉ ') + t); if (!c) process.exitCode = 1; };
 (async () => {
@@ -40,6 +40,21 @@ const ok = (c, t) => { console.log((c ? 'ok   ' : 'RATÉ ') + t); if (!c) proces
       await A.selectOption('#count', '8'); await A.waitForTimeout(300); await A.click('#lobbyStart'); ok(await wait(B, () => GM.Arcade.state && GM.Arcade.state.last), 'partie lancée'); const l = (p) => p.evaluate(() => GM.Arcade.state.C.P.map((x) => x.name + ':' + x.perso).sort().join()), la = await l(A), lb = await l(B);
       ok(la === lb && /Ana:requin/.test(la) && /Ben:cuisinier/.test(la), 'mêmes tenues des deux côtés : ' + la); ok(new Set(la.split(',').map((x) => x.split(':')[1])).size === 8, 'une tenue différente par joueur, bots compris'); await A.waitForTimeout(3600);
       await A.evaluate(() => { const g = JEU, m = g.P.findIndex((p) => p.name === 'Ana'); g.step = () => {}; const a = g.q[m]; let k = 0; for (const q of g.q) if (q.i !== m) { q.on = true; q.x = a.x + Math.cos(a.a) * 4.5 - Math.sin(a.a) * (k - 3) * 0.95; q.y = a.y + Math.sin(a.a) * 4.5 + Math.cos(a.a) * (k++ - 3) * 0.95; q.z = a.z; q.a = a.a + Math.PI - 0.3; q.p = 0; } }); await A.waitForTimeout(700); await photo(A, 'jeu-pc'); await photo(B, 'jeu-tel');
+    } else if (what === 'skins') {
+      // skins des jeux d'arcade choisis dans le salon : node tests/reseau.js skins [dossier de captures]
+      const dos = games[0], photo = async (p, n) => { if (dos) { await p.waitForTimeout(500); await p.screenshot({ path: `${dos}/${n}.png` }); } }, A = await open('Ana'); await A.click('#createBtn'); ok(await wait(A, () => /^[A-Z0-9]{5}$/.test((document.querySelector('#party h2 span') || {}).textContent)), 'partie privée'); const code = await A.textContent('#party h2 span');
+      const B = await open('Ben', '?join=' + code, { width: 390, height: 780 }); await wait(B, () => document.querySelector('#joinCode, #party')); if (await B.isVisible('#joinBtn')) await B.click('#joinBtn').catch(() => {}); ok(await vis(B, 'party'), 'Ben est là');
+      for (const id of ['chars', 'serpents', 'golf', 'abysse', 'peinture']) {
+        await A.click(`[data-game="${id}"] .gplay`); ok(await vis(A, 'persoBox') && await vis(B, 'persoBox'), id + ' : choix proposé aux deux');
+        const [a, z, multi] = await A.evaluate((g) => { const S = GM.Skins.series[GM.GAME_BY_ID[g].persos], l = S.PERSOS.map((p) => p.id), n = l.filter((i) => !(S.multi && S.multi(i))); return [n[3], n[5], l.find((i) => S.multi && S.multi(i)) || null]; }, id);
+        await A.click('#persoBtn'); await photo(A, id + '-grille-pc'); await A.click(`[data-perso="${a}"]`); await B.click('#persoBtn'); ok(await wait(B, (x) => /Ana/.test((document.querySelector(`[data-perso="${x}"]:disabled`) || {}).textContent), a), `${id} : « ${a} » grisé chez Ben`); await photo(B, id + '-grille-tel'); await B.click(`[data-perso="${z}"]`);
+        if (multi && id === 'peinture') { for (const p of [A, B]) { await p.click('#persoBtn'); await p.click(`[data-perso="${multi}"]`); } }
+        await A.waitForTimeout(400); await photo(A, id + '-salon-pc'); await photo(B, id + '-salon-tel');
+        await A.click('#lobbyStart'); ok(await wait(B, (g) => GM.Arcade.state && GM.Arcade.state.last && GM.Arcade.state.C.P.length > 1, id), id + ' : partie lancée'); const l = (p) => p.evaluate(() => GM.Arcade.state.C.P.map((x) => `${x.name}:${x.perso}:${x.color}`).sort().join(' ')), la = await l(A), lb = await l(B), va = multi && id === 'peinture' ? multi : a, vz = multi && id === 'peinture' ? multi : z;
+        ok(la === lb && la.includes(`Ana:${va}:`) && la.includes(`Ben:${vz}:`), `${id} : mêmes skins des deux côtés : ${la}`);
+        const c = await A.evaluate((g) => { const S = GM.Skins.series[GM.GAME_BY_ID[g].persos]; return !S.couleur || GM.Arcade.state.C.P.every((p) => !S.couleur(p.perso) || S.couleur(p.perso) === p.color); }, id); ok(c, id + ' : couleur du joueur accordée au skin');
+        await A.waitForTimeout(3600); await photo(A, id + '-jeu-pc'); await photo(B, id + '-jeu-tel'); if (id !== 'peinture') { await A.evaluate(() => { window.FIN = true; }); await A.click('#aChange'); ok(await vis(A, 'party'), id + ' : retour aux jeux'); }
+      }
     } else if (what === 'secret') {
       // jeu caché débloqué par le mot de passe de l'hôte : node tests/reseau.js secret [dossier de captures]
       const A = await open('Ana'), dos = games[0], photo = (p, n) => (dos ? p.screenshot({ path: `${dos}/${n}.png` }) : 0), carte = (p) => p.evaluate(() => { const c = [...document.querySelectorAll('[data-cache]')].filter((e) => !e.hidden).map((e) => e.dataset.game).join(); if (c && c !== 'belek,litiere') throw new Error('jeux cachés : ' + c); return !!c; }), ph = (p, x) => wait(p, (y) => GM.Arcade.state && GM.Arcade.state.C.v && GM.Arcade.state.C.v.ph === y, x);

@@ -67,9 +67,10 @@
             c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(p.x, p.y + R - 3, R, 8, 0, 0, 7); c.fill();
             c.fillStyle = P.color; U.circ(c, p.x, p.y, R); c.fill(); c.strokeStyle = p.i === C.me ? '#fff' : 'rgba(0,0,0,.4)'; c.lineWidth = 3; c.stroke();
             for (const s of [-7, 7]) { c.fillStyle = '#fff'; U.circ(c, p.x + s + p.fx * 5, p.y - 4 + p.fy * 5, 6); c.fill(); c.fillStyle = '#141033'; U.circ(c, p.x + s + p.fx * 7, p.y - 4 + p.fy * 7, g.q === p.i ? 1.6 : 3); c.fill(); }
+            const ch = GM.Skins.de('chapeau', P); GM.Skins.chapeau(c, ch, p.x, p.y, R, P.color);
             c.font = '15px "Lilita One",sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff4d6'; c.fillText(P.name, p.x, p.y + R + 17);
             if (g.q === p.i) {
-              const y = p.y - R - 24 + Math.sin(t * (g.u ? 30 : 10)) * (g.u ? 4 : 2), x = p.x;
+              const y = p.y - R - 24 - GM.Skins.haut(ch, R) + Math.sin(t * (g.u ? 30 : 10)) * (g.u ? 4 : 2), x = p.x;
               c.fillStyle = g.u && Math.floor(t * 8) % 2 ? '#ff4d4d' : '#b98145'; c.beginPath(); c.ellipse(x, y, 20, 15, -0.35, 0, 7); c.fill(); c.strokeStyle = '#5a3825'; c.lineWidth = 2.5; c.stroke();
               c.fillStyle = '#5a3825'; for (const [a, b] of [[-9, 2], [4, -6], [8, 6]]) { U.circ(c, x + a, y + b, 1.8); c.fill(); }
               c.strokeStyle = '#ddd'; c.beginPath(); c.moveTo(x + 13, y - 10); c.quadraticCurveTo(x + 22, y - 22, x + 28, y - 16); c.stroke(); c.fillStyle = Math.floor(t * 12) % 2 ? '#ffd23f' : '#ff7b2e'; U.circ(c, x + 28, y - 16, 4 + Math.sin(t * 25)); c.fill();

@@ -241,7 +241,7 @@
         const P = C.P[p.i]; if (P.out) return; const x = p.x * Q, y = p.y * Q;
         if (p.e) { const a = 2.6 - p.e; c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 4; for (let k = 0; k < 3; k++) { const r = ((a * 26 + k * 13) % 40); c.globalAlpha = 1 - r / 40; c.beginPath(); c.ellipse(x, y, r, r * 0.6, 0, 0, 7); c.stroke(); } c.globalAlpha = 1; F(c, 700, 14); c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#fff'; c.strokeText('plouf !', x, y - 16); c.fillStyle = '#1d5f85'; c.fillText('plouf !', x, y - 16); return; }
         c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(x, y + 16, 20, 8, 0, 0, 7); c.fill(); if (p.i === C.me) { c.strokeStyle = '#fff'; c.lineWidth = 4; U.circ(c, x, y, 25); c.stroke(); } c.fillStyle = P.color; U.circ(c, x, y, 20); c.fill(); c.strokeStyle = p.i === C.me ? '#23303d' : 'rgba(0,0,0,.25)'; c.lineWidth = 3; c.stroke();
-        c.fillStyle = '#fff'; for (const [a, b, r] of [[-9, -24, 9], [0, -28, 11], [9, -24, 9]]) { U.circ(c, x + a, y + b, r); c.fill(); } c.fillRect(x - 11, y - 24, 22, 10);
+        GM.Skins.chapeau(c, GM.Skins.de('chapeau', P), x, y, 20, P.color);
         c.fillStyle = '#23303d'; for (const s of [-6, 6]) { U.circ(c, x + s + p.dx * 7, y - 2 + p.dy * 6, 2.8); c.fill(); } if (p.h) aliment(c, p.h, x + p.dx * 24, y + 6 + p.dy * 20, 13);
         F(c, 700, 13); c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.85)'; c.strokeText(P.name, x, y + 36); c.fillStyle = '#23303d'; c.fillText(P.name, x, y + 36);
       }

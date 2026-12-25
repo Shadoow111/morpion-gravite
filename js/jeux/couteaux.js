@@ -35,7 +35,7 @@
     client(C) {
       // Le vol et l'impact du joueur sont joués tout de suite chez lui ; l'hôte reçoit l'angle exact vu à l'impact
       let v = null, shake = 0, fly = -1, my = null; const go = () => { if (v && C.snap.tu === C.me && v.f < 0 && fly < 0 && !my && v.n > 0 && !C.snap.cd && !C.snap.ov) fly = 0; };
-      const knife = (c, col) => { c.fillStyle = '#d5dade'; c.strokeStyle = '#2c1a10'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, 0); c.lineTo(9, 16); c.lineTo(9, 62); c.lineTo(-9, 62); c.lineTo(-9, 16); c.closePath(); c.fill(); c.stroke(); c.fillStyle = col; U.rr(c, -11, 62, 22, 48, 6); c.fill(); c.stroke(); };
+      const knife = (c, i) => { if (i < 0) GM.Skins.couteau(c, 'uni', '#6b6259'); else GM.Skins.couteau(c, GM.Skins.de('couteaux', C.P[i]), C.P[i].color); };
       return {
         press: go, key: (k) => { if (k === 'F') go(); }, fx(e) { if (e.d === 'clang') my = null; shake = e.d === 'ok' ? 1 : e.d === 'clang' ? 3 : shake; },
         draw(c, w, h, g, dt) {
@@ -43,10 +43,10 @@
           C.fit(c, 700, 860); c.translate(350, 300 - shake * 6);
           c.fillStyle = 'rgba(44,26,16,.2)'; U.circ(c, 10, 16, 185); c.fill();
           c.save(); c.rotate(g.o.a);
-          for (const [a, i] of K2) { c.save(); c.rotate(a - Math.PI / 2); c.translate(0, 142); knife(c, i < 0 ? '#6b6259' : C.P[i].color); c.restore(); }
+          for (const [a, i] of K2) { c.save(); c.rotate(a - Math.PI / 2); c.translate(0, 142); knife(c, i); c.restore(); }
           for (const a of g.p) { c.save(); c.rotate(a - Math.PI / 2); c.translate(0, 198); c.fillStyle = '#a4341f'; c.strokeStyle = '#2c1a10'; c.lineWidth = 3; U.circ(c, 0, 0, 20); c.fill(); c.stroke(); c.fillStyle = '#5d7a3a'; c.beginPath(); c.ellipse(6, 20, 9, 5, 0.6, 0, 7); c.fill(); c.restore(); }
           c.fillStyle = '#5b3a22'; U.circ(c, 0, 0, 180); c.fill(); c.fillStyle = '#d9a566'; U.circ(c, 0, 0, 164); c.fill(); c.strokeStyle = '#9a6a38'; c.lineWidth = 4; [140, 114, 86, 60, 34, 14].forEach((r, k) => { c.beginPath(); c.ellipse(k * 2, k, r, r * 0.95, k, 0, 7); c.stroke(); }); c.beginPath(); c.moveTo(20, 10); c.lineTo(120, 70); c.stroke(); c.restore();
-          if (C.snap.tu >= 0) { const col = C.P[C.snap.tu].color; c.save(); c.translate(0, F >= 0 ? 400 - Math.min(1, F) * 258 : 400); if (g.n > 0 && !my) knife(c, col); c.restore(); for (let i = 1; i < g.n; i++) { c.save(); c.translate(-250 + i * 34, 420); c.scale(0.6, 0.6); knife(c, col); c.restore(); } }
+          if (C.snap.tu >= 0) { const col = C.snap.tu; c.save(); c.translate(0, F >= 0 ? 400 - Math.min(1, F) * 258 : 400); if (g.n > 0 && !my) knife(c, col); c.restore(); for (let i = 1; i < g.n; i++) { c.save(); c.translate(-250 + i * 34, 420); c.scale(0.6, 0.6); knife(c, col); c.restore(); } }
           c.fillStyle = '#2c1a10'; c.textAlign = 'center'; c.font = '26px "IM Fell English SC",serif'; if (C.snap.tu >= 0) c.fillText(C.snap.tu === C.me ? 'À toi de lancer' : `Au tour de ${C.name(C.snap.tu)}`, 0, 545); c.font = '20px serif'; c.fillText(C.P.map((p, i) => `${p.name} ${'♥'.repeat(Math.max(0, g.l[i]))}`).slice(0, 5).join('   '), 0, -225);
         },
       };

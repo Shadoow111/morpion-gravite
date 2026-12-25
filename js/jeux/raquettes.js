@@ -58,7 +58,7 @@
         c.font = '700 170px "Barlow Condensed",sans-serif'; c.textAlign = 'center'; c.fillStyle = 'rgba(255,242,226,.23)'; c.fillText(v.s[0], 375, 355); c.fillText(v.s[1], 625, 355);
         tr.push([v.b.x, v.b.y]); if (tr.length > 10) tr.shift();
         tr.forEach((q, i) => { c.fillStyle = `rgba(232,242,92,${i / 30})`; U.circ(c, q[0], q[1], 11); c.fill(); });
-        for (const p of v.p) { const P = C.P[p.i], d = P.team ? 1 : -1; if (P.out) continue; c.fillStyle = 'rgba(40,10,0,.3)'; U.rr(c, p.x - 5, p.y - p.h / 2 + 8, 16, p.h, 8); c.fill(); c.fillStyle = '#5b3420'; U.rr(c, p.x + d * 4 - 5, p.y - 9, d * 34 > 0 ? 34 : 10, 18, 5); c.fill(); c.fillStyle = P.color; U.rr(c, p.x - 9, p.y - p.h / 2, 18, p.h, 9); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = p.i === C.me ? 4 : 1.5; c.stroke(); }
+        for (const p of v.p) { const P = C.P[p.i], d = P.team ? 1 : -1; if (P.out) continue; c.fillStyle = 'rgba(40,10,0,.3)'; U.rr(c, p.x - 5, p.y - p.h / 2 + 8, 16, p.h, 8); c.fill(); c.fillStyle = '#5b3420'; U.rr(c, p.x + d * 4 - 5, p.y - 9, d * 34 > 0 ? 34 : 10, 18, 5); c.fill(); c.save(); c.translate(p.x, p.y); GM.Skins.raquette(c, GM.Skins.de('raquettes', P), C.col(p.i), p.h); c.restore(); U.rr(c, p.x - 9, p.y - p.h / 2, 18, p.h, 9); c.strokeStyle = '#fff'; c.lineWidth = p.i === C.me ? 4 : 1.5; c.stroke(); }
         c.fillStyle = 'rgba(40,10,0,.3)'; U.circ(c, v.b.x + 5, v.b.y + 8, 11); c.fill(); c.fillStyle = '#e8f25c'; U.circ(c, v.b.x, v.b.y, 12); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(v.b.x - 9, v.b.y, 9, -0.9, 0.9); c.stroke();
       } }; },
   });
