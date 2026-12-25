@@ -130,6 +130,7 @@
   const CORPS = 'Le corps garde ta couleur, ou celle de ton équipe.', couls = {}; for (const [id, n, h] of UNIS) couls[id] = { n, h };
   const tete = (c, col, y, r) => { c.fillStyle = col; c.strokeStyle = N; c.lineWidth = 3; U.circ(c, 0, y, r); c.fill(); c.stroke(); for (const s of [-1, 1]) { c.fillStyle = B; U.circ(c, s * r * 0.34, y + r * 0.1, r * 0.2); c.fill(); c.fillStyle = N; U.circ(c, s * r * 0.34 + 1, y + r * 0.12, r * 0.1); c.fill(); } };
   serie('chapeau', noms(CHAP), dit('Changer de chapeau', 'Ton chapeau', 'Chapeau de', `${CORPS} Ce chapeau te suit dans tous les jeux à chapeaux.`), (c, id, col) => { tete(c, col, 23, 29); SK.chapeau(c, id, 0, 23, 29, col); }, { multi: (id) => id === 'chapeau-rien' });
+  serie('fantomes', Object.assign({ classique: 'Classique' }, noms(GM.Fantomes.SKINS)), dit('Changer de fantôme', 'Ton fantôme', 'Fantôme de', 'Le fantôme classique prend ta couleur. Pac-man a son propre skin, imposé.'), (c, id, col) => { c.translate(0, 9); c.scale(2.9, 2.9); GM.Fantomes.dessiner(c, id, col, 3); }, { multi: (id) => id === 'fantomes-classique' });
   const M = noms(MOTIF), uni = (k) => ({ multi: (id) => id === k + '-uni' });
   serie('chars', M, dit('Changer de char', 'Ton char', 'Char de', CORPS), (c, id, col) => { c.rotate(-0.35); c.scale(2.45, 2.45); c.translate(-3, 0); SK.char(c, id, col); }, uni('chars'));
   serie('karts', M, dit('Changer de kart', 'Ton kart', 'Kart de', 'Le kart garde ta couleur.'), (c, id, col) => { c.rotate(-0.35); c.scale(2.05, 2.05); SK.kart(c, id, col); }, uni('karts'));

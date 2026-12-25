@@ -1,4 +1,4 @@
-/* Pac-Man : une souris ramasse les miettes, les autres joueurs sont les chats.
+/* Pac-Man : Pac-man mange les miettes, les autres joueurs sont les fantômes. Dans le code et les cartes enregistrées, « souris » = Pac-man, « chat » = fantôme, « piment » = Gomme.
    Carte classique avec tunnel, ou labyrinthes fabriqués à chaque partie. Habillage demandé : fond noir, murs en traits bleus, pastilles saumon.
    Cases : 0 couloir, 1 mur, 2 porte et 3 intérieur de la maison des chats (la souris n'y entre pas, les chats ne font qu'en sortir). */
 (function () {
@@ -14,7 +14,36 @@
     for (let n = 0; n < 4; n++) for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { if (g[y][x]) continue; const w = [0, 1, 2, 3].filter((d) => g[y + DY[d]][x + DX[d]]); if (w.length < 3) continue; const o = w.filter((d) => { const X = x + DX[d], Y = y + DY[d]; return X > 0 && X < W - 1 && Y > 0 && Y < H - 1 && !(g[Y + DY[d]] || [])[X + DX[d]] && Y + DY[d] > 0 && Y + DY[d] < H - 1; }); if (o.length) { const d = U.pick(o); g[y + DY[d]][x + DX[d]] = 0; g[y + DY[d]][W - 1 - x - DX[d]] = 0; } }
     return g;
   }
-  /** Carte classique, 28 × 31 : . miette, o piment, = porte, _ maison des chats. La ligne 14 est le tunnel : on sort d'un côté, on rentre de l'autre. */
+  /** La même, élargie pour remplir un écran : 42 × 27, moitié gauche seulement (la droite est son reflet). */
+  const LARGE = `
+#####################
+#...................#
+#.####.######.#####.#
+#o####.######.#####.#
+#....................
+#.####.##.###.##.####
+#.####.##.###.##.####
+#......##.....##....#
+######.######.#####.#
+######.######.#####.#
+######.##..o..##     
+######.##.###.## ###=
+######.##.###.## #___
+      ........   #___
+######.##.###.## #___
+######.##.###.## ####
+######.##..o..##     
+######.######.## ####
+######.######.## ####
+#...................#
+#.####.##.###.#####.#
+#.####.##.###.#####.#
+#o.....##........... 
+#.###########.##.####
+#.###########.##.####
+#....................
+#####################`.slice(1).split('\n').map((l) => l + [...l].reverse().join(''));
+  /** Carte classique d'origine, 28 × 31 : . miette, o piment, = porte, _ maison des chats. La ligne 14 est le tunnel : on sort d'un côté, on rentre de l'autre. */
   const CLASSIQUE = `
 ############################
 #............##............#
@@ -50,12 +79,12 @@
   class G extends GM.Base {
     constructor(c, P) {
       super(c, P); this.life = c.lives; this.pw = 0; const Z = c.mapSize === 'perso' && c.perso ? GM.Perso.souris(c.perso) : null;
-      this.dep = null; this.v = 6.6; if (c.mapSize === 'classique') this.classique(); else if (Z) { Object.assign(this, { W: Z.W, H: Z.H, g: Z.g, cx: Z.cx, cy: Z.cy, home: Z.home, dot: new Set(Z.miettes), pep: new Set(Z.piments) }); this.tot = this.dot.size; } else this.fabriquer(c);
+      this.dep = null; this.v = 6.6; if (c.mapSize === 'classique' || c.mapSize === 'origine') this.classique(c.mapSize === 'origine' ? CLASSIQUE : LARGE); else if (Z) { Object.assign(this, { W: Z.W, H: Z.H, g: Z.g, cx: Z.cx, cy: Z.cy, home: Z.home, dot: new Set(Z.miettes), pep: new Set(Z.piments) }); this.tot = this.dot.size; } else this.fabriquer(c);
       this.a = P.map((p, i) => ({ i, m: p.team === 0, d: 3, w: -1, dead: 0 })); this.spawn();
     }
-    classique() {
-      const W = this.W = 28; this.H = 31; this.g = CLASSIQUE.map((l) => [...l].map((q) => ({ '#': 1, '=': 2, _: 3 }[q] || 0))); this.cx = 13.5; this.cy = 14; this.home = [13.5, 23]; this.v = 9.9; // cases plus petites à l'écran : on en parcourt plus
-      this.dep = [[13.5, 11], [13.5, 14], [11.5, 14], [15.5, 14], [11.5, 11], [15.5, 11], [9.5, 11]]; this.dot = new Set(); this.pep = new Set(); CLASSIQUE.forEach((l, y) => [...l].forEach((q, x) => { if (q === '.') this.dot.add(x + y * W); if (q === 'o') this.pep.add(x + y * W); })); this.tot = this.dot.size;
+    classique(L) {
+      const W = this.W = L[0].length, x = this.cx = (W - 1) / 2, y = this.cy = L.findIndex((l) => l.startsWith(' ')); this.H = L.length; this.g = L.map((l) => [...l].map((q) => ({ '#': 1, '=': 2, _: 3 }[q] || 0))); this.home = [x, L === LARGE ? 22 : 23]; this.v = 9.9; // cases plus petites à l'écran : on en parcourt plus
+      this.dep = [[x, y - 3], [x, y], [x - 2, y], [x + 2, y], [x - 2, y - 3], [x + 2, y - 3], [x - 4, y - 3]]; this.dot = new Set(); this.pep = new Set(); L.forEach((l, j) => [...l].forEach((q, i) => { if (q === '.') this.dot.add(i + j * W); if (q === 'o') this.pep.add(i + j * W); })); this.tot = this.dot.size;
     }
     /** Pose un personnage ; une position en ,5 est à cheval sur deux cases, comme s'il marchait déjà vers la droite. */
     pose(a, [x, y]) { a.x = x; a.y = a.cy = a.ty = y; a.cx = Math.floor(x); a.tx = Math.ceil(x); a.d = 3; a.w = -1; }
@@ -72,7 +101,7 @@
     dist(tx, ty, chat) { const W = this.W, D = new Int16Array(W * this.H).fill(9999), q = [this.tour(tx) + ty * W]; D[q[0]] = 0; for (let n = 0; n < q.length; n++) { const k = q[n], x = k % W, y = k / W | 0; for (let d = 0; d < 4; d++) { const Y = y + DY[d]; if (Y < 0 || Y >= this.H || !this.passe(x + DX[d], Y, chat)) continue; const K = this.tour(x + DX[d]) + Y * W; if (D[K] === 9999) { D[K] = D[k] + 1; q.push(K); } } } return D; }
     step(dt) {
       const left = this.cfg.duration - this.t; this.info = `${Math.max(0, Math.ceil(left))} s · ${this.dot.size} miettes · ${'♥'.repeat(this.life)}`; if (this.hold > 0) { this.hold -= dt; return; }
-      const M = this.a.find((a) => a.m); if (left <= 0) return this.finish('Temps écoulé : les chats gagnent !'); this.pw = Math.max(0, this.pw - dt);
+      const M = this.a.find((a) => a.m); if (left <= 0) return this.finish('Temps écoulé : les fantômes gagnent !'); this.pw = Math.max(0, this.pw - dt);
       for (const a of this.a) {
         const P = this.P[a.i]; if (P.out) continue; if (a.dead > 0) { a.dead -= dt; if (a.dead <= 0) this.pose(a, [this.cx, this.cy]); continue; }
         let v = this.v * (a.m ? this.cfg.pacSpeed : this.cfg.ghostSpeed * (this.pw > 0 ? 0.62 : 1)) * dt;
@@ -83,18 +112,18 @@
             const ok = (q) => q >= 0 && this.passe(a.cx + DX[q], a.cy + DY[q], !a.m, q); if (ok(a.w)) a.d = a.w; else if (!ok(a.d)) break; a.tx = a.cx + DX[a.d]; a.ty = a.cy + DY[a.d];
           }
         }
-        const ex = Math.abs(a.x - M.x); if (!a.m && Math.hypot(Math.min(ex, this.W - ex), a.y - M.y) < (this.dep ? 0.85 : 0.65)) { if (this.pw > 0) { a.dead = 5; this.sc[M.i] += 50; this.ev('pick', a.x, a.y); this.say(`${this.P[M.i].name} croque ${this.P[a.i].name} !`); } else { this.life--; this.sc[a.i] += 100; this.ev('bad', M.x, M.y); this.say(`${this.P[a.i].name} attrape la souris !`); if (this.life <= 0) return this.finish('Les chats gagnent !'); this.spawn(); return; } }
+        const ex = Math.abs(a.x - M.x); if (!a.m && Math.hypot(Math.min(ex, this.W - ex), a.y - M.y) < (this.dep ? 0.85 : 0.65)) { if (this.pw > 0) { a.dead = 5; this.sc[M.i] += 50; this.ev('pick', a.x, a.y); this.say(`${this.P[M.i].name} croque ${this.P[a.i].name} !`); } else { this.life--; this.sc[a.i] += 100; this.ev('bad', M.x, M.y); this.say(`${this.P[a.i].name} attrape Pac-man !`); if (this.life <= 0) return this.finish('Les fantômes gagnent !'); this.spawn(); return; } }
       }
     }
     pressed() { return false; }
-    eat(a) { const k = a.cx + a.cy * this.W; if (this.dot.delete(k)) { this.sc[a.i] += 1; if (this.dot.size % 2) this.ev('tick'); if (!this.dot.size) this.finish('La souris a tout mangé !'); } if (this.pep.delete(k)) { this.pw = this.cfg.powerDur; this.ev('win', a.x, a.y); this.say('Piment ! La souris devient géante'); } }
+    eat(a) { const k = a.cx + a.cy * this.W; if (this.dot.delete(k)) { this.sc[a.i] += 1; if (this.dot.size % 2) this.ev('tick'); if (!this.dot.size) this.finish('Pac-man a tout mangé !'); } if (this.pep.delete(k)) { this.pw = this.cfg.powerDur; this.ev('win', a.x, a.y); this.say('Gomme ! Pac-man devient géant'); } }
     think(a, M) {
       const lv = this.cfg.bot, o = [0, 1, 2, 3].filter((d) => this.passe(a.cx + DX[d], a.cy + DY[d], !a.m, d)); if (Math.random() < [0.4, 0.15, 0.03][lv]) { a.w = U.pick(o); return; } const W = this.W, at = (d) => this.tour(a.cx + DX[d]) + (a.cy + DY[d]) * W;
       if (!a.m) { const mates = this.a.filter((q) => !q.m), n = mates.indexOf(a); let tx = M.cx, ty = M.cy; if (n % 3 === 1) for (let s = 0; s < 4; s++) if (this.passe(tx + DX[M.d], ty + DY[M.d])) { tx += DX[M.d]; ty += DY[M.d]; } const D = this.dist(tx, ty, true), s = this.pw > 0 ? -1 : 1; o.sort((p, q) => s * (D[at(p)] - D[at(q)]) + (n > 1 ? (p === (a.d ^ 1) ? 2 : 0) - (q === (a.d ^ 1) ? 2 : 0) : 0)); a.w = o[0]; return; }
       const cats = this.a.filter((q) => !q.m && q.dead <= 0 && !this.P[q.i].out).map((q) => this.dist(q.cx, q.cy, true)), me = this.dist(a.cx, a.cy); let b = null, bs = 1e9; for (const S of [this.dot, this.pep]) for (const k of S) { const dg = Math.min(99, ...cats.map((D) => D[k])), s = me[k] + (this.pw > 0 ? 0 : dg < me[k] ? 25 : 0) - (S === this.pep ? 4 : 0); if (s < bs) { bs = s; b = k; } }
       const T = b === null ? me : this.dist(b % W, b / W | 0); o.sort((p, q) => { const f = (d) => { const c = Math.min(99, ...cats.map((D) => D[at(d)])); return T[at(d)] + (this.pw > 0.8 ? 0 : c < 5 ? (5 - c) * 14 : 0); }; return f(p) - f(q); }); a.w = o[0];
     }
-    drop(i) { if (this.a[i].m) this.finish('La souris a filé : les chats gagnent !'); }
+    drop(i) { if (this.a[i].m) this.finish('Pac-man est parti : les fantômes gagnent !'); }
     view() { return { W: this.W, H: this.H, cx: this.cx, cy: this.cy, g: this.g.map((r) => r.join('')).join(''), d: [...this.dot], pp: [...this.pep], p: this.a.map((a) => ({ i: a.i, x: U.r2(a.x), y: U.r2(a.y), d: a.d, m: a.m ? 1 : 0, z: a.dead > 0 ? 1 : 0 })), w: U.r1(this.pw), h: this.hold > 0 ? 1 : 0 }; }
   }
   /* Souris : toujours ce rond jaune (demandé tel quel), pour tous, sans couleur ni chapeau de joueur. j = jaune, k = noir, w = blanc. */
@@ -112,7 +141,7 @@
     }); return v;
   })());
   /** Skin imposé à une équipe : le salon le montre à la place du chapeau, sans bouton pour en changer (js/main.js). */
-  (GM.Impose = GM.Impose || {}).souris = { team: 0, nom: 'La souris', mot: 'Skin imposé : il ne peut pas être modifié.', img: () => rond(0).toDataURL() };
+  (GM.Impose = GM.Impose || {}).souris = { team: 0, nom: 'Pac-man', mot: 'Skin imposé : il ne peut pas être modifié.', img: () => rond(0).toDataURL() };
   GM.engine('souris', {
     create: (c, P) => new G(c, P), lerp: ['p'], jump: 2.5, hud: 'left', pads: 'UDLR', pad4: true, board: ['mapSize'],
     keys: '{MOVE} : se diriger',
@@ -121,15 +150,6 @@
       let t = 0; const S = 32, F = "'Press Start 2P',monospace";
       let bouge = 0, vu = null; // la souris mâche tant qu'elle avance, et garde la bouche ouverte à l'arrêt
       const souris = (c, d) => { c.save(); if (d === 2) c.scale(-1, 1); else if (d < 2) c.rotate(d ? Math.PI / 2 : -Math.PI / 2); c.drawImage(rond(bouge > 0 ? [0, 1, 2, 1][Math.floor(t * 14) % 4] : 0), -14.7, -14.7, 29.4, 29.4); c.restore(); };
-      /* Chats : fantômes (14 × 14, demandés tels quels) à la couleur du joueur, les yeux vers la direction de marche. Une image par couleur et direction. */
-      const CORPS = ['.....XXXX.....', '...XXXXXXXX...', '..XXXXXXXXXX..', '.XXXXXXXXXXXX.', '.XXXXXXXXXXXX.', '.XXXXXXXXXXXX.', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XX.XXX..XXX.XX', 'X...XX..XX...X'], faits = {};
-      const fantome = (col, d) => faits[col + d] || (faits[col + d] = (() => {
-        const v = document.createElement('canvas'), q = v.getContext('2d'); v.width = v.height = 14 * 6; const R = (f, x, y, l, h) => { q.fillStyle = f; q.fillRect(x * 6, y * 6, l * 6, h * 6); };
-        CORPS.forEach((l, y) => [...l].forEach((p, x) => { if (p === 'X') R(col, x, y, 1, 1); })); const ox = [2, 2, 1, 3][d], oy = [2, 4, 3, 3][d], [px, py] = [[1, 0], [1, 3], [0, 2], [2, 2]][d];
-        for (const x of [ox, ox + 6]) { R('#f1f1f1', x + 1, oy, 2, 5); R('#f1f1f1', x, oy + 1, 4, 3); R('#0a1ee6', x + px, oy + py, 2, 2); } return v;
-      })());
-      /** Apeuré : il tremble et devient gris, puis clignote quand le piment s'épuise. */
-      const chat = (c, d, col, peur, gris) => { const x = peur ? Math.sin(t * 45) * 1.2 : 0; c.drawImage(fantome(gris ? '#8d919c' : col, d), -14 + x, -14, 28, 28); };
       /** Contour d'un ensemble de cases, rentré de « retrait » (en cases) et aux coins arrondis. dedans(x, y) sur la grille élargie de 5 cases. */
       const contour = (P, W, H, dedans, retrait, rayon) => {
         const N = [[0, 1], [-1, 0], [0, -1], [1, 0]], E = new Map(), cle = (x, y) => x + ',' + y; // côtés haut, droite, bas, gauche, parcourus dans le sens horaire
@@ -159,17 +179,16 @@
           // miettes (petits carrés) et piments (grosses pastilles qui clignotent)
           c.fillStyle = '#ffb897'; for (const k of g.d) c.fillRect(k % W * S + S / 2 - 4, (k / W | 0) * S + S / 2 - 4, 8, 8);
           if (g.h || t * 2.4 % 1 < 0.7) for (const k of g.pp) { const x = k % W * S, y = (k / W | 0) * S; for (const [a, l] of [[0, 4], [1, 6], [2, 8], [6, 6], [7, 4]]) c.fillRect(x + (8 - l) * 2, y + a * 4, l * 4, a === 2 ? 16.5 : 4.5); }
-          if (g.h) { c.font = `${cl ? 30 : 20}px ${F}`; c.textAlign = 'center'; c.lineWidth = 8; c.strokeStyle = '#000'; const x = (g.cx + 0.5) * S, y = (cl ? 17.95 : g.cy + 2.9) * S; c.strokeText('READY!', x, y); c.fillStyle = '#ffff00'; c.fillText('READY!', x, y); }
+          if (g.h) { c.font = `${cl ? 30 : 20}px ${F}`; c.textAlign = 'center'; c.lineWidth = 8; c.strokeStyle = '#000'; const x = (g.cx + 0.5) * S, y = (cl ? g.cy + 3.95 : g.cy + 2.9) * S; c.strokeText('READY!', x, y); c.fillStyle = '#ffff00'; c.fillText('READY!', x, y); }
           for (const a of g.p) {
             const P = C.P[a.i]; if (a.z || P.out) continue; if (a.m) { bouge = vu && Math.hypot(a.x - vu[0], a.y - vu[1]) > 0.002 ? 0.12 : bouge - dt; vu = [a.x, a.y]; }
             for (const dx of a.x < 1 ? [0, W] : a.x > W - 2 ? [0, -W] : [0]) { // dans le tunnel, on le voit des deux côtés
             const x = (a.x + dx) * S + S / 2, y = a.y * S + S / 2 + (Math.floor(t * 8 + a.i) % 2), big = T * (a.m && g.w > 0 ? (cl ? 1.2 : 1.35) : 1), peur = !a.m && g.w > 0;
             c.save(); c.translate(x, y); c.scale(big, big);
-            if (a.i === C.me) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(-16, -16, 32, 32); }
-            let hn = y - 14 * T - 7;
-            if (a.m) souris(c, a.d); else { chat(c, a.d, P.color, peur, peur && (g.w > 1.5 || t * 6 % 2 < 1)); const ch = GM.Skins.de('chapeau', P); GM.Skins.chapeau(c, ch, 0, -4, 13, P.color); hn -= GM.Skins.haut(ch, 13) * T; }
+                        let hn = y - 14 * T - 7;
+            if (a.m) souris(c, a.d); else { if (peur) c.translate(Math.sin(t * 45) * 1.2, 0); const id = GM.Skins.de('fantomes', P); GM.Fantomes.dessiner(c, id, P.color, a.d, peur && (g.w > 1.5 || t * 6 % 2 < 1)); if (id !== 'classique') hn -= 5 * T; }
             c.restore();
-            c.font = `${cl ? 15 : 9}px ${F}`; c.textAlign = 'center'; c.strokeStyle = '#000'; c.lineWidth = cl ? 6 : 4; c.strokeText(P.name, x, hn); c.fillStyle = '#fff'; c.fillText(P.name, x, hn);
+            c.font = `${cl ? 15 : 9}px ${F}`; c.textAlign = 'center'; c.strokeStyle = '#000'; c.lineWidth = cl ? 6 : 4; c.strokeText(P.name, x, hn); c.fillStyle = a.i === C.me ? '#ffff00' : '#fff'; c.fillText(P.name, x, hn);
             }
           }
           c.restore();

@@ -42,7 +42,7 @@
     souris: {
       dim: (o) => ({ petite: [15, 13], moyenne: [21, 15], grande: [29, 19] }[o.taille]), pas: 1, pages: 1, max: 20, cases: { '#': 'Mur', '.': 'Couloir avec miette', _: 'Couloir vide' }, vide: '.', bord: '#',
       opts: [{ k: 'taille', l: 'Taille', vals: [['petite', 'Petite'], ['moyenne', 'Moyenne'], ['grande', 'Grande']], def: 'moyenne' }],
-      types: { souris: { nom: 'Départ de la souris', g: 'p', un: 1 }, panier: { nom: 'Panier des chats', g: 'p', un: 1, bx: 3, by: 2 }, piment: { nom: 'Piment', g: 'p', max: 12 } },
+      types: { souris: { nom: 'Départ de Pac-man', g: 'p', un: 1 }, panier: { nom: 'Maison des fantômes', g: 'p', un: 1, bx: 3, by: 2 }, piment: { nom: 'Gomme', g: 'p', max: 12 } },
     },
     cache: {
       dim: (o) => ({ petite: [20, 13], moyenne: [26, 17], grande: [30, 18] }[o.taille]), pas: 0.1, pages: 1, max: 200,
@@ -162,10 +162,10 @@
       const A = reliees(p.g, W, D[0].x, D[0].y, mur), f = D.find((o) => !A.has(o.x + o.y * W)); if (f) R.push({ ok: false, t: 'Un départ est enfermé : ouvre un passage', x: f.x, y: f.y }); if (A.size < 25) R.push({ ok: false, t: 'Pas assez de place pour rouler', x: D[0].x, y: D[0].y });
     },
     souris(S, opt, p, R) {
-      const [W] = S.dim(opt), s = trouve(p, 'souris'), c = trouve(p, 'panier'), pb = (t, x, y) => R.push({ ok: false, t, x, y }); R.push({ ok: !!s, t: 'Départ de la souris' }, { ok: !!c, t: 'Panier des chats' }); if (!s || !c) return;
-      const q = labyrinthe({ opt, pages: [p] }), mur = (v) => v === 1, g = q.g.flat(); if (mur(g[s.x + s.y * W])) return pb('La souris est dans un mur', s.x, s.y); if (Math.abs(s.x - c.x) <= 4 && Math.abs(s.y - c.y) <= 3) pb('La souris est trop près du panier', s.x, s.y);
-      const A = reliees(g, W, s.x, s.y, mur); if (!A.has(c.x + c.y * W)) return pb('Le panier est coupé du reste : ouvre un passage', c.x, c.y);
-      for (const [l, t] of [[q.piments, 'Un piment est inaccessible'], [q.miettes, 'Des miettes sont inaccessibles']]) { const k = l.find((v) => !A.has(v)); if (k !== undefined) pb(t, k % W, Math.floor(k / W)); } R.push({ ok: q.miettes.length >= 15, t: `Au moins 15 miettes (${q.miettes.length})` });
+      const [W] = S.dim(opt), s = trouve(p, 'souris'), c = trouve(p, 'panier'), pb = (t, x, y) => R.push({ ok: false, t, x, y }); R.push({ ok: !!s, t: 'Départ de Pac-man' }, { ok: !!c, t: 'Maison des fantômes' }); if (!s || !c) return;
+      const q = labyrinthe({ opt, pages: [p] }), mur = (v) => v === 1, g = q.g.flat(); if (mur(g[s.x + s.y * W])) return pb('Pac-man est dans un mur', s.x, s.y); if (Math.abs(s.x - c.x) <= 4 && Math.abs(s.y - c.y) <= 3) pb('Pac-man est trop près de la maison des fantômes', s.x, s.y);
+      const A = reliees(g, W, s.x, s.y, mur); if (!A.has(c.x + c.y * W)) return pb('La maison des fantômes est coupée du reste : ouvre un passage', c.x, c.y);
+      for (const [l, t] of [[q.piments, 'Une Gomme est inaccessible'], [q.miettes, 'Des miettes sont inaccessibles']]) { const k = l.find((v) => !A.has(v)); if (k !== undefined) pb(t, k % W, Math.floor(k / W)); } R.push({ ok: q.miettes.length >= 15, t: `Au moins 15 miettes (${q.miettes.length})` });
     },
     cache(S, opt, p, R) {
       const d = trouve(p, 'dep'), O = p.o.filter((o) => S.types[o.t].obj !== undefined), n = new Set(O.map((o) => o.t)).size, pb = (t, x, y) => R.push({ ok: false, t, x, y }); R.push({ ok: !!d, t: 'Départ des joueurs' }, { ok: O.length >= 12, t: `Au moins 12 objets à copier (${O.length})` }, { ok: n >= 4, t: `Au moins 4 sortes d’objets (${n})` }); if (!d) return;
