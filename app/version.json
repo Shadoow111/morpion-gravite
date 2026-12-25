@@ -1,8 +1,8 @@
 {
- "version": 2,
+ "version": 3,
  "octets": 21027,
- "sha256": "9c3bcc4d355ab68dc945420cca20f2bf38954dcee172ff94c7bc04ece56d275e",
+ "sha256": "41e691dc631f631534bde555b6e9a68e8fde24b967135086a326df6dfb5d7a0b",
  "nouveautes": [
-  "Les prochaines versions de l’appli s’installent d’ici, sans passer par le navigateur"
+  "Nouvelle adresse du site : shadoow111.github.io/multijeux"
  ]
 }

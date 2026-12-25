@@ -24,7 +24,7 @@ import org.json.JSONObject;
 
 /** Affiche le site en plein écran : une mise à jour du site met donc les jeux à jour, sans réinstaller l'appli. */
 public class Jeu extends Activity {
-  static final String HOTE = "shadoow111.github.io", CHEMIN = "/morpion-gravite", SITE = "https://" + HOTE + CHEMIN + "/";
+  static final String HOTE = "shadoow111.github.io", CHEMIN = "/multijeux", SITE = "https://" + HOTE + CHEMIN + "/";
   private WebView web;
   private long retour;
   private boolean secours, proposee, voulue;

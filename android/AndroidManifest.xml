@@ -9,7 +9,7 @@
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/>
-        <data android:scheme="https" android:host="shadoow111.github.io" android:pathPrefix="/morpion-gravite"/></intent-filter>
+        <data android:scheme="https" android:host="shadoow111.github.io" android:pathPrefix="/multijeux"/></intent-filter>
     </activity>
     <receiver android:name=".RetourInstallation" android:exported="false"/>
   </application>

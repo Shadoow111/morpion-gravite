@@ -4,7 +4,7 @@
 set -euo pipefail
 . android/emulateur.sh
 M=$(mktemp -d); cp -r android "$M/"; mkdir "$M/app"
-sed -i 's#"https://shadoow111.github.io/morpion-gravite/app/"#"http://10.0.2.2:8123/"#' "$M/android/src/fr/multijeux/MiseAJour.java"; grep -q 10.0.2.2 "$M/android/src/fr/multijeux/MiseAJour.java"
+sed -i 's#"https://shadoow111.github.io/multijeux/app/"#"http://10.0.2.2:8123/"#' "$M/android/src/fr/multijeux/MiseAJour.java"; grep -q 10.0.2.2 "$M/android/src/fr/multijeux/MiseAJour.java"
 sed -i 's/usesCleartextTraffic="false"/usesCleartextTraffic="true"/' "$M/android/AndroidManifest.xml"
 echo essai-essai > "$M/pw"; keytool -genkeypair -keystore "$M/cle.jks" -alias multijeux -keyalg RSA -keysize 2048 -dname CN=Essai -storepass essai-essai -keypass essai-essai 2> /dev/null
 export CLE="$M/cle.jks" MOT_DE_PASSE="$M/pw"

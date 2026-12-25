@@ -1,4 +1,4 @@
-Required Notice: Copyright 2026 Shadoow111 (https://github.com/Shadoow111/morpion-gravite)
+Required Notice: Copyright 2026 Shadoow111 (https://github.com/Shadoow111/multijeux)
 
 Required Notice: MultiJeux, créé par Shadoow111 / MultiJeux, created by Shadoow111
 
