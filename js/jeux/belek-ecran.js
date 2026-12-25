@@ -5,6 +5,7 @@
   B.PERSOS = [['chine', 'Chine'], ['allemagne', 'Allemagne'], ['etats-unis', 'États-Unis'], ['france', 'France'], ['royaume-uni', 'Royaume-Uni'], ['arabie', 'Arabie'], ['ecosse', 'Écosse'], ['grece', 'Grèce'], ['mexique', 'Mexique'], ['russie', 'Russie'], ['espagne', 'Espagne'], ['norvege', 'Norvège'], ['pays-bas', 'Pays-Bas'], ['pologne', 'Pologne'], ['irlande', 'Irlande'], ['japon', 'Japon'], ['inde', 'Inde'], ['coree', 'Corée du Sud'], ['turquie', 'Turquie'], ['egypte', 'Égypte'], ['nigeria', 'Nigeria'], ['canada', 'Canada'], ['perou', 'Pérou'], ['bresil', 'Brésil'], ['australie', 'Australie'], ['nouvelle-zelande', 'Nouvelle-Zélande']].map(([id, nom]) => ({ id, nom }));
   const perso = (id) => B.PERSOS.find((p) => p.id === id) || B.PERSOS[3], img = (id) => `${IMG}${perso(id).id}.svg`;
   B.valide = (id) => (B.PERSOS.some((p) => p.id === id) ? id : null); B.img = img; B.nomPerso = (id) => perso(id).nom;
+  B.mots = { bouton: 'Changer de personnage', titre: 'Ton personnage', de: 'Personnage de' };
 
   /** Charge les mots à la première partie seulement (chez l'hôte) ; nouvel essai si le réseau a manqué. */
   let essai = 0;
@@ -19,12 +20,12 @@
     document.getElementById('bkOk').onclick = () => GM.App.closeModal();
   };
 
-  /* ---------- Salon : choix du personnage ---------- */
+  /* ---------- Salon : choix du personnage (aussi les tenues de Riposte : S est la série affichée, B ou GM.Tenues) ---------- */
   let grille = null;
-  const cartes = () => { const { pris, moi } = grille.etat(); return B.PERSOS.map((p) => { const q = pris[p.id], on = p.id === moi; return `<button type="button" data-perso="${p.id}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${q && !on ? 'disabled' : ''}><img src="${img(p.id)}" alt="" loading="lazy"><b>${esc(p.nom)}</b>${q && !on ? `<small>${esc(q)}</small>` : ''}</button>`; }).join(''); };
+  const cartes = () => { const { pris, moi } = grille.etat(), S = grille.S; return S.PERSOS.map((p) => { const q = pris[p.id], on = p.id === moi; return `<button type="button" data-perso="${p.id}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${q && !on ? 'disabled' : ''}><img src="${S.img(p.id)}" alt="" loading="lazy"><b>${esc(p.nom)}</b>${q && !on ? `<small>${esc(q)}</small>` : ''}</button>`; }).join(''); };
   /** etat() → { pris : { personnage : nom du joueur }, moi } ; la grille suit les choix des autres tant qu'elle est ouverte. */
-  B.choisir = (titre, etat, prendre) => {
-    grille = { etat, prendre }; GM.App.openModal(`<h3>${esc(titre)}</h3><div class="bk-grille" id="bkGrille"></div>`); B.rafraichir();
+  B.choisir = (S, titre, etat, prendre) => {
+    grille = { S, etat, prendre }; GM.App.openModal(`<h3>${esc(titre)}</h3>${S.mots.note ? `<p class="hint">${esc(S.mots.note)}</p>` : ''}<div class="bk-grille" id="bkGrille"></div>`); B.rafraichir();
     document.getElementById('bkGrille').onclick = (e) => { const b = e.target.closest('[data-perso]'); if (!b || b.disabled) return; GM.App.closeModal(); prendre(b.dataset.perso); };
   };
   B.rafraichir = () => { const g = document.getElementById('bkGrille'); if (g && grille) { const h = cartes(); if (g._h !== h) { g._h = h; g.innerHTML = h; } } };

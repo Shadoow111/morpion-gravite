@@ -125,7 +125,7 @@
     sess = {
       kind: 'host', phase: 'lobby', net: null, offline: false, code: null, password: '', pub: !!o.pub,
       settings: {},
-      members: [{ id: 'host', name: ME.name, color: ME.color, skin: ME.skin, perso: monPerso(), isHost: true, manualSpec: false }],
+      members: [{ id: 'host', name: ME.name, color: ME.color, skin: ME.skin, voeux: mesVoeux(), isHost: true, manualSpec: false }],
       seats: [], conns: new Map(), pending: new Set(), bans: new Set(), nextId: 1, seatMap: {},
       game: null, view: null, chat: [], mutedKeys: new Set(), solo: new Set(), cdAt: 0, gameId: null,
     };
@@ -225,7 +225,7 @@
     const code = `PUB-${game.id.toUpperCase()}-${n}`;
     sess = { kind: 'client', pub: true, code, room: null, myId: null, myIdx: -1, view: null, net: null, phase: 'connecting', chat: [], gameId: game.id, next: () => tryPublic(game, n + 1, true) };
     const mySess = sess;
-    sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, skin: ME.skin, perso: monPerso(), cid: ME.cid }, {
+    sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, skin: ME.skin, perso: mesVoeux(), cid: ME.cid }, {
       onData(m) { if (sess === mySess && m) clientOnData(m); },
       onClose() {
         if (sess !== mySess) return;
@@ -371,26 +371,30 @@
     return (l.length ? l : GM.COLORS)[bots % (l.length || 8)];
   }
 
-  /* ---------- Personnages (jeux « persos ») : un différent par joueur, l'hôte tranche ---------- */
-  const monPerso = () => GM.Belek.valide(localStorage.getItem('mg-perso'));
+  /* ---------- Personnages (jeux « persos ») : un différent par joueur, l'hôte tranche ----------
+   * persos : nom de la série, propre au jeu. x.perso : celui porté dans le jeu en cours ; x.voeux : le préféré de chaque série. */
+  const SERIES = { belek: GM.Belek, riposte: GM.Tenues }, CLE_PERSO = { belek: 'mg-perso', riposte: 'mg-tenue' };
+  const serie = (g) => (g && g.persos ? SERIES[g.persos] : null), serieDe = (id) => Object.keys(SERIES).find((k) => SERIES[k].valide(id));
+  const voeuxDe = (v) => { const o = {}; for (const k in SERIES) o[k] = SERIES[k].valide(v && typeof v === 'object' ? v[k] : k === 'belek' ? v : null); return o; };
+  const mesVoeux = () => { const o = {}; for (const k in SERIES) o[k] = localStorage.getItem(CLE_PERSO[k]); return voeuxDe(o); };
   const sansMembre = () => sess.seats.filter((s) => s.kind !== 'member');
   /** Donne un personnage libre à qui n'en a pas ; les bots cèdent le leur. */
-  function habiller() {
-    const g = GM.GAME_BY_ID[sess.gameId]; if (!g || !g.persos || sess.phase !== 'lobby') return;
-    const tous = [...sess.members, ...sansMembre().sort((a, b) => (a.kind === 'local' ? 0 : 1) - (b.kind === 'local' ? 0 : 1))], pris = new Set();
-    for (const x of tous) { if (!x.perso || pris.has(x.perso)) x.perso = null; else pris.add(x.perso); }
-    for (const x of tous) if (!x.perso) { const l = GM.Belek.PERSOS.map((p) => p.id), n = l.filter((p) => !pris.has(p)); x.perso = GM.U.pick(n.length ? n : l); pris.add(x.perso); }
+  function habiller(depart) {
+    const g = GM.GAME_BY_ID[sess.gameId], S = serie(g); if (!S || (sess.phase !== 'lobby' && !depart)) return;
+    const tous = [...sess.members, ...sansMembre().sort((a, b) => (a.kind === 'local' ? 0 : 1) - (b.kind === 'local' ? 0 : 1))], pris = new Set(), libre = (id) => S.valide(id) && !pris.has(id);
+    for (const x of tous) { const v = (x.voeux || {})[g.persos]; x.perso = libre(x.perso) ? x.perso : libre(v) ? v : null; if (x.perso) pris.add(x.perso); }
+    for (const x of tous) if (!x.perso) { const l = S.PERSOS.map((p) => p.id), n = l.filter((p) => !pris.has(p)); x.perso = GM.U.pick(n.length ? n : l); pris.add(x.perso); }
   }
   /** x : membre ou place de l'écran de l'hôte. */
-  function prendrePersonnage(x, id) { if (!x || !GM.Belek.valide(id) || [...sess.members, ...sess.seats.filter((s) => s.kind === 'local')].some((y) => y !== x && y.perso === id)) return; x.perso = id; broadcastRoom(); }
+  function prendrePersonnage(x, id) { const g = GM.GAME_BY_ID[sess.gameId], S = serie(g); if (!x || !S || !S.valide(id) || [...sess.members, ...sess.seats.filter((s) => s.kind === 'local')].some((y) => y !== x && y.perso === id)) return; x.perso = id; (x.voeux = x.voeux || {})[g.persos] = id; broadcastRoom(); }
   /** Dans le salon : mon personnage, et ceux des places jouées sur l'écran de l'hôte. */
   function salonPersos(g, room, me, edit) {
-    const box = byId('persoBox'), m = room.members.find((x) => x.id === me); box.hidden = !g || !g.persos || !m; if (box.hidden) return;
+    const box = byId('persoBox'), m = room.members.find((x) => x.id === me), S = serie(g); box.hidden = !S || !m || !S.valide(m.perso); if (box.hidden) return;
     const pris = () => { const r = currentRoom(), o = {}; for (const x of r.members) o[x.perso] = x.name; for (const s of r.seats) if (s.kind === 'local') o[s.perso] = s.name; return o; };
-    box.innerHTML = `<img src="${GM.Belek.img(m.perso)}" alt=""><div><b>${esc(GM.Belek.nomPerso(m.perso))}</b><button type="button" id="persoBtn">Changer de personnage</button><button type="button" class="link" id="persoRegles">Règles du jeu</button></div>`;
-    byId('persoRegles').onclick = GM.Belek.regles;
-    byId('persoBtn').onclick = () => GM.Belek.choisir('Ton personnage', () => ({ pris: pris(), moi: (currentRoom().members.find((x) => x.id === myMemberId()) || {}).perso }), (id) => { localStorage.setItem('mg-perso', id); if (sess.kind === 'host') prendrePersonnage(member('host'), id); else sess.net.send({ t: 'perso', v: id }); });
-    if (edit) byId('seatList').querySelectorAll('[data-pl]').forEach((b) => (b.onclick = () => { const s = sess.seats[+b.dataset.pl]; GM.Belek.choisir(`Personnage de ${s.name}`, () => ({ pris: pris(), moi: s.perso }), (id) => prendrePersonnage(s, id)); }));
+    box.innerHTML = `<img src="${S.img(m.perso)}" alt=""><div><b>${esc(S.nomPerso(m.perso))}</b><button type="button" id="persoBtn">${S.mots.bouton}</button>${S.regles ? '<button type="button" class="link" id="persoRegles">Règles du jeu</button>' : ''}</div>`;
+    if (S.regles) byId('persoRegles').onclick = S.regles;
+    byId('persoBtn').onclick = () => GM.Belek.choisir(S, S.mots.titre, () => ({ pris: pris(), moi: (currentRoom().members.find((x) => x.id === myMemberId()) || {}).perso }), (id) => { localStorage.setItem(CLE_PERSO[g.persos], id); if (sess.kind === 'host') prendrePersonnage(member('host'), id); else sess.net.send({ t: 'perso', v: id }); });
+    if (edit) byId('seatList').querySelectorAll('[data-pl]').forEach((b) => (b.onclick = () => { const s = sess.seats[+b.dataset.pl]; GM.Belek.choisir(S, `${S.mots.de} ${s.name}`, () => ({ pris: pris(), moi: s.perso }), (id) => prendrePersonnage(s, id)); }));
     GM.Belek.rafraichir();
   }
 
@@ -442,7 +446,7 @@
       sess.pending.delete(conn);
       const id = 'm' + sess.nextId++;
       const nm = uniqueName(cleanName(m.name, 'Invité'), null);
-      sess.members.push({ id, cid, conn, name: nm, color: uniqueColor(cleanColor(m.color, GM.COLORS[sess.members.length % 8]), null), skin: cleanSkin(m.skin), perso: GM.Belek.valide(m.perso), manualSpec: false });
+      sess.members.push({ id, cid, conn, name: nm, color: uniqueColor(cleanColor(m.color, GM.COLORS[sess.members.length % 8]), null), skin: cleanSkin(m.skin), voeux: voeuxDe(m.perso), manualSpec: false });
       sess.conns.set(conn, id);
       if (sess.phase === 'lobby') autofill();
       broadcastRoom();
@@ -609,7 +613,7 @@
   function startGenericGame() {
     const st = sess.settings, g = GM.GAME_BY_ID[sess.gameId], def = GM.ENG[sess.gameId];
     if (!g || !def) { $('lobbyMsg').textContent = 'Jeu introuvable, recharge la page.'; return; }
-    fixTeams();
+    fixTeams(); habiller(true);
     const cfg = GM.gameConfig(g, st);
     if (cfg.teams && sess.seats.length > 1 && new Set(sess.seats.map((s) => s.team)).size < 2) { $('lobbyMsg').textContent = 'Il faut au moins un joueur dans deux équipes différentes.'; return; }
     const non = GM.Perso.refus(g, st, sess.seats.length); if (non) { $('lobbyMsg').textContent = non; return; }
@@ -1024,8 +1028,8 @@
         const label = s.kind === 'open' ? 'Place libre (bot)' : s.kind === 'bot' ? `🤖 ${esc(s.name)}${s.lv && !edit ? ` <span class="badge">${{ easy: 'facile', normal: 'moyen', hard: 'difficile' }[s.lv] || ''}</span>` : ''}` : `${esc(s.name)} <span class="badge">écran de l’hôte</span>`;
         body = `<span class="nm">${label}</span>` + (edit ? seatKindSelect(i, s) : '');
       }
-      const pers = generic && game && game.persos ? (s.kind === 'member' ? (room.members.find((x) => x.id === s.id) || {}).perso : s.perso) : null;
-      li.innerHTML = `${pers ? (edit && s.kind === 'local' ? `<button type="button" class="sym pers" data-pl="${i}" aria-label="Changer son personnage"><img src="${GM.Belek.img(pers)}" alt=""></button>` : `<span class="sym pers"><img src="${GM.Belek.img(pers)}" alt="${esc(GM.Belek.nomPerso(pers))}"></span>`) : `<span class="sym" aria-hidden="true">${generic ? (s.kind === 'member' ? esc(s.skin || '🙂') : '🤖') : SYM[i]}</span>`}${body}` + (T && edit ? `<select class="seat-team" data-seat="${i}" aria-label="Équipe">${T.map((t, k) => `<option value="${k}" ${k === s.team ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>` : '');
+      const SP = generic ? serie(game) : null, pers = SP ? (s.kind === 'member' ? (room.members.find((x) => x.id === s.id) || {}).perso : s.perso) : null;
+      li.innerHTML = `${pers ? (edit && s.kind === 'local' ? `<button type="button" class="sym pers" data-pl="${i}" aria-label="Changer son personnage"><img src="${SP.img(pers)}" alt=""></button>` : `<span class="sym pers"><img src="${SP.img(pers)}" alt="${esc(SP.nomPerso(pers))}"></span>`) : `<span class="sym" aria-hidden="true">${generic ? (s.kind === 'member' ? esc(s.skin || '🙂') : '🤖') : SYM[i]}</span>`}${body}` + (T && edit ? `<select class="seat-team" data-seat="${i}" aria-label="Équipe">${T.map((t, k) => `<option value="${k}" ${k === s.team ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>` : '');
       if (edit && (s.kind === 'member' || T)) { li.draggable = true; li.dataset.member = s.kind === 'member' ? s.id : '#' + i; }
       ol.append(li);
     });
@@ -1242,7 +1246,7 @@
     sess = { kind: 'client', code, gameId: null, room: null, myId: null, myIdx: -1, view: null, net: null, phase: 'connecting', chat: [] };
     const mySess = sess;
     let opened = false;
-    sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, skin: ME.skin, perso: monPerso(), cid: ME.cid }, {
+    sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, skin: ME.skin, perso: mesVoeux(), cid: ME.cid }, {
       onOpen() { opened = true; },
       onData(m) { if (sess === mySess && m) clientOnData(m); },
       onClose() { if (sess === mySess) backToMenu(sess.kicked ? sess.kicked : 'La connexion avec l’hôte est coupée.'); },
@@ -1263,7 +1267,7 @@
 
   function sendPassword() {
     if (!sess || sess.kind !== 'client') return;
-    sess.net.send({ t: 'hello', name: ME.name, color: ME.color, skin: ME.skin, perso: monPerso(), cid: ME.cid, password: $('joinPass').value });
+    sess.net.send({ t: 'hello', name: ME.name, color: ME.color, skin: ME.skin, perso: mesVoeux(), cid: ME.cid, password: $('joinPass').value });
     setMsg('Vérification…');
   }
 
@@ -1276,7 +1280,7 @@
     return o;
   }
 
-  const cleanPlayers = (l) => l.slice(0, 40).map((p) => ({ name: cleanName(p && p.name, '?'), color: cleanColor(p && p.color, '#888888'), skin: cleanSkin(p && p.skin), team: Math.max(0, Math.min(9, (p && p.team) | 0)), type: p && p.type === 'bot' ? 'bot' : 'online', out: !!(p && p.out) }));
+  const cleanPlayers = (l) => l.slice(0, 40).map((p) => ({ name: cleanName(p && p.name, '?'), color: cleanColor(p && p.color, '#888888'), skin: cleanSkin(p && p.skin), team: Math.max(0, Math.min(9, (p && p.team) | 0)), type: p && p.type === 'bot' ? 'bot' : 'online', out: !!(p && p.out), perso: p && serieDe(p.perso) ? p.perso : undefined }));
 
   function clientOnData(m) {
     if (!m || typeof m !== 'object') return;

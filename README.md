@@ -2,9 +2,9 @@
 
 Quarante-six jeux multijoueurs dans le navigateur, sans installation ni compte : entre amis, avec des inconnus ou contre des bots.
 
-**Jouer :** https://shadoow111.github.io/morpion-gravite/
+**Jouer :** https://shadoow111.github.io/multijeux/
 
-**Appli Android :** [multijeux.apk](https://shadoow111.github.io/morpion-gravite/app/multijeux.apk) (Android 8 ou plus). Elle affiche le site en plein écran : chaque mise à jour du site arrive toute seule dans l'appli.
+**Appli Android :** [multijeux.apk](https://shadoow111.github.io/multijeux/app/multijeux.apk) (Android 8 ou plus). Elle affiche le site en plein écran : chaque mise à jour du site arrive toute seule dans l'appli.
 
 ## Deux façons de jouer
 
@@ -26,6 +26,8 @@ Troisième fournée : Le Téléphone Dessiné, Sur la Même Longueur, Le Grand B
 Ensuite quatre jeux de société : Loup-garou (4 à 18 joueurs, 28 cartes décrites ; l'hôte les fait glisser entre « En jeu » et « Pas en jeu », composition conseillée selon le nombre de joueurs, points de règle discutés en réglages), Love Letter (autour d'une table, la carte se pioche), Codenames (1 289 mots) et Time's Up (trois manches ; à distance avec un pantin ou en vocal, ou côte à côte dans la même pièce). La barre de recherche de l'accueil retrouve un jeu malgré une faute de frappe.
 
 À jouer seul aussi : contre-la-montre du Grand Prix du Salon (fantôme du meilleur tour, classement derrière le bouton podium) et problèmes d'échecs (mats en 1, 2 ou 3 coups). Au Pictionnary, au Pendu et au Petit Bac, l'hôte peut écrire ses mots ou ses catégories.
+
+Dans Riposte, chacun choisit sa tenue dans le salon (16, une différente par joueur). Tenues : `js/jeux/riposte-skins.js` ; leurs images se refont avec `node tests/tenues.js`.
 
 L’accueil se filtre par catégorie (action, réflexion, soirée, à deux…).
 
@@ -103,6 +105,6 @@ Le classement des karts (`js/records.js`) n'est stocké sur aucun serveur : les 
 [PolyForm Noncommercial 1.0.0](LICENSE.md) : tu peux utiliser MultiJeux pour toi, le partager et le modifier gratuitement, à deux conditions.
 
 - **Aucun usage commercial** : ni vente, ni publicité, ni intégration dans un produit ou un service payant.
-- **Toujours me créditer** : garde le fichier de licence et la mention « MultiJeux, créé par Shadoow111 » avec un lien vers https://github.com/Shadoow111/morpion-gravite, même dans une version modifiée.
+- **Toujours me créditer** : garde le fichier de licence et la mention « MultiJeux, créé par Shadoow111 » avec un lien vers https://github.com/Shadoow111/multijeux, même dans une version modifiée.
 
 Les composants d'autres auteurs gardent leur propre licence, indiquée dans le même fichier. Pour un autre usage, demande-moi d'abord.

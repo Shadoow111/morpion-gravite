@@ -121,7 +121,7 @@
     }
     removePlayer(i, why) { const p = this.players[i]; if (!p || p.out) return; p.out = true; p.k = 0; this.plv++; this.g.say(`${p.name} ${why || 'quitte la partie'}`); this.g.drop(i); const l = this.g.active(); if (l.length < 2 && this.players.length > 1 && !this.g.over) this.g.finish(); }
     toBot(i) { this.players[i].type = 'bot'; this.players[i].k = 0; this.plv++; }
-    publicPlayers() { return this.players.map((p) => ({ name: p.name, color: p.color, skin: p.skin, team: p.team, type: p.type, out: p.out })); }
+    publicPlayers() { return this.players.map((p) => ({ name: p.name, color: p.color, skin: p.skin, team: p.team, type: p.type, out: p.out, perso: p.perso })); }
     snapshot(i) {
       const g = this.g;
       return { q: this.seq, g: g.view(i), sc: g.sc, inf: g.info, tu: g.turn, ov: g.over, cd: Math.ceil(this.cd), fx: this.fx, ms: this.ms, out: this.players.map((p) => (p.out ? 1 : 0)) };
