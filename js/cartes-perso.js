@@ -222,8 +222,8 @@
 
   /** Lit le texte d'un fichier. Renvoie { carte } ou { erreur }. */
   function lire(texte, jeu) {
-    let d = null; try { d = JSON.parse(texte); } catch (e) { return { erreur: 'Ce fichier n’est pas une carte MultiJeux.' }; }
-    if (!d || d.multijeux !== 'carte' || !Object.prototype.hasOwnProperty.call(SCH, d.jeu)) return { erreur: 'Ce fichier n’est pas une carte MultiJeux.' }; if (jeu && d.jeu !== jeu) return { erreur: `Cette carte est faite pour ${GM.GAME_BY_ID[d.jeu].nom}.` };
+    let d = null; try { d = JSON.parse(texte); } catch (e) { return { erreur: 'Ce fichier n’est pas une carte Kijou.' }; }
+    if (!d || d.multijeux !== 'carte' || !Object.prototype.hasOwnProperty.call(SCH, d.jeu)) return { erreur: 'Ce fichier n’est pas une carte Kijou.' }; if (jeu && d.jeu !== jeu) return { erreur: `Cette carte est faite pour ${GM.GAME_BY_ID[d.jeu].nom}.` };
     const c = nettoyer(d.jeu, d); return c ? { carte: c } : { erreur: 'Carte abîmée : impossible de la lire.' };
   }
   const ko = (c) => etat(c).filter((r) => !r.ok);

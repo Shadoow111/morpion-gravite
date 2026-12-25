@@ -29,7 +29,7 @@ import org.json.JSONObject;
  * Seule cette adresse est contactée, rien n'y est envoyé. Android refuse de lui-même un fichier signé avec une autre clé.
  */
 final class MiseAJour {
-  static final String BASE = "https://shadoow111.github.io/multijeux/app/", APK = "multijeux.apk";
+  static final String BASE = "https://shadoow111.github.io/kijou/app/", APK = "kijou.apk";
   private static final int MAX = 80 << 20;
   interface Suivi { void dire(JSONObject o); }
 

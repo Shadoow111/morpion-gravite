@@ -4,14 +4,14 @@ set -euo pipefail
 . android/emulateur.sh
 vivante() { adb shell pidof fr.multijeux > /dev/null && echo "ok   $1" || { echo "RATÉ $1"; exit 1; }; }
 trap 'adb logcat -d > captures/journal.txt || true' EXIT
-adb install app/multijeux.apk
+adb install app/kijou.apk
 adb shell dumpsys package com.google.android.webview | grep -m1 versionName || true
 adb shell am start -W -n fr.multijeux/.Jeu; sleep 25; vivante "ouverture"; cap 1-accueil
 # Un jeu, repéré sur l'écran (Pixel 6 : 1080 x 2400)
 adb shell input swipe 540 1900 540 900 400; sleep 3; cap 2-defile
 adb shell input tap 540 1300; sleep 6; cap 3-jeu; sleep 25; cap 4-jeu; vivante "jeu"
 adb shell input keyevent BACK; sleep 1; vivante "un seul retour ne quitte pas"; cap 5-retour
-adb shell am force-stop fr.multijeux; adb shell am start -W -a android.intent.action.VIEW -d "https://shadoow111.github.io/multijeux/?join=ABCDE" fr.multijeux; sleep 12; vivante "lien d'invitation"; cap 6-lien
+adb shell am force-stop fr.multijeux; adb shell am start -W -a android.intent.action.VIEW -d "https://shadoow111.github.io/kijou/?join=ABCDE" fr.multijeux; sleep 12; vivante "lien d'invitation"; cap 6-lien
 adb shell am force-stop fr.multijeux; adb shell svc wifi disable; adb shell svc data disable; sleep 5
 adb shell am start -W -n fr.multijeux/.Jeu; sleep 12; vivante "hors ligne"; cap 7-hors-ligne
 # Partie hors ligne contre des bots

@@ -4,11 +4,11 @@
 set -euo pipefail
 . android/emulateur.sh
 M=$(mktemp -d); cp -r android "$M/"; mkdir "$M/app"
-sed -i 's#"https://shadoow111.github.io/multijeux/app/"#"http://10.0.2.2:8123/"#' "$M/android/src/fr/multijeux/MiseAJour.java"; grep -q 10.0.2.2 "$M/android/src/fr/multijeux/MiseAJour.java"
+sed -i 's#"https://shadoow111.github.io/kijou/app/"#"http://10.0.2.2:8123/"#' "$M/android/src/fr/multijeux/MiseAJour.java"; grep -q 10.0.2.2 "$M/android/src/fr/multijeux/MiseAJour.java"
 sed -i 's/usesCleartextTraffic="false"/usesCleartextTraffic="true"/' "$M/android/AndroidManifest.xml"
 echo essai-essai > "$M/pw"; keytool -genkeypair -keystore "$M/cle.jks" -alias multijeux -keyalg RSA -keysize 2048 -dname CN=Essai -storepass essai-essai -keypass essai-essai 2> /dev/null
 export CLE="$M/cle.jks" MOT_DE_PASSE="$M/pw"
-bash "$M/android/construire.sh" 1 > /dev/null; cp "$M/app/multijeux.apk" "$M/v1.apk"; bash "$M/android/construire.sh" 2 > /dev/null
+bash "$M/android/construire.sh" 1 > /dev/null; cp "$M/app/kijou.apk" "$M/v1.apk"; bash "$M/android/construire.sh" 2 > /dev/null
 (cd "$M/app" && exec python3 -m http.server 8123 > /dev/null 2>&1) &
 trap 'adb logcat -d > captures/journal.txt || true; kill %1 %2 2> /dev/null || true' EXIT
 version() { adb shell dumpsys package fr.multijeux | grep -o 'versionCode=[0-9]*' | head -1; }

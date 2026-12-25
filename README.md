@@ -1,10 +1,10 @@
-# MultiJeux
+# Kijou
 
 Quarante-six jeux multijoueurs dans le navigateur, sans installation ni compte : entre amis, avec des inconnus ou contre des bots.
 
-**Jouer :** https://shadoow111.github.io/multijeux/
+**Jouer :** https://shadoow111.github.io/kijou/
 
-**Appli Android :** [multijeux.apk](https://shadoow111.github.io/multijeux/app/multijeux.apk) (Android 8 ou plus). Elle affiche le site en plein écran : chaque mise à jour du site arrive toute seule dans l'appli.
+**Appli Android :** [kijou.apk](https://shadoow111.github.io/kijou/app/kijou.apk) (Android 8 ou plus). Elle affiche le site en plein écran : chaque mise à jour du site arrive toute seule dans l'appli.
 
 ## Deux façons de jouer
 
@@ -108,7 +108,7 @@ Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:
 
 ## Appli Android
 
-`android/construire.sh <version>` fabrique et signe `app/multijeux.apk` et écrit `app/version.txt`, `app/version.json`, que l'appli consulte pour proposer et installer une nouvelle enveloppe (nouveautés dans `android/nouveautes.txt`). À relancer seulement si le dossier `android/` change. Essai dans un émulateur : `gh workflow run essai-appli.yml`.
+`android/construire.sh <version>` fabrique et signe `app/kijou.apk` et écrit `app/version.txt`, `app/version.json`, que l'appli consulte pour proposer et installer une nouvelle enveloppe (nouveautés dans `android/nouveautes.txt`). À relancer seulement si le dossier `android/` change. Essai dans un émulateur : `gh workflow run essai-appli.yml`.
 
 ## Technique
 
@@ -118,9 +118,9 @@ Le classement des karts (`js/records.js`) n'est stocké sur aucun serveur : les 
 
 ## Licence
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md) : tu peux utiliser MultiJeux pour toi, le partager et le modifier gratuitement, à deux conditions.
+[PolyForm Noncommercial 1.0.0](LICENSE.md) : tu peux utiliser Kijou pour toi, le partager et le modifier gratuitement, à deux conditions.
 
 - **Aucun usage commercial** : ni vente, ni publicité, ni intégration dans un produit ou un service payant.
-- **Toujours me créditer** : garde le fichier de licence et la mention « MultiJeux, créé par Shadoow111 » avec un lien vers https://github.com/Shadoow111/multijeux, même dans une version modifiée.
+- **Toujours me créditer** : garde le fichier de licence et la mention « Kijou, créé par Shadoow111 » avec un lien vers https://github.com/Shadoow111/kijou, même dans une version modifiée.
 
 Les composants d'autres auteurs gardent leur propre licence, indiquée dans le même fichier. Pour un autre usage, demande-moi d'abord.

@@ -4,12 +4,12 @@
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <!-- mise à jour intégrée : proposer l'installation, toujours confirmée par Android -->
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-  <application android:label="MultiJeux" android:icon="@mipmap/icone" android:theme="@style/Plein" android:allowBackup="true" android:hardwareAccelerated="true" android:usesCleartextTraffic="false">
+  <application android:label="Kijou" android:icon="@mipmap/icone" android:theme="@style/Plein" android:allowBackup="true" android:hardwareAccelerated="true" android:usesCleartextTraffic="false">
     <activity android:name=".Jeu" android:exported="true" android:launchMode="singleTask" android:screenOrientation="fullUser" android:windowSoftInputMode="adjustResize"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/>
-        <data android:scheme="https" android:host="shadoow111.github.io" android:pathPrefix="/multijeux"/></intent-filter>
+        <data android:scheme="https" android:host="shadoow111.github.io" android:pathPrefix="/kijou"/></intent-filter>
     </activity>
     <receiver android:name=".RetourInstallation" android:exported="false"/>
   </application>

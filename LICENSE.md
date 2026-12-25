@@ -1,6 +1,6 @@
-Required Notice: Copyright 2026 Shadoow111 (https://github.com/Shadoow111/multijeux)
+Required Notice: Copyright 2026 Shadoow111 (https://github.com/Shadoow111/kijou)
 
-Required Notice: MultiJeux, créé par Shadoow111 / MultiJeux, created by Shadoow111
+Required Notice: Kijou, créé par Shadoow111 / Kijou, created by Shadoow111
 
 # PolyForm Noncommercial License 1.0.0
 

@@ -1,8 +1,8 @@
 {
- "version": 3,
+ "version": 4,
  "octets": 21027,
- "sha256": "41e691dc631f631534bde555b6e9a68e8fde24b967135086a326df6dfb5d7a0b",
+ "sha256": "316fb947f36804700cf18fe3b9b592dbcd30569cc2369bcf1f43e7572511643f",
  "nouveautes": [
-  "Nouvelle adresse du site : shadoow111.github.io/multijeux"
+  "MultiJeux s’appelle maintenant Kijou, à l’adresse shadoow111.github.io/kijou"
  ]
 }
