@@ -60,25 +60,20 @@
     theme: { bg: '#05030a', fg: '#ffffff', ac: '#ffd23f', panel: 'rgba(26,11,46,.92)', font: "'Press Start 2P',monospace", gfont: 'Press+Start+2P', rad: '0px' },
     client(C) {
       let t = 0; const S = 32, F = "'Press Start 2P',monospace";
-      /* Sprites en gros pixels, propres à ce jeu (vus de face, 12 × 12). X = robe, o = rose, w = œil, k = noir. */
-      const SOURIS = ['.XX......XX.', 'XooX....XooX', 'XooX....XooX', '.XXXXXXXXXX.', '.XXXXXXXXXX.', 'XXwwXXXXwwXX', 'XXwwXXXXwwXX', 'XXXXXooXXXXX', '.XXXXooXXXX.', '..XXXwwXXX..', '...XXXXXX...', '..oo....oo..'];
-      /* Chats : toujours ce rond jaune (21 × 22, demandé tel quel), sans couleur ni chapeau de joueur. j = jaune, k = noir, w = blanc. */
-      const CHAT = ['........kkkkkk.......', '......kkjjjjjjkk.....', '....kkjjjjjjjjjjkk...', '...kjjjjjjjjjjjjjjk..', '..kjjjjjjjjkwjjjjjjk.', '..kjjjjjjjkkwwjjjjjk.', '.kjjjjjjjjkkkkjjjjjjk', '.kjjjjjjjjkkkkjjjjjjk', 'kjjjjjjjjjjkkjjjjjkk.', 'kjjjjjjjjjjjjjjjkk...', 'kjjjjjjjjjjjjjkk.....', 'kjjjjjjjjjjjkk.......', 'kjjjjjjjjjkk.........', 'kjjjjjjjjjjkk........', '.kjjjjjjjjjjjkk......', '.kjjjjjjjjjjjjjkk....', '..kjjjjjjjjjjjjjjkk..', '..kjjjjjjjjjjjjjjjjk.', '...kjjjjjjjjjjjjjjk..', '....kkjjjjjjjjjjkk...', '......kkjjjjjjkk.....', '........kkkkkk.......'];
+      /* Souris : toujours ce rond jaune (21 × 22, demandé tel quel), sans couleur ni chapeau de joueur. j = jaune, k = noir, w = blanc. */
+      const ROND = ['........kkkkkk.......', '......kkjjjjjjkk.....', '....kkjjjjjjjjjjkk...', '...kjjjjjjjjjjjjjjk..', '..kjjjjjjjjkwjjjjjjk.', '..kjjjjjjjkkwwjjjjjk.', '.kjjjjjjjjkkkkjjjjjjk', '.kjjjjjjjjkkkkjjjjjjk', 'kjjjjjjjjjjkkjjjjjkk.', 'kjjjjjjjjjjjjjjjkk...', 'kjjjjjjjjjjjjjkk.....', 'kjjjjjjjjjjjkk.......', 'kjjjjjjjjjkk.........', 'kjjjjjjjjjjkk........', '.kjjjjjjjjjjjkk......', '.kjjjjjjjjjjjjjkk....', '..kjjjjjjjjjjjjjjkk..', '..kjjjjjjjjjjjjjjjjk.', '...kjjjjjjjjjjjjjjk..', '....kkjjjjjjjjjjkk...', '......kkjjjjjjkk.....', '........kkkkkk.......'];
       const rond = document.createElement('canvas'); rond.width = 21 * 4; rond.height = 22 * 4;
-      { const q = rond.getContext('2d'); CHAT.forEach((l, y) => [...l].forEach((p, x) => { if (p === '.') return; q.fillStyle = p === 'j' ? '#ffed5d' : p === 'k' ? '#000' : '#fff'; q.fillRect(x * 4, y * 4, 4, 4); })); }
-      /** Tourné vers sa direction de marche ; apeuré, il tremble dans un halo rose qui clignote à la fin du piment. */
-      const chat = (c, d, peur, halo) => {
-        if (peur) c.translate(Math.sin(t * 45) * 1.2, 0);
-        if (halo) { c.fillStyle = 'rgba(255,61,110,.55)'; U.circ(c, 0, 0, 18); c.fill(); }
-        if (d === 2) c.scale(-1, 1); else if (d < 2) c.rotate(d ? Math.PI / 2 : -Math.PI / 2);
-        c.drawImage(rond, -14, -14.7, 28, 29.4);
-      };
-      const sprite = (c, map, col, fx, fy) => {
-        const u = 2.4, o = -6 * u;
-        for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { const p = map[y][x]; if (p === '.') continue; c.fillStyle = p === 'X' ? col : p === 'o' ? '#ff8fc8' : p === 'k' ? '#0a0612' : '#fff'; c.fillRect(o + x * u, o + y * u, u + 0.3, u + 0.3); }
-        // pupilles tournées vers la direction de marche
-        c.fillStyle = '#0a0612'; for (const x of [2, 8]) c.fillRect(o + (x + (fx > 0 ? 1 : 0)) * u, o + (fy > 0 ? 6 : 5) * u, u, u);
-      };
+      { const q = rond.getContext('2d'); ROND.forEach((l, y) => [...l].forEach((p, x) => { if (p === '.') return; q.fillStyle = p === 'j' ? '#ffed5d' : p === 'k' ? '#000' : '#fff'; q.fillRect(x * 4, y * 4, 4, 4); })); }
+      const souris = (c, d) => { c.save(); if (d === 2) c.scale(-1, 1); else if (d < 2) c.rotate(d ? Math.PI / 2 : -Math.PI / 2); c.drawImage(rond, -14, -14.7, 28, 29.4); c.restore(); };
+      /* Chats : fantômes (14 × 14, demandés tels quels) à la couleur du joueur, les yeux vers la direction de marche. Une image par couleur et direction. */
+      const CORPS = ['.....XXXX.....', '...XXXXXXXX...', '..XXXXXXXXXX..', '.XXXXXXXXXXXX.', '.XXXXXXXXXXXX.', '.XXXXXXXXXXXX.', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XX.XXX..XXX.XX', 'X...XX..XX...X'], faits = {};
+      const fantome = (col, d) => faits[col + d] || (faits[col + d] = (() => {
+        const v = document.createElement('canvas'), q = v.getContext('2d'); v.width = v.height = 14 * 6; const R = (f, x, y, l, h) => { q.fillStyle = f; q.fillRect(x * 6, y * 6, l * 6, h * 6); };
+        CORPS.forEach((l, y) => [...l].forEach((p, x) => { if (p === 'X') R(col, x, y, 1, 1); })); const ox = [2, 2, 1, 3][d], oy = [2, 4, 3, 3][d], [px, py] = [[1, 0], [1, 3], [0, 2], [2, 2]][d];
+        for (const x of [ox, ox + 6]) { R('#f1f1f1', x + 1, oy, 2, 5); R('#f1f1f1', x, oy + 1, 4, 3); R('#0a1ee6', x + px, oy + py, 2, 2); } return v;
+      })());
+      /** Apeuré : il tremble et vire au bleu foncé, puis clignote quand le piment s'épuise. */
+      const chat = (c, d, col, peur, bleu) => { const x = peur ? Math.sin(t * 45) * 1.2 : 0; c.drawImage(fantome(bleu ? '#2f3fa8' : col, d), -14 + x, -14, 28, 28); };
       return {
         draw(c, w, h, g, dt) {
           t += dt; const { W, H } = g; c.fillStyle = '#05030a'; c.fillRect(0, 0, w, h); C.fit(c, W * S, H * S);
@@ -97,7 +92,7 @@
             c.save(); c.translate(x, y); c.scale(big, big);
             if (a.i === C.me) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(-16, -16, 32, 32); }
             let hn = y - 22;
-            if (a.m) { sprite(c, SOURIS, P.color, DX[a.d], DY[a.d]); const ch = GM.Skins.de('chapeau', P); GM.Skins.chapeau(c, ch, 0, -4, 13, P.color); hn -= GM.Skins.haut(ch, 13) * big; } else chat(c, a.d, peur, peur && (g.w > 1.5 || t * 6 % 2 < 1));
+            if (a.m) souris(c, a.d); else { chat(c, a.d, P.color, peur, peur && (g.w > 1.5 || t * 6 % 2 < 1)); const ch = GM.Skins.de('chapeau', P); GM.Skins.chapeau(c, ch, 0, -4, 13, P.color); hn -= GM.Skins.haut(ch, 13); }
             c.restore();
             c.font = '8px ' + F; c.textAlign = 'center'; c.strokeStyle = '#05030a'; c.lineWidth = 4; c.strokeText(P.name, x, hn); c.fillStyle = '#fff'; c.fillText(P.name, x, hn);
           }
