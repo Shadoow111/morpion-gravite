@@ -9,7 +9,7 @@
       this.config = JSON.parse(JSON.stringify(config));
       const c = this.config;
       this.world = new GM.World(c.cols, c.rows, { gravity: c.gravity || 28, friction: c.friction != null ? c.friction : 0.3 });
-      this.world.shieldFactor = (owner) => (owner >= 0 && this.players[owner] && this.players[owner].shield > 0 ? 0.3 : 1);
+      this.lier();
       this.players = c.players.map((p, i) => ({
         idx: i, name: p.name, color: p.color, type: p.type, lv: p.lv, sym: p.sym != null ? p.sym : i, inv: [], shield: 0, skip: false, out: false, pending: {},
       }));
@@ -41,6 +41,7 @@
       this.startTurn();
     }
 
+    lier() { this.world.shieldFactor = (owner) => (owner >= 0 && this.players[owner] && this.players[owner].shield > 0 ? 0.3 : 1); }
     get cur() { return this.players[this.turn]; }
     say(text) { this.msgs.push({ seq: ++this.msgSeq, text }); if (this.msgs.length > 12) this.msgs.shift(); this.dirty = true; }
     emit(kind, data) { this.fx.push(Object.assign({ seq: ++this.fxSeq, kind }, data)); if (this.fx.length > 40) this.fx.shift(); }

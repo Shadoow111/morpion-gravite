@@ -17,7 +17,7 @@ const ok = (c, t) => { console.log((c ? 'ok   ' : 'RATÉ ') + t); if (!c) proces
       ok(await wait(B, () => GM.Arcade.state && GM.Arcade.state.last), 'B reçoit la partie');
       const C = await open('Cléo'); await C.waitForTimeout(1500); await C.click(`[data-game="${g}"] .gplay`); ok(await wait(C, () => !document.getElementById('lobby').hidden), 'C ouvre une autre salle, la première étant en jeu');
       await C.click('#lobbySolo'); ok(await vis(C, 'arcade'), 'C joue tout de suite avec des bots');
-      await A.close(); ok(await wait(B, () => !document.getElementById('lobby').hidden), 'l’hôte part : B est replacé dans un salon');
+      await A.close(); ok(await wait(B, () => window.JEU && !document.getElementById('arcade').hidden), 'l’hôte part : B reprend la partie');
     } else if (what === 'camps') {
       // chacun choisit son camp dans une partie publique, sans hôte : node tests/reseau.js camps <jeu> <camp de A> <camp de B>
       const [g = 'cache', ca = '1', cb = '1'] = games, camp = (p, n) => p.evaluate((x) => { const s = GM.Arcade.state; return s.C.P[s.C.me].team === x; }, +n), enJeu = (p) => wait(p, () => GM.Arcade.state && GM.Arcade.state.C.me >= 0 && !document.getElementById("arcade").hidden);

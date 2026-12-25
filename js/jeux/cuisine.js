@@ -154,6 +154,8 @@
       const l = this.S.N.gens; if (!l) return; for (const g of this.gens) { g.x += g.vx * dt; g.y += g.vy * dt; } this.gens = this.gens.filter((g) => g.x > -1.5 && g.x < W + 1.5 && g.y > -1.5 && g.y < H + 1.5);
       if ((this.passe -= dt) <= 0 && this.gens.length < 7) { this.passe = U.rnd(1.3, 3.2) / Math.max(1, l.length * 0.7); const f = U.pick(l), v = U.rnd(1.5, 2.3) * f.s, h = f.y !== undefined; this.gens.push({ i: (this.ng = (this.ng || 0) + 1), x: h ? (f.s > 0 ? -1 : W + 1) : f.x, y: h ? f.y : f.s > 0 ? -1 : H + 1, vx: h ? v : 0, vy: h ? 0 : v, c: U.int(0, 5) }); }
     }
+    /** Partie rouverte ailleurs : la salle se recalcule. */
+    refaire() { this.S = salle(this.n, !!this.ouvre); }
     drop(i) { const s = this.s[i]; s.h = null; if (this.S.nc > 1 && !this.ouvre) { const z = new Set(this.active().map((j) => this.zone(this.s[j]))); if (z.size < this.S.nc) { this.ouvre = true; this.S = salle(this.n, true); for (const k in this.on) if (!this.S.par.has(+k)) delete this.on[k]; this.say('La porte s’ouvre : quelqu’un manque de l’autre côté'); } } }
     view() {
       return { n: this.n, o: this.ouvre ? 1 : 0, ph: this.ph, k: this.k, nb: this.nb, tm: Math.max(0, Math.ceil(this.tm)), pts: this.pts, buts: this.buts, et: this.etoiles, sv: this.servies, ra: this.ratees, po: [U.r1(pontOuvert('=', this.tn)), U.r1(pontOuvert('#', this.tn))], g: this.gens.map((g) => ({ i: g.i, x: U.r2(g.x), y: U.r2(g.y), c: g.c, s: Math.sign(g.vx || g.vy), h: g.vx ? 1 : 0 })),

@@ -84,7 +84,8 @@
       const api = {
         peer: null, conn: null, signaled: false, closed: false,
         send(msg) { try { if (api.conn && api.conn.open) api.conn.send(msg); } catch (e) { /* ignore */ } },
-        close() { api.closed = true; try { if (api.peer) api.peer.destroy(); } catch (e) { /* ignore */ } },
+        /** Départ voulu : on prévient l'hôte, pour qu'il n'attende pas un retour. */
+        close(muet) { if (api.closed) return; api.closed = true; const fin = () => { try { if (api.peer) api.peer.destroy(); } catch (e) { /* ignore */ } }; if (muet || !api.conn || !api.conn.open) return fin(); try { api.conn.send({ t: 'bye' }); } catch (e) { /* ignore */ } setTimeout(fin, 250); },
       };
       iceServers().then((servers) => {
       if (api.closed) return;
@@ -95,10 +96,10 @@
         api.conn = conn;
         // L'hôte donne signe de vie toutes les 3 s : silence prolongé = il est parti, même sans message de fermeture
         let heard = 0, over = false;
-        const lost = () => { if (over) return; over = true; clearInterval(watch); if (h.onClose) h.onClose(); };
+        const lost = () => { if (over || api.closed) return; over = true; clearInterval(watch); if (h.onClose) h.onClose(); };
         const watch = setInterval(() => { if (api.closed) clearInterval(watch); else if (heard && Date.now() - heard > 12000) lost(); }, 1000);
         conn.on('open', () => { heard = Date.now(); conn.send(Object.assign({ t: 'hello' }, hello)); h.onOpen && h.onOpen(api); });
-        conn.on('data', (m) => { heard = Date.now(); if (m && m.t === 'ping') return; h.onData && h.onData(m); });
+        conn.on('data', (m) => { heard = Date.now(); if (api.closed || (m && m.t === 'ping')) return; h.onData && h.onData(m); });
         conn.on('close', lost);
         conn.on('error', lost);
       });

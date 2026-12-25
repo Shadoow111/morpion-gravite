@@ -121,6 +121,8 @@
     }
     removePlayer(i, why) { const p = this.players[i]; if (!p || p.out) return; p.out = true; p.k = 0; this.plv++; this.g.say(`${p.name} ${why || 'quitte la partie'}`); this.g.drop(i); const l = this.g.active(); if (l.length < 2 && this.players.length > 1 && !this.g.over) this.g.finish(); }
     toBot(i) { this.players[i].type = 'bot'; this.players[i].k = 0; this.plv++; }
+    /** Le joueur reprend la place que tenait un bot. */
+    revient(i, type) { const p = this.players[i]; p.type = type || 'online'; p.k = 0; p.m = null; this.plv++; }
     publicPlayers() { return this.players.map((p) => ({ name: p.name, color: p.color, skin: p.skin, team: p.team, type: p.type, out: p.out, perso: p.perso })); }
     snapshot(i) {
       const g = this.g;

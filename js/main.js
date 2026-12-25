@@ -82,7 +82,8 @@
 
   function endSession() {
     if (sess && sess.net) sess.net.close();
-    sess = null; if (morpRj) finMorp(true); morpRec = null;
+    if (sess && sess.kind === 'host') sessionStorage.removeItem(CLE_HOTE);
+    sess = null; voile(); if (morpRj) finMorp(true); morpRec = null;
     $('over').hidden = true;
     GM.Arcade.close();
     closeModal();
@@ -112,29 +113,31 @@
     $('passBtn').onclick = sendPassword;
     $('joinPass').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); sendPassword(); } };
     const q = new URLSearchParams(location.search).get('join');
+    if (reprendreHote(q && q.toUpperCase())) return;
     if (q) { $('joinCode').value = q.toUpperCase(); joinRoom(q); }
   }
 
   /* ================= Hôte ================= */
   /** Ouvre une partie dont cet écran est l'hôte. o : { pub, code, game } */
+  const hoteNeuf = (o) => ({
+    kind: 'host', phase: 'lobby', net: null, offline: false, code: null, password: '', pub: !!o.pub,
+    settings: {}, opt: { vote: false, salon: false },
+    members: [{ id: 'host', cid: ME.cid, tab: TAB, name: ME.name, color: ME.color, skin: ME.skin, voeux: mesVoeux(), isHost: true, manualSpec: false }],
+    seats: [], conns: new Map(), pending: new Set(), bans: new Set(), nextId: 1, seatMap: {}, absents: [],
+    game: null, view: null, chat: [], mutedKeys: new Set(), solo: new Set(), cdAt: 0, gameId: null,
+  });
   function openSession(o) {
     o = o || {};
     readName();
     endSession();
     setMsg('');
-    sess = {
-      kind: 'host', phase: 'lobby', net: null, offline: false, code: null, password: '', pub: !!o.pub,
-      settings: {},
-      members: [{ id: 'host', name: ME.name, color: ME.color, skin: ME.skin, voeux: mesVoeux(), isHost: true, manualSpec: false }],
-      seats: [], conns: new Map(), pending: new Set(), bans: new Set(), nextId: 1, seatMap: {},
-      game: null, view: null, chat: [], mutedKeys: new Set(), solo: new Set(), cdAt: 0, gameId: null,
-    };
+    sess = hoteNeuf(o);
     if (o.game) chooseGame(o.game); else show('hub');
     if (o.seul || !GM.Net.available()) { sess.offline = true; refresh(); return; }
     const mySess = sess;
     GM.Net.host({
       code: o.code,
-      onTaken() { if (sess === mySess) setTimeout(() => { if (sess === mySess) if (o.stuck) tryPublic(o.game, o.n + 1, true); else tryPublic(o.game, o.n, true, true); }, 400); }, // code réservé mais injoignable deux fois de suite : salle fantôme, on passe à la suivante
+      onTaken() { if (sess === mySess && mySess.net) return perdreHote(); if (sess === mySess) setTimeout(() => { if (sess === mySess) if (o.stuck) tryPublic(o.game, o.n + 1, true); else tryPublic(o.game, o.n, true, true); }, 400); }, // code réservé mais injoignable deux fois de suite : salle fantôme, on passe à la suivante
       onOpen(api) {
         if (sess !== mySess) return api.close();
         sess.net = api;
@@ -225,12 +228,10 @@
     const code = `PUB-${game.id.toUpperCase()}-${n}`;
     sess = { kind: 'client', pub: true, code, room: null, myId: null, myIdx: -1, view: null, net: null, phase: 'connecting', chat: [], gameId: game.id, next: () => tryPublic(game, n + 1, true) };
     const mySess = sess;
-    sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, skin: ME.skin, perso: mesVoeux(), cid: ME.cid }, {
+    sess.net = GM.Net.join(code, bonjour(), {
       onData(m) { if (sess === mySess && m) clientOnData(m); },
       onClose() {
-        if (sess !== mySess) return;
-        if (mySess.kicked) return backToMenu(mySess.kicked);
-        if (mySess.room) { tryPublic(game, n, true); setMsg('Le joueur qui hébergeait la partie est parti : on en cherche une autre…'); }
+        if (sess === mySess && mySess.room && !mySess.perdu) coupe(mySess);
       },
       onError(e) {
         if (sess !== mySess || mySess.room) return;
@@ -243,8 +244,10 @@
   /** Joueurs nécessaires pour que le compte à rebours démarre. */
   const needed = (g, st) => GM.modeOf(g, st).n || g.reco;
   function publicTick() {
-    if (sess && sess.kind === 'host' && sess.tour) tourTick();
+    if (sess && sess.kind === 'client' && sess.perdu) voileInvite();
+    if (sess && sess.kind === 'host' && !sess.fige) { patienter(); sauver(); if (sess.tour) tourTick(); }
     if (!sess || sess.kind !== 'host' || !sess.pub || !sess.gameId) return;
+    if (sess.fige) return;
     const now = Date.now();
     if (sess.phase === 'game') {
       const over = isMorpion() ? sess.view && sess.view.phase === 'over' : sess.game && sess.game.g.over;
@@ -313,9 +316,10 @@
     }
   }
 
-  function autofill() {
+  /** res : place gardée quelques secondes pour quelqu'un qui recharge sa page. */
+  function autofill(depart) {
     for (let i = 0; i < sess.seats.length; i++) {
-      if (sess.seats[i].kind !== 'open') continue;
+      if (sess.seats[i].kind !== 'open' || (!depart && sess.seats[i].res > Date.now())) continue;
       const m = spectators().find((x) => !x.manualSpec);
       if (!m) break;
       sess.seats[i] = Object.assign({}, sess.seats[i], { kind: 'member', id: m.id });
@@ -408,7 +412,7 @@
       pub: sess.pub, cd: sess.cdAt ? Math.max(0, sess.cdAt - Date.now()) : 0, solo: [...sess.solo],
       members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, skin: m.skin || '', perso: m.perso, isHost: !!m.isHost, muted: isMuted(m), camp: m.camp >= 0 ? m.camp : -1 })),
       seats: sess.seats.map((s, i) => Object.assign({ kind: s.kind, id: s.id, team: s.team, lv: s.lv, perso: s.perso }, seatPlayer(s, i))),
-      seatMap: sess.seatMap, gameId: sess.gameId, rev: [...sess.rev || []], tour: tourPublic(),
+      seatMap: sess.seatMap, gameId: sess.gameId, claim: !!sess.claim, opt: sess.opt, rev: [...sess.rev || []], tour: tourPublic(),
     };
   }
 
@@ -428,6 +432,10 @@
       if (sess.conns.has(conn)) return;
       const cid = String(m.cid || '').slice(0, 64);
       if (cid && sess.bans.has(cid)) { sess.net.send(conn, { t: 'kicked', ban: true }); setTimeout(() => conn.close(), 300); return; }
+      const tab = String(m.tab || '').slice(0, 64), h = { cid, tab }, moi = tab && sess.members.find((x) => x.conn && x.tab === tab);
+      if (moi) { const vieux = moi.conn; sess.conns.delete(vieux); setTimeout(() => vieux.close(), 100); moi.conn = conn; sess.conns.set(conn, moi.id); return accueillir(conn, moi.id); } // ancienne connexion morte sans l'avoir dit
+      const abs = (tab && sess.absents.find((a) => a.m.tab === tab)) || (cid && sess.absents.find((a) => a.m.cid === cid && !sess.members.some((x) => x.id === a.m.id)));
+      if (abs) { sess.pending.delete(conn); revenir(conn, abs, h); return accueillir(conn, abs.m.id); }
       if (sess.pub && (sess.phase === 'game' || sess.members.length >= sess.seats.length)) { sess.net.send(conn, { t: 'busy' }); setTimeout(() => conn.close(), 300); return; }
       if (sess.members.length >= MAX_MEMBERS) { sess.net.send(conn, { t: 'full' }); setTimeout(() => conn.close(), 300); return; }
       if (sess.password) {
@@ -450,20 +458,20 @@
       sess.pending.delete(conn);
       const id = 'm' + sess.nextId++;
       const nm = uniqueName(cleanName(m.name, 'Invité'), null);
-      sess.members.push({ id, cid, conn, name: nm, color: uniqueColor(cleanColor(m.color, GM.COLORS[sess.members.length % 8]), null), skin: cleanSkin(m.skin), voeux: voeuxDe(m.perso), manualSpec: false });
+      sess.members.push({ id, cid, tab, conn, name: nm, color: uniqueColor(cleanColor(m.color, GM.COLORS[sess.members.length % 8]), null), skin: cleanSkin(m.skin), voeux: voeuxDe(m.perso), manualSpec: false });
       sess.conns.set(conn, id);
       if (sess.phase === 'lobby') autofill();
-      broadcastRoom();
-      if (sess.chat.length) sess.net.send(conn, { t: 'chatlog', list: sess.chat });
-      if (isMuted(member(id))) sess.net.send(conn, { t: 'muted', on: true });
-      if (sess.phase === 'game' && !isMorpion()) sess.net.send(conn, arcadeStart());
-      else if (sess.phase === 'game' && sess.view) sess.net.send(conn, { t: 'snap', s: sess.view });
+      accueillir(conn, id);
       if (sess.phase === 'game') sess.game.say(`${member(id).name} regarde la partie`);
       return;
     }
     const id = sess.conns.get(conn);
     if (!id) return;
-    if (m.t === 'profile' && sess.phase === 'lobby') {
+    if (m.t === 'bye') conn.bye = true;
+    else if (m.t === 'recu') transmis(id);
+    else if (sess.fige) return; // la partie est en train de changer de mains
+    else if (m.t === 'claim') { if (sess.claim) transmettre(id); }
+    else if (m.t === 'profile' && sess.phase === 'lobby') {
       const mm = member(id);
       mm.name = uniqueName(cleanName(m.name, mm.name), id);
       mm.color = uniqueColor(cleanColor(m.color, mm.color), id);
@@ -489,11 +497,12 @@
   }
 
   function hostOnLeave(conn) {
+    if (sess.fige) return; // ma page se ferme, ou la partie change de mains : ce n'est pas lui qui part
     sess.pending.delete(conn);
     const id = sess.conns.get(conn);
     sess.conns.delete(conn);
     if (!id) return;
-    removeMember(id, 'est parti');
+    absenter(id, conn.bye);
   }
 
   /** drop : le joueur quitte aussi la partie en cours (exclusion). Sinon (déconnexion) un bot reprend sa place, sauf si le jeu élimine les absents (« depart »). */
@@ -574,7 +583,7 @@
   function startGame() {
     if (!sess || sess.kind !== 'host') return;
     if (!sess.gameId) return;
-    sess.rev = new Set();
+    sess.rev = new Set(); if (!sess.pub && !sess.tour) autofill(true);
     if (sess.pub) {
       // Seuls les présents jouent ; des bots complètent si on a renoncé à attendre
       const g = GM.GAME_BY_ID[sess.gameId], n = Math.max(sess.members.length, needed(g, sess.settings));
@@ -605,7 +614,7 @@
       powersOn: st.powersOn, powers: st.powers.slice(), boxChance: Math.max(0, Math.min(1, +st.boxChance || 0)), maxBoxes: num(st.maxBoxes, 1, 8, 2),
       maxInv: num(st.maxInv, 1, 9, 3), gravity: st.gravity, friction: st.friction, botLevel: st.botLevel, players,
     };
-    sess.phase = 'game';
+    sess.phase = 'game'; sess.gameNo = (sess.gameNo || 0) + 1;
     sess.game = new GM.Game(cfg);
     sess.view = sess.game.snapshot();
     broadcastRoom();
@@ -722,7 +731,7 @@
   }
   /** Fin d'une épreuve : on compte les points une seule fois. */
   function tourTick() {
-    const T = sess.tour; if (T.fait || sess.phase !== 'game') return; const cle = (s, i) => (s.kind === 'member' ? s.id : s.kind === 'bot' ? s.name : 'x' + i); let P, pts;
+    const T = sess.tour; if (T.fait || sess.phase !== 'game') return; const cle = (s, i) => (s.kind === 'member' ? s.id : sess.absents.some((a) => a.seat === i && a.no === sess.gameNo && a.idx != null) ? sess.absents.find((a) => a.seat === i && a.no === sess.gameNo && a.idx != null).m.id : s.kind === 'bot' ? s.name : 'x' + i); let P, pts;
     if (isMorpion()) { const v = sess.view; if (!v || v.phase !== 'over') return; P = v.players.map((p) => ({ name: p.name, color: p.color, skin: '', si: p.sym })); pts = P.map((_, i) => (v.draw ? 7 : i === v.winner ? 10 : 5)); }
     else { const G = sess.game && sess.game.g; if (!G || !G.over) return; P = sess.game.players; pts = GM.Tournoi.points(sess.game.def, sess.game.cfg, P, G.sc, G.over); }
     T.fait = true; T.fini = T.k + 1 >= T.l.length; for (const k in T.pts) T.pts[k].gain = 0;
@@ -1117,7 +1126,7 @@
     box.innerHTML = `<div class="p-head"><h2>${room.code ? `Partie <span>${esc(room.code)}</span>` : room.offline ? 'Partie hors ligne' : 'Création…'}</h2>
       ${room.code ? '<button type="button" id="pCopy" class="dark">Copier le lien</button>' : ''}${host ? '<button type="button" id="pTour" class="dark">🏆 Tournoi</button>' : ''}${host ? `<label class="p-pass">Mot de passe <input id="pPass" maxlength="32" placeholder="Aucun" autocomplete="off" value="${esc(sess.password)}"></label>` : ''}<button type="button" id="pQuit" class="ghost">Quitter la partie</button></div>
       <ul class="p-list">${room.members.map((m) => `<li style="--c:${cleanColor(m.color, '#888888')}"><span class="dot">${esc(m.skin || '')}</span><span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${m.id === me ? '<span class="badge you">toi</span>' : ''}${host ? `<button type="button" class="mini" data-act="spec" data-id="${m.id}">${member(m.id).manualSpec ? '→ Joueur' : '→ Spectateur'}</button>` + (m.isHost ? '' : muteBtn(member(m.id)) + `<button type="button" class="mini warn" data-act="kick" data-id="${m.id}">Exclure</button><button type="button" class="mini danger" data-act="ban" data-id="${m.id}">Bannir</button>`) : ''}</li>`).join('')}</ul>`;
-    byId('pQuit').onclick = () => backToMenu();
+    byId('pQuit').onclick = quitter;
     if (byId('pTour')) byId('pTour').onclick = openTour;
     if (byId('pCopy')) byId('pCopy').onclick = () => copyText(location.origin + location.pathname + '?join=' + room.code, byId('pCopy'));
     if (byId('pPass')) byId('pPass').onchange = (e) => { motDePasse(e.target.value); };
@@ -1234,6 +1243,203 @@
     setTeam(i, team);
   }
 
+  /* ================= L'hôte change, la partie continue =================
+   * paquet() contient toute la partie. L'hôte qui s'en va le confie à un joueur ; celui-ci rouvre la salle sous le même
+   * code et les autres s'y reconnectent tout seuls. En cas de coupure brutale, le premier qui appuie sur « Claim » reprend
+   * la dernière copie : elle est chiffrée chez un invité et sa clé est chez un autre, pour que personne ne lise les rôles secrets. */
+  const TAB = sessionStorage.getItem('mg-tab') || Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('mg-tab', TAB);
+  const bonjour = (x) => Object.assign({ name: ME.name, color: ME.color, skin: ME.skin, perso: mesVoeux(), cid: ME.cid, tab: TAB }, x);
+  const CLE_HOTE = 'mg-hote', PATIENCE = 8000, PATIENCE_DEPART = 20000; // avant qu'un bot joue à la place d'un absent
+  const nu = (m) => ({ id: m.id, cid: m.cid, tab: m.tab, name: m.name, color: m.color, skin: m.skin, voeux: m.voeux, perso: m.perso, camp: m.camp, manualSpec: !!m.manualSpec });
+
+  function paquet() {
+    const s = sess;
+    return {
+      code: s.code, password: s.password, pub: s.pub, phase: s.phase, gameId: s.gameId, gameNo: s.gameNo || 0, settings: s.settings, opt: s.opt, nextId: s.nextId, seats: s.seats, seatMap: s.seatMap, offline: s.offline,
+      members: s.members.map(nu), absents: s.absents.map((a) => ({ m: nu(a.m), seat: a.seat, idx: a.idx, no: a.no })), rev: [...s.rev || []], chat: s.chat, muets: [...s.mutedKeys], bans: [...s.bans], tour: s.tour, plan: s.plan, vote: s.vote,
+      jeu: s.phase === 'game' && s.game ? GM.Etat.figer(s.game) : null,
+    };
+  }
+  const membreSur = (m, d) => ({ id: String(m.id).slice(0, 12), cid: String(m.cid || '').slice(0, 64), tab: String(m.tab || '').slice(0, 64), name: cleanName(m.name, d || 'Invité'), color: cleanColor(m.color, '#888888'), skin: cleanSkin(m.skin), voeux: voeuxDe(m.voeux), perso: serieDe(m.perso) ? m.perso : undefined, camp: m.camp, manualSpec: !!m.manualSpec });
+
+  /** Reprend la partie contenue dans p. moi : l'identifiant que j'y avais ('host' si c'est ma propre page rechargée). */
+  function installer(p, moi, api) {
+    const memeEcran = moi === 'host', vieux = 'm' + (p.nextId = (p.nextId | 0) + 1), id = (x) => (memeEcran ? x : x === moi ? 'host' : x === 'host' ? vieux : x), pris = sess && sess.chat;
+    if (sess && sess.net) sess.net.close(true); sess = null; endSession(); setMsg(''); voile();
+    const tous = p.members.map((m) => membreSur(m)), je = tous.find((m) => m.id === moi) || membreSur({ id: moi, name: ME.name, color: ME.color, skin: ME.skin }), non = Date.now();
+    sess = hoteNeuf({ pub: !!p.pub }); const s = sess;
+    s.net = api || null; s.code = api ? api.code : null; s.offline = !api; s.password = String(p.password || ''); s.nextId = p.nextId + 1; s.gameNo = p.gameNo | 0; s.opt = { vote: !!(p.opt || {}).vote, salon: memeEcran && !!(p.opt || {}).salon };
+    Object.assign(s.members[0], { name: je.name, color: je.color, skin: je.skin, perso: je.perso, camp: je.camp, manualSpec: je.manualSpec && (memeEcran || !(p.opt || {}).salon) });
+    s.mutedKeys = new Set(p.muets || []); s.bans = new Set(p.bans || []); s.rev = new Set((p.rev || []).map(id)); s.plan = p.plan || undefined;
+    s.gameId = GM.GAME_BY_ID[p.gameId] ? p.gameId : null; const g = GM.GAME_BY_ID[s.gameId]; s.settings = p.settings && typeof p.settings === 'object' ? p.settings : {};
+    s.seats = !g ? [] : p.seats.slice(0, 40).map((q) => (q.kind === 'member' ? (id(q.id) === 'host' ? { kind: 'member', id: 'host', team: q.team } : { kind: 'open', team: q.team, res: q.id === 'host' ? 0 : Date.now() + 15000 }) : { kind: q.kind === 'local' && !memeEcran ? 'open' : q.kind, name: q.name ? cleanName(q.name, 'Bot') : undefined, color: q.color ? cleanColor(q.color, '#888888') : undefined, lv: q.lv, team: q.team, perso: serieDe(q.perso) ? q.perso : undefined }));
+    if (p.tour && Array.isArray(p.tour.l)) { const T = s.tour = p.tour, q = {}; for (const k in T.pts) q[id(k)] = Object.assign(T.pts[k], { name: cleanName(T.pts[k].name, '?'), color: cleanColor(T.pts[k].color, '#888888'), skin: cleanSkin(T.pts[k].skin) }); T.pts = q; }
+    if (p.vote) { s.vote = {}; for (const k in p.vote) if (GM.GAME_BY_ID[p.vote[k]]) s.vote[id(k)] = p.vote[k]; }
+    // la partie elle-même
+    let jeu = null; if (p.jeu && g) try { jeu = GM.Etat.rouvrir(s.gameId, p.jeu); } catch (e) { console.warn('Partie impossible à rouvrir', e); }
+    s.phase = jeu ? 'game' : 'lobby'; s.game = jeu;
+    const carte = p.seatMap || {}; for (const k in carte) if (jeu && id(k) === 'host') s.seatMap.host = carte[k];
+    s.absents = tous.filter((m) => m.id !== moi).map((m) => ({ m: Object.assign(m, { id: id(m.id) }), seat: p.seats.findIndex((q) => q.kind === 'member' && id(q.id) === id(m.id)), idx: jeu ? carte[memeEcran || m.id !== vieux ? m.id : 'host'] : undefined, no: s.gameNo, limite: jeu ? (m.id === vieux ? 1 : non + 15000) : 0 })).concat((p.absents || []).map((a) => ({ m: membreSur(a.m), seat: a.seat | 0, idx: a.idx, no: a.no, limite: 0 }))).slice(0, 60);
+    if (jeu) {
+      const attendus = new Set(s.absents.filter((a) => a.limite).map((a) => a.idx));
+      jeu.players.forEach((q, i) => { q.name = cleanName(q.name, '?'); q.color = cleanColor(q.color, '#888888'); if (q.skin !== undefined) q.skin = cleanSkin(q.skin); if (memeEcran && q.type === 'human') return; if (s.seatMap.host === i) q.type = 'human'; else if (attendus.has(i)) q.type = 'online'; else q.type = 'bot'; });
+      if (jeu.def) { jeu.cd = Math.max(jeu.cd, jeu.g.over ? 0 : 3); jeu.plv++; }
+    }
+    if (g && !s.pub) { if (isMorpion()) initSettingsForm(); else buildSettingsForm(); }
+    if (!g) show('hub'); else if (!jeu) { fixTeams(); autofill(); show('lobby'); renderLobby(); } else if (isMorpion()) { s.view = jeu.snapshot(); enterGame(); } else enterArcade(jeu.cfg, jeu.publicPlayers());
+    for (const m of (pris && pris.length ? pris.slice() : p.chat || []).slice(-60)) addChat({ name: cleanName(m.name, '?'), color: cleanColor(m.color, '#ffffff'), text: m.text }, true);
+    if (s.code) history.replaceState(null, '', location.pathname);
+    broadcastRoom(); if (!memeEcran) { toast('Tu es maintenant l’hôte de la partie'); GM.sfx('win'); }
+    return s;
+  }
+
+  /* ---------- Côté hôte : absents, copies de secours, départ ---------- */
+  /** Un joueur s'est déconnecté : sa place l'attend, un bot ne joue pour lui qu'au bout de quelques secondes. */
+  function absenter(id, voulu) {
+    const m = member(id); if (!m) return; const idx = sess.game ? sess.seatMap[id] : undefined, fini = sess.game && (sess.game.def ? sess.game.g.over : sess.view && sess.view.phase === 'over');
+    const a = { m: nu(m), seat: seatOfMember(id), idx, no: sess.gameNo, limite: 0 }; sess.absents = sess.absents.filter((x) => x.m.id !== id).slice(-40).concat(a);
+    if (!sess.game && !voulu && !sess.pub && a.seat >= 0) { sess.members = sess.members.filter((x) => x.id !== id); sess.seats[a.seat] = { kind: 'open', team: sess.seats[a.seat].team, res: Date.now() + PATIENCE }; return broadcastRoom(); }
+    if (idx == null || voulu || fini) return removeMember(id, 'est parti');
+    a.limite = Date.now() + ((GM.GAME_BY_ID[sess.gameId] || {}).depart ? PATIENCE_DEPART : PATIENCE);
+    sess.members = sess.members.filter((x) => x.id !== id); if (a.seat >= 0) sess.seats[a.seat] = { kind: 'open', team: sess.seats[a.seat].team };
+    delete sess.seatMap[id]; if (sess.game.toBot) sess.game.players[idx].k = 0; sess.game.say(`${m.name} a perdu la connexion`); broadcastRoom();
+  }
+  function patienter() {
+    if (sess.phase === 'lobby' && sess.seats.some((q) => q.res && q.res < Date.now())) { for (const q of sess.seats) if (q.res < Date.now()) delete q.res; autofill(); broadcastRoom(); }
+    for (const a of sess.absents) { if (!a.limite || Date.now() < a.limite) continue; a.limite = 0; const g = sess.game; if (!g || a.no !== sess.gameNo || !g.players[a.idx] || g.players[a.idx].out) continue;
+      if ((GM.GAME_BY_ID[sess.gameId] || {}).depart) { g.removePlayer(a.idx, 'est parti'); continue; }
+      if (g.toBot) g.toBot(a.idx); else g.players[a.idx].type = 'bot'; g.say(`${a.m.name} est parti, un bot prend sa place`); g.botAt = performance.now() + 800; }
+  }
+  /** Quelqu'un revient (même onglet, ou même appareil) : il retrouve son nom, sa place, son équipe et ses points. */
+  function revenir(conn, a, h) {
+    sess.absents = sess.absents.filter((x) => x !== a); const m = a.m, id = m.id; m.conn = conn; m.tab = h.tab; m.cid = h.cid; m.name = uniqueName(m.name, id); m.color = uniqueColor(m.color, id); sess.members.push(m); sess.conns.set(conn, id);
+    const g = sess.phase === 'game' && sess.game, joue = g && a.no === sess.gameNo && a.idx != null && g.players[a.idx] && !g.players[a.idx].out && !Object.values(sess.seatMap).includes(a.idx), q = sess.seats[a.seat];
+    if (q && q.kind === 'open' && (joue || !g) && !m.manualSpec) sess.seats[a.seat] = { kind: 'member', id, team: q.team };
+    if (joue) { sess.seatMap[id] = a.idx; if (g.revient) g.revient(a.idx); else { g.players[a.idx].type = 'online'; g.dirty = true; } g.say(`${m.name} est de retour`); }
+    else if (!g) autofill(); else g.say(`${m.name} regarde la partie`);
+  }
+  /** Tout ce qu'il faut à quelqu'un qui arrive ou revient. */
+  function accueillir(conn, id) {
+    broadcastRoom();
+    if (sess.chat.length) sess.net.send(conn, { t: 'chatlog', list: sess.chat });
+    if (isMuted(member(id))) sess.net.send(conn, { t: 'muted', on: true });
+    if (sess.phase === 'game' && !isMorpion()) sess.net.send(conn, arcadeStart()); else if (sess.phase === 'game' && sess.view) sess.net.send(conn, { t: 'snap', s: sess.view });
+  }
+
+  const crypte = window.crypto && crypto.subtle, flux = async (F, x) => new Uint8Array(await new Response(new Blob([x]).stream().pipeThrough(new F('deflate-raw'))).arrayBuffer());
+  let occupe = false, copieAt = 0;
+  /** Toutes les cinq secondes : copie pour ma propre page (rechargement) et copie de secours chez les invités. */
+  async function sauver() {
+    if (!sess || sess.kind !== 'host' || sess.essai || sess.fige || occupe || Date.now() - copieAt < 5000) return; copieAt = Date.now();
+    const s = sess, txt = JSON.stringify(paquet()); garderHote(txt);
+    const l = s.net ? [...s.conns.keys()].filter((c) => c.open) : [], qui = l.slice(0, 2).map((c) => s.conns.get(c)).join(); if (!l.length || !crypte || (s.copie === txt.length + qui && !s.game)) return;
+    occupe = true;
+    try {
+      const n = Date.now(), k = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), clair = window.CompressionStream ? await flux(CompressionStream, txt) : new TextEncoder().encode(txt);
+      const b = new Uint8Array(await crypte.encrypt({ name: 'AES-GCM', iv }, await crypte.importKey('raw', k, 'AES-GCM', false, ['encrypt']), clair));
+      if (sess === s) { s.net.send(l[0], { t: 'part', n, b, iv, z: !!window.CompressionStream }); s.net.send(l[1] || l[0], { t: 'part', n, k }); s.copie = txt.length + qui; }
+    } catch (e) { /* pas de copie cette fois */ } occupe = false;
+  }
+  const garderHote = (txt) => { try { sessionStorage.setItem(CLE_HOTE, JSON.stringify({ at: Date.now(), p: txt })); } catch (e) { /* mémoire pleine : tant pis pour le rechargement */ } };
+  addEventListener('pagehide', () => { if (sess && sess.kind === 'host' && !sess.essai && !sess.fige) { garderHote(JSON.stringify(paquet())); sess.fige = true; } }, true);
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+
+  /** « Quitter » : l'hôte choisit d'abord qui prend la suite. */
+  function quitter() {
+    if (!sess || sess.kind !== 'host' || sess.essai || !sess.conns.size || sess.relais) return backToMenu();
+    if (sess.pub) return transmettre([...sess.conns.values()][0]);
+    const l = sess.members.filter((m) => m.conn);
+    openModal(`<div id="partir"><h3>Tu héberges cette partie</h3><p class="hint">Elle peut continuer sans toi. Choisis qui en devient l’hôte :</p>
+      <div class="suite">${l.map((m) => `<button type="button" data-id="${m.id}" style="--c:${m.color}"><i>${esc(m.skin || '🙂')}</i><span>${esc(m.name)}</span></button>`).join('')}</div>
+      <button type="button" class="big" id="parClaim">Laisser le premier volontaire (bouton « Claim »)</button>
+      <div class="actions"><button type="button" class="ghost" id="parFin">Arrêter la partie pour tout le monde</button><button type="button" class="ghost" id="parNon">Annuler, je reste</button></div></div>`);
+    byId('partir').querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => transmettre(b.dataset.id)));
+    byId('parNon').onclick = closeModal; byId('parFin').onclick = () => backToMenu(); byId('parClaim').onclick = () => { attendreClaim(); sess.claim = true; broadcastRoom(); };
+  }
+  function attendreClaim() {
+    openModal('<div id="partir"><h3>Qui prend la suite ?</h3><p class="hint">Le bouton « Claim » est affiché chez tout le monde : le premier qui appuie devient l’hôte, et tu quittes la partie à ce moment-là.</p><div class="actions"><button type="button" class="ghost" id="parFin">Partir tout de suite</button><button type="button" class="big" id="parNon">Annuler, je reste</button></div></div>');
+    byId('parNon').onclick = closeModal; byId('parFin').onclick = () => backToMenu();
+  }
+  function transmettre(id) {
+    const s = sess, m = member(id); if (!m || !m.conn || s.relais) return; s.fige = true; s.claim = false;
+    s.relais = { id, t: setTimeout(() => { if (sess !== s) return; s.fige = false; s.relais = null; closeModal(); for (const c of [...s.conns.keys()]) if (!c.open) hostOnLeave(c); broadcastRoom(); toast(`${m.name} ne répond pas : choisis quelqu’un d’autre`); if (!s.pub) quitter(); }, 6000) };
+    openModal(`<h3>Un instant…</h3><p class="hint">${esc(m.name)} reçoit la partie.</p>`); s.net.send(m.conn, { t: 'relais', p: JSON.stringify(paquet()) });
+  }
+  /** Le nouvel hôte a tout reçu : les autres sont prévenus, puis je libère le code de la salle. */
+  function transmis(id) {
+    const s = sess; if (!s.relais || s.relais.id !== id || s.relais.ok) return; s.relais.ok = true; clearTimeout(s.relais.t); const n = member(id).name;
+    for (const [c, k] of s.conns) if (k !== id) s.net.send(c, { t: 'passe', n }); setTimeout(() => { if (sess === s) backToMenu(s.pub ? '' : `${n} est le nouvel hôte de la partie ${s.code}. Tu peux y revenir avec son code.`); }, 350);
+  }
+
+  /* ---------- Côté invité : reconnexion et « Claim » ---------- */
+  /** Bandeau par-dessus l'écran en cours. sans argument : le retire. */
+  function voile(txt, boutons) {
+    const b = byId('relais'), cle = txt ? txt + (boutons || []).map((x) => x[0]) : ''; if (b.dataset.cle === cle) return; b.dataset.cle = cle; b.hidden = !txt; b.innerHTML = '';
+    if (!txt) return; const p = document.createElement('p'); p.textContent = txt; b.append(p); for (const [t, f, c] of boutons || []) { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.className = c || ''; x.onclick = f; b.append(x); }
+  }
+  function voileInvite() {
+    const s = sess; if (!s || s.kind !== 'client') return voile(); const P = s.perdu;
+    if (!P) return s.room && s.room.claim ? voile('L’hôte s’en va. Le premier qui appuie prend la partie en main.', [['Claim', () => s.net.send({ t: 'claim' }), 'big']]) : voile();
+    const sortir = ['Quitter', () => backToMenu(), 'ghost'];
+    if (P.hote) return voile(P.moi === 'host' ? 'On rouvre ta partie…' : 'Tu deviens l’hôte, la partie reprend…', [sortir]);
+    if (P.passe) return voile(`${P.passe} devient l’hôte, la partie reprend…`, [sortir]);
+    voile('Connexion avec l’hôte perdue. On te reconnecte…', Date.now() - P.debut > 7000 && s.room && !s.pub ? [['Claim : devenir l’hôte', () => { P.hote = true; P.n = 0; voileInvite(); if (P.suite && P.essai) P.suite(0); else retenter(s); }, 'big'], sortir] : [sortir]);
+  }
+  function perdre(s, o) {
+    if (sess !== s || s.perdu) return; if (s.net) s.net.close(true); s.net = { send() {}, close() {} }; s.perdu = Object.assign({ debut: Date.now(), n: 0 }, o);
+    if (s.pub && !s.perdu.hote && !s.perdu.passe) { const l = s.room.members.filter((m) => !m.isHost), k = Math.max(0, l.findIndex((m) => m.id === s.myId)); setTimeout(() => { if (sess === s && s.perdu) s.perdu.hote = true; }, 2500 + k * 2500); } // partie publique : quelqu'un reprend sans qu'on le lui demande
+    voileInvite(); retenter(s);
+  }
+  /** Un essai à la fois : ouvrir la salle si je dois l'héberger, sinon (ou si le code est déjà pris) la rejoindre. */
+  function retenter(s) {
+    if (sess !== s || !s.perdu) return; const P = s.perdu, duree = Date.now() - P.debut; clearTimeout(P.t);
+    if (duree > (s.pub ? 30000 : 180000)) return s.pub ? tryPublic(GM.GAME_BY_ID[s.gameId], 0) : backToMenu('La connexion avec l’hôte est coupée.');
+    voileInvite(); P.n++; const my = (P.essai = {}), suite = (ms) => { if (sess !== s || s.perdu !== P || P.essai !== my) return; P.essai = null; clearTimeout(my.t); if (my.net) my.net.close(true); P.t = setTimeout(() => retenter(s), ms); }; P.suite = suite;
+    if (P.hote && (P.n % 2 || P.paq && duree < 12000)) {
+      let ouvert = false; const file = []; my.t = setTimeout(() => { if (!ouvert) suite(300); }, 9000);
+      my.net = GM.Net.host({
+        code: s.code, onTaken() { if (!ouvert) suite(700); else if (sess && sess.net === my.api) perdreHote(); },
+        onOpen(api) { if (sess !== s || s.perdu !== P || P.essai !== my) return api.close(); ouvert = true; my.api = api; clearTimeout(my.t); prendre(s, P, api, file).catch((e) => { console.warn(e); if (sess === s) backToMenu('Impossible de reprendre la partie.'); }); },
+        onError(e) { if (!ouvert) suite(1500); else console.warn('Réseau :', e.type); },
+        onData(c, m) { if (my.pret) { if (sess === my.pret) hostOnData(c, m); } else file.push([c, m]); }, onLeave(c) { if (my.pret && sess === my.pret) hostOnLeave(c); },
+      });
+      P.fini = (h) => { my.pret = h; for (const [c, m] of file) hostOnData(c, m); };
+      return;
+    }
+    my.t = setTimeout(() => suite(500), 7000);
+    my.net = GM.Net.join(s.code, bonjour({ part: s.parts }), {
+      onData(m) { if (sess !== s) return; if (s.perdu === P) { if (P.essai !== my) return; clearTimeout(my.t); s.net = my.net; s.perdu = null; s.relancee = true; voile(); } if (s.net === my.net && m) clientOnData(m); },
+      onClose() { if (sess !== s) return; if (s.perdu === P) suite(1200); else if (s.net === my.net) coupe(s); }, onError(e) { if (s.perdu === P) suite(e && e.type === 'peer-unavailable' ? 1000 : 2500); },
+    });
+  }
+  /** La salle est à moi : je rassemble la partie (reçue, ou copie chiffrée et clé dispersées), puis je l'ouvre. */
+  async function prendre(s, P, api, file) {
+    let p = P.paq && JSON.parse(P.paq); const parts = [s.parts];
+    if (!p) { const attendus = (s.room ? s.room.members.length : 2) - 2, fin = Date.now() + 6000; for (;;) { const tous = file.filter(([, m]) => m && m.t === 'hello').length >= attendus && Date.now() > fin - 4000; p = await dechiffrer(parts.concat(file.map(([, m]) => m && m.part))); if (p || Date.now() > fin || tous) break; await new Promise((ok) => setTimeout(ok, 250)); if (sess !== s) return api.close(); } }
+    if (sess !== s) return api.close();
+    const h = installer(p || duSalon(s), P.moi || s.myId, api); P.fini(h); if (!p) toast('La partie en cours n’a pas pu être récupérée : on repart du salon');
+  }
+  async function dechiffrer(l) {
+    if (!crypte) return null; const B = [], K = []; for (const x of l) if (x) { if (x.b) B.push(x.b); for (const k of x.k || []) K.push(k); } B.sort((a, b) => b.n - a.n);
+    for (const b of B) for (const k of K) if (k.n === b.n) try { const u = (x) => new Uint8Array(x), d = await crypte.decrypt({ name: 'AES-GCM', iv: u(b.iv) }, await crypte.importKey('raw', u(k.k), 'AES-GCM', false, ['decrypt']), u(b.b)); return JSON.parse(new TextDecoder().decode(b.z ? await flux(DecompressionStream, d) : d)); } catch (e) { console.warn('Copie de secours illisible', e, b, k); }
+    return null;
+  }
+  /** Sans copie : on repart du salon tel que je le voyais. */
+  function duSalon(s) {
+    const r = s.room, g = GM.GAME_BY_ID[r.gameId], st = Object.assign({}, r.settings); if (g) for (const p of g.params) { if (p.t === 'x') st[p.k] = ''; if (p.t === 'f') st[p.k] = null; if (p.perso && st[p.k] === 'perso') st[p.k] = p.def; }
+    return { pub: s.pub, phase: 'lobby', gameId: r.gameId, settings: st, seats: r.seats.map((x) => ({ kind: x.kind, id: x.id, team: x.team, lv: x.lv })), seatMap: {}, members: r.members.filter((m) => m.id === s.myId), nextId: 100, chat: s.chat, opt: r.opt };
+  }
+  function coupe(s) { if (sess !== s) return; if (s.kicked) return backToMenu(s.kicked); if (s.room) perdre(s, s.paq ? { hote: true, paq: s.paq } : s.passe ? { passe: s.passe } : null); else backToMenu('La connexion avec l’hôte est coupée.'); }
+  /** Ma connexion est revenue mais quelqu'un a repris la salle entre-temps : j'y retourne comme invité. */
+  function perdreHote() { const s = sess, code = s.code, pub = s.pub, gameId = s.gameId; endSession(); sess = invite(code, { pub, gameId }); perdre(sess, {}); }
+  const invite = (code, o) => Object.assign({ kind: 'client', code, gameId: null, room: null, myId: null, myIdx: -1, view: null, net: null, phase: 'connecting', chat: [] }, o);
+  /** Page rechargée par l'hôte : sa partie est encore dans l'onglet. */
+  function reprendreHote(code) {
+    let o; try { o = JSON.parse(sessionStorage.getItem(CLE_HOTE) || 'null'); } catch (e) { /* illisible */ } if (!o || Date.now() - o.at > 600000) return false;
+    const p = JSON.parse(o.p); if (code && code !== p.code) return false; if (!p.code || !GM.Net.available()) { if (!p.gameId) return false; installer(p, 'host', null); return true; }
+    sess = invite(p.code, { pub: p.pub, gameId: p.gameId }); perdre(sess, { hote: true, moi: 'host', paq: o.p }); return true;
+  }
+
   /* ================= Invité ================= */
   function joinRoom(code) {
     code = String(code || '').trim().toUpperCase();
@@ -1248,15 +1454,15 @@
     endSession();
     setMsg('Connexion à la partie ' + code + '…');
     $('passBox').hidden = true;
-    sess = { kind: 'client', code, gameId: null, room: null, myId: null, myIdx: -1, view: null, net: null, phase: 'connecting', chat: [] };
+    sess = invite(code);
     const mySess = sess;
     let opened = false;
-    sess.net = GM.Net.join(code, { name: ME.name, color: ME.color, skin: ME.skin, perso: mesVoeux(), cid: ME.cid }, {
+    sess.net = GM.Net.join(code, bonjour(), {
       onOpen() { opened = true; },
       onData(m) { if (sess === mySess && m) clientOnData(m); },
-      onClose() { if (sess === mySess) backToMenu(sess.kicked ? sess.kicked : 'La connexion avec l’hôte est coupée.'); },
+      onClose() { if (sess === mySess && !mySess.perdu) coupe(mySess); },
       onError(e) {
-        if (sess !== mySess) return;
+        if (sess !== mySess || mySess.room) return; // une fois la liaison établie, le serveur de mise en relation ne compte plus
         backToMenu(e && e.type === 'peer-unavailable' ? 'Aucune partie ouverte avec le code ' + code + '.' : 'Connexion impossible (' + ((e && e.type) || 'erreur') + ').');
       },
     });
@@ -1272,7 +1478,7 @@
 
   function sendPassword() {
     if (!sess || sess.kind !== 'client') return;
-    sess.net.send({ t: 'hello', name: ME.name, color: ME.color, skin: ME.skin, perso: mesVoeux(), cid: ME.cid, password: $('joinPass').value });
+    sess.net.send(bonjour({ t: 'hello', password: $('joinPass').value }));
     setMsg('Vérification…');
   }
 
@@ -1291,6 +1497,9 @@
     if (!m || typeof m !== 'object') return;
     if (m.room) safeColors(m.room);
     if (m.s) safeColors(m.s);
+    if (m.t === 'relais' && typeof m.p === 'string') { sess.net.send({ t: 'recu' }); const s = sess; s.paq = m.p; setTimeout(() => coupe(s), 600); return; }
+    if (m.t === 'passe') { sess.passe = cleanName(m.n, 'Un joueur'); return; }
+    if (m.t === 'part') { const P = sess.parts = sess.parts || { k: [] }; const u = (x) => new Uint8Array(x).slice(); if (m.b) P.b = { n: m.n, b: u(m.b), iv: u(m.iv), z: m.z }; if (m.k) P.k = P.k.concat({ n: m.n, k: u(m.k) }).slice(-3); return; }
     if (m.t === 'busy') { if (sess.next) sess.next(); return; }
     if (m.t === 'full') { backToMenu('Cette partie est pleine.'); return; }
     if (m.t === 'toomany') { backToMenu('Trop d’essais de mot de passe. Réessaie dans une minute.'); return; }
@@ -1310,7 +1519,7 @@
       m.room.rev = Array.isArray(m.room.rev) ? m.room.rev.map(String) : [];
       const T = m.room.tour; m.room.tour = T && typeof T === 'object' && Array.isArray(T.rows) ? { k: T.k | 0, n: T.n | 0, fait: !!T.fait, fini: !!T.fini, next: String(T.next || '').slice(0, 40), rows: T.rows.slice(0, 24).map((x) => ({ name: cleanName(x && x.name, '?'), color: cleanColor(x && x.color, '#888888'), skin: cleanSkin(x && x.skin), pts: x.pts | 0, gain: x.gain | 0 })) } : null;
       sess.room = m.room;
-      sess.myId = m.you;
+      sess.myId = m.you; sess.passe = null; voileInvite();
       sess.myIdx = m.room.seatMap && m.room.seatMap[m.you] != null ? m.room.seatMap[m.you] : -1;
       sess.gameId = GM.GAME_BY_ID[m.room.gameId] ? m.room.gameId : null;
       hudSig = '';
@@ -1656,7 +1865,7 @@
       $('muteBtn').textContent = GM.muted ? '🔇' : '🔊';
     };
     $('muteBtn').textContent = GM.muted ? '🔇' : '🔊';
-    const leave = () => backToMenu();
+    const leave = () => quitter();
     $('quitBtn').onclick = leave;
     $('menuBtn2').onclick = leave;
     $('againBtn').onclick = revanche;
@@ -1756,7 +1965,7 @@
     $('modal').hidden = false;
     $('modal').onclick = (e) => { if (e.target === $('modal')) closeModal(); };
   }
-  function closeModal() { $('modal').hidden = true; $('modalCard').innerHTML = ''; }
+  function closeModal() { $('modal').hidden = true; $('modalCard').innerHTML = ''; if (sess && sess.kind === 'host' && sess.claim && !sess.relais) { sess.claim = false; broadcastRoom(); } }
 
   function choosePlayer(id) {
     const v = sess.view, pw = GM.POWER[id];
@@ -1976,7 +2185,7 @@
   function logic(ts) {
     const dt = Math.min(0.1, Math.max(0, (ts - lastLogic) / 1000));
     lastLogic = ts;
-    if (sess && sess.game) {
+    if (sess && sess.game && !sess.fige) {
       const g = sess.game;
       if (g instanceof GM.ArcadeHost) { arcadeTick(g, dt, ts); return; }
       g.update(dt);

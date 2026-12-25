@@ -454,3 +454,15 @@ body.ingame #chat { right: 70px; bottom: 76px; }
   body.ingame #chat { top: calc(44px + var(--st)); }
   #over { padding-top: 12px; }
 }
+
+/* Changement d'hôte : bandeau de reconnexion, bouton « Claim », choix du successeur */
+#relais { position: fixed; z-index: 70; left: 50%; bottom: calc(18px + var(--sb)); transform: translateX(-50%); width: min(560px, calc(100vw - 24px)); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 12px; padding: 14px 18px; border-radius: 18px; background: #14183a; color: #fff; box-shadow: 0 0 0 3px #ffc53d, 0 14px 34px rgba(0, 0, 0, .45); }
+#relais[hidden] { display: none; }
+#relais p { margin: 0; flex: 1 1 220px; font-weight: 700; line-height: 1.3; }
+#relais .ghost { background: transparent; color: #fff; border: 2px solid rgba(255, 255, 255, .4); }
+.suite { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 14px 0; }
+#partir .suite button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 10px 12px; border: 2px solid var(--c); border-left-width: 8px; background: #fff; color: #14183a; font-size: 17px; }
+#partir .suite button:hover, #partir .suite button:focus-visible { background: #dfe3ff; }
+.suite i { font-style: normal; font-size: 20px; }
+.suite span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#partir > .big { width: 100%; }
