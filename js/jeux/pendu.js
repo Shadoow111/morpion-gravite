@@ -28,11 +28,11 @@
     constructor(c, P) { super(c, P); this.maitre = c.mode === 'maitre' && P.length > 1; this.auteur = -1; this.ecrits = P.map(() => 0); this.der = U.int(0, P.length - 1); this.dk = this.paquet(); this.r = 0; this.trouves = 0; this.debut = U.int(0, P.length - 1); this.next(); }
     /** Mots en jeu : ceux de l'hôte s'il en a écrit (seuls ou mêlés), sinon ceux du thème et de la longueur choisis. */
     paquet() {
-      const c = this.cfg, miens = c.mode === 'maitre' ? [] : U.liste(c.mots, /[\n,;]+/, 300, 28).map((m) => [propre(m), 'Mot de l’hôte']).filter((m) => cache(m[0])), [a, b] = TAILLE[c.taille] || TAILLE.tous;
+      const c = this.cfg, miens = c.mode === 'maitre' ? [] : U.liste(c.mots, /[\n,;]+/, 1000, 28).map((m) => [propre(m), 'Mot de l’hôte']).filter((m) => cache(m[0])), [a, b] = TAILLE[c.taille] || TAILLE.tous;
       if (miens.length && c.melange !== 'mix') return U.shuffle(miens);
       // trop peu de mots de cette longueur dans le thème : on complète avec les plus proches, pour ne pas se répéter
       const ecart = ([m]) => Math.max(0, a - m.length, m.length - b), l = U.shuffle(TOUS.filter((e) => c.theme === 'tous' || THEMES[c.theme] === e[1])).sort((x, y) => ecart(x) - ecart(y));
-      return U.shuffle([...miens, ...l.slice(0, Math.max(l.filter((e) => !ecart(e)).length, c.rounds, 10))]);
+      return U.brasse(miens, l.slice(0, Math.max(l.filter((e) => !ecart(e)).length, c.rounds, 10)), 0.3).reverse(); // pioche() prend par la fin
     }
     next() {
       if (this.maitre) { let a = this.der, n = 0; do { a = this.nextTurn(a); n++; } while (a >= 0 && this.ecrits[a] >= this.cfg.tours && n <= this.P.length); if (a < 0 || this.ecrits[a] >= this.cfg.tours) return this.finish(); this.r++; this.auteur = this.der = this.turn = a; this.ecrits[a]++; this.ph = 'choix'; this.tm = this.cfg.ecrire; this.bt = U.rnd(2, 4); this.mot = this.th = ''; this.lt = []; this.u = []; this.er = 0; this.qui = -1; this.titre(); return; }

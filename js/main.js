@@ -106,6 +106,8 @@
     byId('meName').onchange = () => { readName(); sendProfile(); };
     byId('meColor').onchange = () => { ME.color = byId('meColor').value; saveMe(); sendProfile(); };
     byId('meSkin').onclick = () => skinPicker(() => { byId('meSkin').textContent = ME.skin || '🙂'; sendProfile(); });
+    byId('meProfil').onclick = () => { readName(); GM.Profil.ouvrir(ME, changerProfil); };
+    addEventListener('hashchange', ouvrirLien);
     byId('createBtn').onclick = () => openSession();
     byId('editBtn').onclick = () => { readName(); GM.Editeur.ouvrir(); };
     show('hub');
@@ -113,8 +115,29 @@
     $('passBtn').onclick = sendPassword;
     $('joinPass').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); sendPassword(); } };
     const q = new URLSearchParams(location.search).get('join');
+    ouvrirLien();
     if (reprendreHote(q && q.toUpperCase())) return;
     if (q) { $('joinCode').value = q.toUpperCase(); joinRoom(q); }
+  }
+
+  /** Pseudo, couleur ou avatar changés depuis la fenêtre du profil. */
+  function changerProfil(quoi, v) {
+    if (quoi === 'favoris') return GM.Hub.ranger();
+    if (quoi === 'avatar') return skinPicker(() => { changerProfil('skin', ME.skin); GM.Profil.ouvrir(ME, changerProfil); });
+    if (quoi === 'nom') ME.name = cleanName(v, ME.name); else if (quoi === 'couleur') ME.color = cleanColor(v, ME.color); else ME.skin = cleanSkin(v);
+    saveMe(); byId('meName').value = ME.name; byId('meColor').value = ME.color; byId('meSkin').textContent = ME.skin || '🙂'; sendProfile();
+  }
+  /** Adresse qui contient quelque chose : profil, carte de l'éditeur, liste de mots. */
+  async function ouvrirLien() {
+    const l = await GM.Lien.lire(location.hash); if (!/^#(carte|mots|profil)=/.test(location.hash)) return; history.replaceState(null, '', location.pathname + location.search);
+    if (!l || (l.type === 'profil' ? !GM.Profil.recevoir(l.texte, ME, changerProfil) : !GM.Editeur.recevoir(l.type, l.texte))) setMsg('Ce lien est abîmé : redemande-le à la personne qui te l’a envoyé.');
+  }
+  /** Compte la partie dans le profil (une seule fois). */
+  function noterFin() {
+    if (!sess || sess.essai || !sess.gameId || sess.compte === sess.gameNo && !isMorpion()) return; const i = myPlayerIdx(); if (i < 0) return;
+    if (isMorpion()) { const v = sess.view; if (!v || v.phase !== 'over' || sess.compte === v || v.players.length < 2) return; sess.compte = v; return GM.Profil.noter(sess.gameId, !v.draw && v.winner === i, `${sess.code}${v.turnCount}${v.players.map((p) => p.name)}`); }
+    const S = GM.Arcade.state, s = S && (S.local ? S.local() : S.last); if (!s || !s.ov || S.players.length < 2) return; sess.compte = sess.gameNo;
+    GM.Profil.noter(sess.gameId, GM.Tournoi.gagne(S.def, S.cfg, S.players, s.sc, s.ov, i), `${sess.code}${sess.gameId}${sess.gameNo}${s.sc}`);
   }
 
   /* ================= Hôte ================= */
@@ -158,6 +181,8 @@
 
   /** Clic sur une vignette : l'hôte d'une partie privée choisit le jeu, sinon on part en partie rapide. */
   function pick(game) {
+    if (sess && sess.kind === 'client' && sess.room && sess.room.votes) return sess.net.send({ t: 'vote', g: game.id });
+    if (sess && voteOuvert()) return voter('host', game.id);
     if (sess && sess.kind === 'client') { if (sess.room) setMsg('Seul l’hôte de la partie choisit le jeu.'); return; }
     if (sess) return chooseGame(game);
     if (!GM.Net.available()) return openSession({ game });
@@ -174,6 +199,23 @@
     pick(game);
   }
 
+  /* ---------- Vote du prochain jeu (réglage de l'hôte) : on clique sur une vignette, la plus demandée est choisie ---------- */
+  const voteOuvert = () => sess.kind === 'host' && sess.opt.vote && !sess.gameId && sess.members.length > 1;
+  const votants = () => sess.members.filter((m) => sess.vote && sess.vote[m.id]);
+  function voter(id, g) {
+    const j = GM.GAME_BY_ID[g]; if (!voteOuvert() || !j || (j.cle && !GM.cache(sess.password).includes(j)) || !member(id)) return; const v = sess.vote = sess.vote || {}; if (v[id] === g) delete v[id]; else v[id] = g;
+    sess.voteFin = votants().length === sess.members.length ? Date.now() + 3000 : 0; broadcastRoom();
+  }
+  function cloreVote() {
+    const n = {}; for (const m of votants()) n[sess.vote[m.id]] = (n[sess.vote[m.id]] || 0) + 1; const l = Object.keys(n), max = Math.max(...Object.values(n)), t = l.filter((k) => n[k] === max); if (!l.length) return; const g = GM.GAME_BY_ID[GM.U.pick(t)];
+    sess.vote = null; sess.voteFin = 0; const txt = `Vote : « ${g.nom} », ${max} voix${t.length > 1 ? ' (tirage au sort entre ex æquo)' : ''}`; chooseGame(g); toast(txt); if (sess.net) sess.net.broadcast({ t: 'annonce', x: txt });
+  }
+  const texteVote = (r) => { const n = Object.keys(r.votes).length, t = r.members.length; return `Votez pour le prochain jeu en touchant une vignette : ${n} vote${n > 1 ? 's' : ''} sur ${t}.${n === t ? ' Tout le monde a voté !' : ''}`; };
+  /** Mode salon : cet écran montre la partie à tous, les téléphones servent de manettes ; l'hôte ne joue donc pas ici. */
+  function modeSalon(on) { sess.opt.salon = on; const h = member('host'); if (sess.gameId && on) moveMember('host', 'spec'); h.manualSpec = on; if (sess.gameId) autofill(); broadcastRoom(); }
+  const lienPartie = (code) => location.origin + location.pathname + '?join=' + code;
+  function montrerQR(code) { const u = lienPartie(code); openModal(`<div class="qr-g"><h3>Partie ${esc(code)}</h3>${GM.QR.svg(u)}<p class="hint">Vise ce code avec l’appareil photo d’un téléphone pour rejoindre la partie.</p><div class="actions"><button type="button" class="ghost" id="qrCopie">Copier le lien</button><button type="button" class="big" id="qrOk">Fermer</button></div></div>`); byId('qrOk').onclick = closeModal; byId('qrCopie').onclick = (e) => copyText(u, e.target); }
+
   /** Derniers réglages de l'hôte pour ce jeu (ceux d'origine en partie publique). */
   function reglages(game) {
     let saved = {};
@@ -185,7 +227,7 @@
   }
   function chooseGame(game) {
     if (!sess || sess.kind !== 'host') return;
-    sess.tour = null;
+    sess.tour = null; sess.vote = null; sess.voteFin = 0;
     sess.gameId = game.id;
     sess.solo = new Set(); sess.cdAt = 0;
     sess.seats = [];
@@ -245,7 +287,7 @@
   const needed = (g, st) => GM.modeOf(g, st).n || g.reco;
   function publicTick() {
     if (sess && sess.kind === 'client' && sess.perdu) voileInvite();
-    if (sess && sess.kind === 'host' && !sess.fige) { patienter(); sauver(); if (sess.tour) tourTick(); }
+    if (sess && sess.kind === 'host' && !sess.fige) { patienter(); sauver(); if (sess.tour) tourTick(); if (sess.voteFin && Date.now() > sess.voteFin && voteOuvert()) cloreVote(); }
     if (!sess || sess.kind !== 'host' || !sess.pub || !sess.gameId) return;
     if (sess.fige) return;
     const now = Date.now();
@@ -412,7 +454,7 @@
       pub: sess.pub, cd: sess.cdAt ? Math.max(0, sess.cdAt - Date.now()) : 0, solo: [...sess.solo],
       members: sess.members.map((m) => ({ id: m.id, name: m.name, color: m.color, skin: m.skin || '', perso: m.perso, isHost: !!m.isHost, muted: isMuted(m), camp: m.camp >= 0 ? m.camp : -1 })),
       seats: sess.seats.map((s, i) => Object.assign({ kind: s.kind, id: s.id, team: s.team, lv: s.lv, perso: s.perso }, seatPlayer(s, i))),
-      seatMap: sess.seatMap, gameId: sess.gameId, claim: !!sess.claim, opt: sess.opt, rev: [...sess.rev || []], tour: tourPublic(),
+      seatMap: sess.seatMap, gameId: sess.gameId, claim: !!sess.claim, opt: sess.opt, votes: voteOuvert() ? Object.fromEntries(votants().map((m) => [m.id, sess.vote[m.id]])) : null, rev: [...sess.rev || []], tour: tourPublic(),
     };
   }
 
@@ -470,6 +512,7 @@
     if (m.t === 'bye') conn.bye = true;
     else if (m.t === 'recu') transmis(id);
     else if (sess.fige) return; // la partie est en train de changer de mains
+    else if (m.t === 'vote') voter(id, m.g);
     else if (m.t === 'claim') { if (sess.claim) transmettre(id); }
     else if (m.t === 'profile' && sess.phase === 'lobby') {
       const mm = member(id);
@@ -656,7 +699,7 @@
     const host = sess.kind === 'host', my = sess, me = myPlayerIdx();
     if (!soft) show('arcade');
     GM.Arcade.open({
-      def: GM.ENG[sess.gameId], cfg, players, me,
+      def: GM.ENG[sess.gameId], cfg, players, me, salon: !host && !!sess.room && !!(sess.room.opt || {}).salon,
       send: (a) => { if (sess !== my) return; if (host) { if (my.game) my.game.handle(a, me); } else my.net.send({ t: 'act', a }); },
       local: host ? () => my.game && my.game.snapshot(me) : null,
     });
@@ -690,7 +733,7 @@
     const l = revJoueurs(room), rev = (room.rev || []).filter((x) => l.includes(x)), moi = rev.includes(me), joue = l.includes(me), seul = host && !sess.pub, n = rev.length && l.length > 1 ? ` (${rev.length}/${l.length})` : '';
     const txt = T ? (T.fini ? 'Nouveau tournoi' : `Épreuve suivante : ${T.next || ''}`) : seul ? 'Revanche' + n : moi ? `Revanche demandée${n}` : rev.length ? `Accepter la revanche${n}` : 'Revanche';
     for (const id of ['aAgain', 'againBtn']) { const b = $(id); b.textContent = txt; b.hidden = T ? !host || !T.fait : !seul && !joue; b.disabled = !T && !seul && moi; }
-    byId('aLobby').hidden = !seul || !!T; $('toLobbyBtn').hidden = !seul; $('toLobbyBtn').textContent = T ? 'Arrêter le tournoi' : 'Retour au salon'; byId('aChange').hidden = !seul; byId('aChange').textContent = T && !T.fini ? 'Arrêter le tournoi' : T ? 'Retour aux jeux' : 'Changer de jeu';
+    byId('aLobby').hidden = !seul || !!T; $('toLobbyBtn').hidden = !seul; $('toLobbyBtn').textContent = T ? 'Arrêter le tournoi' : 'Retour au salon'; byId('aChange').hidden = !seul; byId('aChange').textContent = T && !T.fini ? 'Arrêter le tournoi' : T ? 'Retour aux jeux' : host && sess.opt.vote && sess.members.length > 1 ? 'Voter pour la suite' : 'Changer de jeu';
     const w = T ? (host || T.fini ? '' : 'L’hôte lance l’épreuve suivante…') : sess.pub ? (rev.length ? 'La revanche part quand tout le monde l’accepte.' : 'Retour au salon dans quelques secondes…') : host ? '' : 'En attente de l’hôte…';
     for (const id of ['aWait', 'overWait']) { $(id).textContent = w; $(id).hidden = !w; }
     for (const id of ['aTour', 'overTour']) byId(id).innerHTML = T && T.fait ? `<h3>${T.fini ? 'Classement final du tournoi' : `Classement après ${T.k + 1} épreuve${T.k ? 's' : ''} sur ${T.n}`}</h3><ol>${T.rows.map((x, i) => `<li style="--c:${x.color}"><em>${T.fini && i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</em><i>${esc(x.skin)}</i><span>${esc(x.name)}</span><small>+${x.gain}</small><b>${x.pts}</b></li>`).join('')}</ol>` : '';
@@ -824,10 +867,10 @@
     return visible(g, st).map((p) => {
       const v = st[p.k];
       if (p.t === 'c') return admin ? '' : `<div class="prm"><b>${esc(p.l)}</b> ${tip(p.help)}${GM.LG.de(st).rangee(st, nbPlaces())}<p class="hint">${esc(GM.LG.de(st).bilan(st, nbPlaces()).t)}</p><button type="button" class="big" data-cartes>Choisir les cartes</button></div>`;
-      if (p.t === 'f') return admin ? '' : `<div class="prm carte-f"><b class="${v ? '' : 'vide'}">${v ? esc(v.nom) : 'Aucune carte ouverte'}</b><button type="button" data-f="${p.jeu}">${v ? 'Changer de fichier' : 'Ouvrir un fichier'}</button></div>`;
+      if (p.t === 'f') return admin ? '' : `<div class="prm carte-f"><b class="${v ? '' : 'vide'}">${v ? esc(v.nom) : 'Aucune carte ouverte'}</b><button type="button" data-f="${p.jeu}">${v ? 'Changer de fichier' : 'Ouvrir un fichier'}</button><button type="button" data-coller="carte">Coller un lien</button></div>`;
       if (p.t === 'r') return `<div class="prm"><label>${esc(p.l)} ${tip(p.help)}<output>${esc(shown_(p, v))}</output><input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${v}" data-p="${p.k}"></label></div>`;
       if (p.t === 's') return `<div class="prm sel"><label>${esc(p.l)} ${tip(p.help)}<select data-p="${p.k}">${p.opts.filter((o) => !admin || o.v !== 'perso' || v === 'perso').map((o) => `<option value="${o.v}" ${o.v === v ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select></label></div>`;
-      if (p.t === 'x') return typeof v === 'number' ? '' : `<div class="prm"><label>${esc(p.l)} ${tip(p.help)}<output>${esc(shown_(p, v))}</output><textarea data-p="${p.k}" rows="4" maxlength="${p.max}" placeholder="${esc(p.ex)}" spellcheck="false">${esc(v || '')}</textarea></label></div>`;
+      if (p.t === 'x') return typeof v === 'number' ? '' : `<div class="prm"><label>${esc(p.l)} ${tip(p.help)}<output>${esc(shown_(p, v))}</output><textarea data-p="${p.k}" rows="4" maxlength="${p.max}" placeholder="${esc(p.ex)}" spellcheck="false">${esc(v || '')}</textarea></label>${GM.Mots.JEUX[g.id] && !admin ? '<div class="carte-f"><button type="button" data-liste>Ajouter une liste</button><button type="button" data-coller="mots">Coller un lien</button></div>' : ''}</div>`;
       return `<div class="prm"><label class="check"><input type="checkbox" data-p="${p.k}" ${v ? 'checked' : ''}> ${esc(p.l)} ${tip(p.help)}</label></div>`;
     }).join('');
   }
@@ -849,6 +892,8 @@
       paramsHtml(g, st) + `<div class="prm sel"><label>Mot de passe de la partie<input id="roomPass" maxlength="32" placeholder="Aucun" autocomplete="off" value="${esc(sess.password)}"></label></div><button type="button" class="link" id="gReset">Remettre les réglages par défaut</button>`;
     box.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { st.mode = b.dataset.m; afterMode(); }));
     box.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => ouvrirPerso(g)));
+    box.querySelectorAll('[data-coller]').forEach((b) => (b.onclick = () => collerLien(b.dataset.coller, g)));
+    box.querySelectorAll('[data-liste]').forEach((b) => (b.onclick = () => GM.Mots.choisir((r) => ajouterMots(g, r))));
     box.querySelectorAll('[data-cartes]').forEach((b) => (b.onclick = () => GM.LG.de(st).ouvrir({ st, n: nbPlaces(), set: () => { saveSettings(); buildSettingsForm(); broadcastRoom(); } })));
     bindParams(box, g, (k, v) => {
       if (v === 'perso' && g.params.find((p) => p.k === k).perso) { const c = GM.Perso.memoire[g.id]; st[k] = v; if (c) return prendrePerso(g, c); buildSettingsForm(); broadcastRoom(); return ouvrirPerso(g); }
@@ -860,6 +905,22 @@
   /** Fichier de carte choisi par l'hôte. */
   function ouvrirPerso(g) {
     const my = sess; GM.Editeur.choisirFichier(g.id, (c) => { if (sess !== my || sess.gameId !== g.id || sess.phase !== 'lobby') return; const ko = GM.Perso.ko(c); if (ko.length) return toast(`Carte incomplète : ${ko[0].t.toLowerCase()}. Termine-la dans l’éditeur.`); prendrePerso(g, c); });
+  }
+  /** Liste de l'éditeur de mots : mêlée à celle des réglages et aux mots du jeu. */
+  function ajouterMots(g, r) {
+    if (!sess || sess.kind !== 'host' || sess.gameId !== g.id || sess.phase !== 'lobby') return; const st = sess.settings, vide = !GM.compte(g.params.find((p) => p.k === 'mots'), st.mots), [t, n, non] = GM.Mots.meler(st.mots, r.l, g.id); st.mots = t; if (vide) st.melange = 'mix'; if (g.id === 'pendu' && st.mode === 'maitre') st.mode = 'ffa';
+    saveSettings(); buildSettingsForm(); broadcastRoom(); toast(`${n} mot${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''}${r.nom ? ` de « ${r.nom} »` : ''}${non ? `, ${non} écarté${non > 1 ? 's' : ''} (${GM.Mots.JEUX[g.id].non})` : ''}`);
+  }
+  /** Lien de partage collé dans le salon (seul moyen dans l'appli Android, qui n'ouvre pas de fichier). */
+  function collerLien(type, g) {
+    openModal(`<h3>Coller un lien de partage</h3><p class="hint">Celui du bouton « ${type === 'mots' ? 'Partager par lien » de l’éditeur de mots' : 'Partager » de l’éditeur de carte'}.</p><input id="colU" autocomplete="off" spellcheck="false" placeholder="https://…" aria-label="Lien"><p class="msg" id="colM" role="status"></p><div class="actions"><button type="button" class="ghost" id="colNon">Annuler</button><button type="button" class="big" id="colOui">Ajouter</button></div>`);
+    const dit = (t) => { if (byId('colM')) byId('colM').textContent = t; }, va = async () => { const l = await GM.Lien.lire(byId('colU').value); if (!l || l.type !== type) return dit('Ce lien ne contient pas ce qu’il faut.'); if (type === 'mots') { const r = GM.Mots.lire(l.texte); if (!r.l.length) return dit('Cette liste est vide.'); closeModal(); return ajouterMots(g, r); } const r = GM.Perso.lire(l.texte, g.id); if (r.erreur) return dit(r.erreur); if (GM.Perso.ko(r.carte).length) return dit('Cette carte n’est pas terminée.'); closeModal(); prendrePerso(g, r.carte); };
+    byId('colNon').onclick = closeModal; byId('colOui').onclick = va; byId('colU').onkeydown = (e) => { if (e.key === 'Enter') va(); }; byId('colU').focus();
+  }
+  /** « Jouer avec » une carte ou une liste reçue par lien : dans ma partie si j'en héberge une, sinon dans une nouvelle. */
+  function jouerAvec(type, jeu, x) {
+    if (sess && sess.kind === 'client') return toast('Seul l’hôte choisit le jeu : garde ce lien pour ta prochaine partie.'); if (sess && (sess.phase === 'game' || sess.pub)) return toast('Termine d’abord la partie en cours.');
+    const g = GM.GAME_BY_ID[jeu]; if (sess) chooseGame(g); else openSession({ game: g }); if (type === 'mots') ajouterMots(g, x); else prendrePerso(g, x);
   }
   /** Met la carte en service : le mode, les équipes et les places s'y adaptent. */
   function prendrePerso(g, c) {
@@ -995,7 +1056,7 @@
     if (sess.pub) sub.push('Ouverte à tous, réglages par défaut');
     $('lobbySub').textContent = sub.join(' · ');
     if (isHost && room.code && !sess.pub) {
-      $('linkInput').textContent = location.origin + location.pathname + '?join=' + room.code;
+      $('linkInput').textContent = lienPartie(room.code);
       $('lobbyLink').hidden = false;
     } else $('lobbyLink').hidden = true;
 
@@ -1121,14 +1182,18 @@
     byId('hub').classList.toggle('inparty', on);
     byId('hubTag').textContent = !on ? 'Clique sur un jeu pour rejoindre une partie publique, ou crée la tienne pour jouer entre amis.'
       : sess.kind === 'host' ? 'Choisis un jeu pour ta partie : tu pourras le régler avant de lancer.' : 'L’hôte choisit le jeu, tu le suivras automatiquement.';
-    if (!on) return;
+    if (!on) return GM.Hub.votes(null);
     const room = currentRoom(), host = sess.kind === 'host', me = myMemberId();
     box.innerHTML = `<div class="p-head"><h2>${room.code ? `Partie <span>${esc(room.code)}</span>` : room.offline ? 'Partie hors ligne' : 'Création…'}</h2>
-      ${room.code ? '<button type="button" id="pCopy" class="dark">Copier le lien</button>' : ''}${host ? '<button type="button" id="pTour" class="dark">🏆 Tournoi</button>' : ''}${host ? `<label class="p-pass">Mot de passe <input id="pPass" maxlength="32" placeholder="Aucun" autocomplete="off" value="${esc(sess.password)}"></label>` : ''}<button type="button" id="pQuit" class="ghost">Quitter la partie</button></div>
+      ${room.code ? '<button type="button" id="pCopy" class="dark">Copier le lien</button><button type="button" id="pQR" class="dark">QR code</button>' : ''}${host ? '<button type="button" id="pTour" class="dark">🏆 Tournoi</button>' : ''}${host ? `<label class="p-pass">Mot de passe <input id="pPass" maxlength="32" placeholder="Aucun" autocomplete="off" value="${esc(sess.password)}"></label>` : ''}<button type="button" id="pQuit" class="ghost">Quitter la partie</button></div>
+      ${host ? `<div class="p-opts"><label class="check"><input type="checkbox" id="pVote" ${sess.opt.vote ? 'checked' : ''}> <span><b>Vote du prochain jeu</b><small>Tout le groupe choisit, pas seulement toi</small></span></label><label class="check"><input type="checkbox" id="pSalon" ${sess.opt.salon ? 'checked' : ''}> <span><b>Mode salon</b><small>La partie sur cet écran, chacun joue avec son téléphone</small></span></label>${room.votes && Object.keys(room.votes).length ? '<button type="button" id="pClore" class="big">Clore le vote</button>' : ''}</div>` : ''}
+      ${host && sess.opt.salon && room.code ? `<div class="p-salon">${GM.QR.svg(lienPartie(room.code))}<p><b>Scanne pour jouer</b><span>ou va sur ${esc((location.host + location.pathname).replace(/\/$/, ''))} et entre le code <em>${esc(room.code)}</em></span></p></div>` : ''}
       <ul class="p-list">${room.members.map((m) => `<li style="--c:${cleanColor(m.color, '#888888')}"><span class="dot">${esc(m.skin || '')}</span><span class="nm${m.isHost ? ' host' : ''}">${esc(m.name)}</span>${m.isHost ? '<span class="badge">hôte</span>' : ''}${m.id === me ? '<span class="badge you">toi</span>' : ''}${host ? `<button type="button" class="mini" data-act="spec" data-id="${m.id}">${member(m.id).manualSpec ? '→ Joueur' : '→ Spectateur'}</button>` + (m.isHost ? '' : muteBtn(member(m.id)) + `<button type="button" class="mini warn" data-act="kick" data-id="${m.id}">Exclure</button><button type="button" class="mini danger" data-act="ban" data-id="${m.id}">Bannir</button>`) : ''}</li>`).join('')}</ul>`;
-    byId('pQuit').onclick = quitter;
+    byId('pQuit').onclick = quitter; if (room.votes) { byId('hubTag').textContent = texteVote(room); const V = {}; for (const id in room.votes) { const m = room.members.find((x) => x.id === id); if (m) (V[room.votes[id]] = V[room.votes[id]] || []).push(m); } GM.Hub.votes(V); } else GM.Hub.votes(null);
+    if (byId('pQR')) byId('pQR').onclick = () => montrerQR(room.code);
+    if (host) { byId('pVote').onchange = (e) => { sess.opt.vote = e.target.checked; sess.vote = null; sess.voteFin = 0; broadcastRoom(); }; byId('pSalon').onchange = (e) => modeSalon(e.target.checked); if (byId('pClore')) byId('pClore').onclick = cloreVote; }
     if (byId('pTour')) byId('pTour').onclick = openTour;
-    if (byId('pCopy')) byId('pCopy').onclick = () => copyText(location.origin + location.pathname + '?join=' + room.code, byId('pCopy'));
+    if (byId('pCopy')) byId('pCopy').onclick = () => copyText(lienPartie(room.code), byId('pCopy'));
     if (byId('pPass')) byId('pPass').onchange = (e) => { motDePasse(e.target.value); };
     box.querySelectorAll('.mini').forEach((b) => (b.onclick = () => {
       const id = b.dataset.id, a = b.dataset.act;
@@ -1518,6 +1583,7 @@
       if (!sess.pub && sess.room && sess.room.gameId !== m.room.gameId) sess.cdAt = 0;
       m.room.rev = Array.isArray(m.room.rev) ? m.room.rev.map(String) : [];
       const T = m.room.tour; m.room.tour = T && typeof T === 'object' && Array.isArray(T.rows) ? { k: T.k | 0, n: T.n | 0, fait: !!T.fait, fini: !!T.fini, next: String(T.next || '').slice(0, 40), rows: T.rows.slice(0, 24).map((x) => ({ name: cleanName(x && x.name, '?'), color: cleanColor(x && x.color, '#888888'), skin: cleanSkin(x && x.skin), pts: x.pts | 0, gain: x.gain | 0 })) } : null;
+      const V = m.room.votes; m.room.votes = V && typeof V === 'object' ? Object.fromEntries(Object.entries(V).filter(([, g]) => GM.GAME_BY_ID[g])) : null;
       sess.room = m.room;
       sess.myId = m.you; sess.passe = null; voileInvite();
       sess.myIdx = m.room.seatMap && m.room.seatMap[m.you] != null ? m.room.seatMap[m.you] : -1;
@@ -1665,8 +1731,8 @@
     }
     openModal(`<h3>Participants</h3><ul class="specs room-list">${rows.join('')}</ul>
       <p class="hint">Un joueur exclu quitte la partie en cours, qui continue sans lui.</p>
-      <div class="actions"><button type="button" class="ghost" id="mLobby">Arrêter et revenir au salon</button><button type="button" class="ghost" id="mClose">Fermer</button></div>`);
-    $('mClose').onclick = closeModal;
+      <div class="actions">${sess.code && !sess.pub ? '<button type="button" class="ghost" id="mQR">QR code</button>' : ''}<button type="button" class="ghost" id="mLobby">Arrêter et revenir au salon</button><button type="button" class="ghost" id="mClose">Fermer</button></div>`);
+    $('mClose').onclick = closeModal; if (byId('mQR')) byId('mQR').onclick = () => montrerQR(sess.code);
     $('mLobby').onclick = () => { closeModal(); hostBackToLobby(); };
     $('modalCard').querySelectorAll('.mini').forEach((b) => (b.onclick = () => {
       const ban = b.dataset.act === 'ban';
@@ -1885,6 +1951,7 @@
     byId('aQuit').onclick = byId('aQuit2').onclick = leave;
     byId('aMute').onclick = () => { GM.muted = !GM.muted; localStorage.setItem('mg-muted', GM.muted ? '1' : '0'); byId('aMute').textContent = $('muteBtn').textContent = GM.muted ? '🔇' : '🔊'; };
     byId('aMute').textContent = GM.muted ? '🔇' : '🔊';
+    byId('qrLink').onclick = byId('qrLinkM').onclick = () => { if (sess && sess.code) montrerQR(sess.code); };
     byId('copyLink').onclick = byId('lobbyMorpionCopyLink').onclick = () => copyText($('linkInput').textContent, $('copyLink'));
 
     // Clavier : Échap, simulation
@@ -2158,7 +2225,7 @@
     if (v.phase === 'over') {
       $('over').hidden = false;
       $('overTitle').innerHTML = v.draw ? 'Match nul' : `<span class="sym" style="--c:${v.players[v.winner].color}">${SYM[v.players[v.winner].sym]}</span> ${esc(v.players[v.winner].name)} gagne`;
-      if (morpRec) morpRec.note(v, v.turnCount, true); $('overReplay').hidden = !morpRec || !morpRec.bon; finBoutons();
+      if (morpRec) morpRec.note(v, v.turnCount, true); $('overReplay').hidden = !morpRec || !morpRec.bon; finBoutons(); noterFin();
     } else $('over').hidden = true;
   }
 
@@ -2259,7 +2326,7 @@
   }
 
   // Points d'entrée utilisés par le hub (hub.js)
-  GM.App = { show, toast, essayer, pick, pickRandom, openModal, closeModal, code: (k) => codeKey('UDLR'.includes(k) ? k : null), finRejeu, finPartie: () => finBoutons() };
+  GM.App = { show, toast, essayer, pick, pickRandom, openModal, closeModal, code: (k) => codeKey('UDLR'.includes(k) ? k : null), finRejeu, finPartie: () => { finBoutons(); noterFin(); }, copier: copyText, jouerAvec };
 
   window.addEventListener('DOMContentLoaded', () => {
     startBackgroundClock();

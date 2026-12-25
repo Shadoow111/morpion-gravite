@@ -41,6 +41,7 @@
       <div class="gcard" role="listitem" data-game="${g.id}"${g.cle ? ' data-cache' : ''} style="--bg:${g.bg}">
         <button type="button" class="gplay" aria-label="${esc(g.nom)}">${art(g)}<span class="gname">${esc(g.nom)}</span></button>
         <span class="gcount" title="Joueurs en attente dans la partie publique / places"><b>0</b>/${g.max}</span>
+        ${g.cle ? '' : `<button type="button" class="gfav" aria-pressed="false" aria-label="Favori : ${esc(g.nom)}" title="Mettre en haut de la liste">★</button>`}<span class="gvotes" hidden></span>
         <button type="button" class="ginfo" aria-label="À propos de ${esc(g.nom)}">i</button>
         <div class="gtip" role="tooltip"><p>${esc(g.desc)}</p><small>${g.min === g.max ? g.max : `${g.min} à ${g.max}`} places · ${g.modes.map((m) => esc(m.l)).join(', ')}</small></div>
       </div>`;
@@ -48,7 +49,16 @@
     c.querySelector('.gplay').onclick = () => (c.dataset.game ? GM.App.pick(GM.GAME_BY_ID[c.dataset.game]) : GM.App.pickRandom(filtre()));
     const info = c.querySelector('.ginfo'); if (info) info.onclick = () => c.classList.toggle('tip');
     c.onmouseleave = () => c.classList.remove('tip');
+    const f = c.querySelector('.gfav'); if (f) f.onclick = () => { GM.Profil.favori(c.dataset.game); ranger(); };
   }
+  /** Favoris en tête (après « Aléatoire »), le reste dans l'ordre du catalogue. */
+  function ranger() {
+    const grid = $('hubGrid'), F = GM.Profil.favoris(), de = (id) => grid.querySelector(`[data-game="${id}"]:not([data-cache])`);
+    for (const id of [...F, ...GM.GAMES.map((g) => g.id).filter((id) => !F.includes(id))]) grid.append(de(id));
+    grid.querySelectorAll('.gfav').forEach((b) => { const on = F.includes(b.parentNode.dataset.game); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.title = on ? 'Retirer des favoris' : 'Mettre en haut de la liste'; });
+  }
+  /** Votes du groupe, posés sur les vignettes. v : { jeu: [{ name, color }] }, ou null. */
+  function votes(v) { document.querySelectorAll('#hubGrid .gcard[data-game]').forEach((c) => { const l = (v && v[c.dataset.game]) || [], b = c.querySelector('.gvotes'); c.classList.toggle('vote', !!l.length); b.hidden = !l.length; b.innerHTML = l.map((x) => `<i style="--c:${cleanColor(x.color, '#888888')}">${esc(x.name)}</i>`).join(''); }); }
   /** Montre les vignettes des jeux cachés débloqués (juste après « Aléatoire »), retire les autres. */
   function cache(l) {
     const grid = $('hubGrid'), v = [...grid.querySelectorAll('[data-cache]')]; if (v.map((c) => c.dataset.game).join() === l.map((g) => g.id).join()) return;
@@ -66,6 +76,7 @@
         <div class="gtip" role="tooltip"><p>Un jeu tiré au hasard dans la catégorie affichée.</p><small>${GM.GAMES.length} jeux possibles</small></div>
       </div>` + GM.GAMES.map(carte).join('');
     grid.querySelectorAll('.gcard').forEach((c) => brancher(c, () => filtre));
+    ranger();
     const cats = $('hubCats');
     cats.innerHTML = GM.CATS.map(([n, l], i) => `<button type="button" class="${i ? '' : 'on'}" aria-pressed="${!i}">${esc(n)} <small>${l ? l.length : GM.GAMES.length}</small></button>`).join('');
     [...cats.children].forEach((b, i) => (b.onclick = () => {
@@ -96,5 +107,5 @@
     });
   }
 
-  GM.Hub = { ME, saveMe, initHub, art, cache };
+  GM.Hub = { ME, saveMe, initHub, art, cache, ranger, votes };
 })();

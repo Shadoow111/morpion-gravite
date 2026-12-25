@@ -15,6 +15,14 @@ Les places libres sont jouées par des bots, dont l'hôte peut choisir le niveau
 
 À la fin d'une partie : **revanche** et **rediffusion**. Le chat a des réactions rapides et des notifications visibles pendant le jeu.
 
+### En groupe
+
+- **L'hôte peut partir** : il choisit qui prend la suite, ou laisse le bouton « Claim » au premier volontaire. La partie continue, scores compris. S'il disparaît sans prévenir, « Claim » est proposé aux autres après quelques secondes.
+- **Page rechargée, connexion coupée** : chacun retrouve sa place, l'hôte aussi. Un bot ne joue à la place d'un absent qu'au bout de 8 secondes.
+- **Vote du prochain jeu** et **mode salon** (la partie sur l'ordinateur, les téléphones en manettes) : deux cases à cocher par l'hôte dans la boîte de sa partie.
+- **QR code** pour rejoindre une partie.
+- **Profil** : victoires et jeux favoris (l'étoile des vignettes les met en haut de la liste). Pas d'inscription : il est gardé dans le navigateur, et passe sur un autre appareil par un lien ou un QR code.
+
 ## Les jeux
 
 Morpion sans gravité, Tetris, Pac-Man, Riposte (tir 3D), Chars, Escadre Stellaire, Parmi nous (rôle caché), Bowling, Docteur barjo, et aussi : mini-golf, palet, bataille navale mobile, serpents, raquettes, taupes, Le Mot de Trop, couteaux, toupies, Qui se cache ?, fléchettes, Phrases à Trous (humour adulte), A boule clicker (avec un mode solo et une sauvegarde par code).
@@ -44,6 +52,8 @@ Bouton « Éditeur de carte » de l'accueil, hors partie. Huit jeux : mini-golf 
 « Enregistrer » télécharge un fichier `.json`, seulement si la carte est complète et jouable (trou accessible, départ de chaque équipe, zone ou drapeaux, circuit sans morceaux superposés…). Ce fichier se rouvre dans l'éditeur, ou dans le salon avec « Map personnalisée » ; les invités reçoivent la carte de l'hôte. Une carte à 4 équipes se joue à 2 ou 3 (les départs en trop sont ignorés), jamais l'inverse. Les tours sur un circuit personnalisé ne comptent pas dans les records.
 
 Format, nettoyage et règles : `js/cartes-perso.js`. Écran : `js/editeur.js`.
+
+« Partager » donne un lien qui contient toute la carte. **L'éditeur de mots**, au même endroit, prépare des listes (un mot ou une phrase par ligne) pour Codenames, Time's Up, le Pendu et Pictionnary : fichier texte ou lien, puis « Ajouter une liste » dans les réglages du jeu. Ces mots sortent de temps en temps parmi ceux du jeu, quelle que soit la taille des listes.
 
 ## Morpion sans gravité
 
@@ -88,6 +98,10 @@ Sers le dossier avec `python3 -m http.server 8123`, puis ouvre http://127.0.0.1:
 
 - `node tests/simuler.js [jeu…]` : des bots jouent chaque jeu jusqu'au bout.
 - `node tests/cartes.js [jeu…]` : cartes personnalisées, règles de l'éditeur et fichiers abîmés.
+- `node tests/etat.js [jeu…]` : chaque partie est figée en route puis rouverte, comme chez un nouvel hôte.
+- `node tests/mots.js` : listes de mots mêlées à celles des jeux.
+- `node tests/hote.js transmettre`, `claim`, `brutal`, `recharge`, `invite`, `salon`, `publique` ou `morpion` : changements d'hôte et reconnexions.
+- `node tests/groupe.js profil`, `vote`, `salon` ou `liens` : profil, vote, mode salon, liens de partage.
 - `node tests/visuel.js <dossier> [jeu…]` : une capture par jeu.
 - `node tests/fantome.js` : l’hébergeur d’une partie publique disparaît brutalement, les autres se retrouvent.
 - `node tests/reseau.js prive`, `public`, `jeux <jeu…>`, `actions 1` à `actions 7`, `tournoi`, `revanche`, `records`, `listes` ou `carte <fichier>` : plusieurs navigateurs en vrai réseau.

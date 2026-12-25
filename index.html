@@ -29,6 +29,7 @@
       <button type="button" id="meSkin" class="skinbtn" aria-label="Choisir ton avatar"></button>
       <input id="meName" maxlength="16" autocomplete="nickname" aria-label="Ton pseudo">
       <input type="color" id="meColor" aria-label="Ta couleur">
+      <button type="button" id="meProfil" class="dark">Profil</button>
     </div>
     <div id="entry">
       <button type="button" id="createBtn" class="big">Créer une partie privée</button>
@@ -36,7 +37,7 @@
         <input id="joinCode" maxlength="5" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="Code" aria-label="Code de la partie">
         <button type="submit" class="dark">Rejoindre</button>
       </form>
-      <button type="button" id="editBtn" class="dark">Éditeur de carte</button>
+      <button type="button" id="editBtn" class="dark">Éditeur de cartes et de mots</button>
       <div id="passBox" hidden>
         <input id="joinPass" type="password" maxlength="32" placeholder="Mot de passe" aria-label="Mot de passe de la partie">
         <button type="button" id="passBtn" class="dark">Entrer</button>
@@ -68,6 +69,7 @@
     <div id="lobbyLink" class="linkbox" hidden>
       <p id="linkInput" class="link-text" aria-label="Lien d'invitation"></p>
       <button id="copyLink" type="button">Copier le lien</button>
+      <button id="qrLink" type="button">QR code</button>
     </div>
   </header>
   <section id="lobbyGame"></section>
@@ -117,6 +119,7 @@
     <div id="lobbyMorpionLink" class="linkbox" hidden>
       <p id="lobbyMorpionLinkInput" class="link-text" aria-label="Lien d'invitation"></p>
       <button id="lobbyMorpionCopyLink" type="button">Copier le lien</button>
+      <button id="qrLinkM" type="button">QR code</button>
     </div>
   </header>
 
@@ -269,6 +272,7 @@
   <div id="atools">
     <button type="button" id="aAdmin" hidden title="Panneau admin">🛠</button>
     <button type="button" id="aOutil" hidden></button>
+    <button type="button" id="aManette" hidden></button>
     <button type="button" id="aMute" title="Son" aria-label="Son">🔊</button>
     <button type="button" id="akeysBtn" title="Touches (Échap)" aria-label="Touches">⌨</button>
     <button type="button" id="aRoom" title="Participants" hidden>Joueurs</button>
@@ -314,6 +318,8 @@
 <script src="js/tournoi.js" defer></script>
 <script src="js/arcade.js" defer></script>
 <script src="js/etat.js" defer></script>
+<script src="js/qr.js" defer></script>
+<script src="js/lien.js" defer></script>
 <script src="js/records.js" defer></script>
 <script src="js/games-list.js" defer></script>
 <script src="js/skins.js" defer></script>
@@ -384,9 +390,11 @@
 <script src="js/jeux/toupies.js" defer></script>
 <script src="js/cartes-perso.js" defer></script>
 <script src="js/editeur.js" defer></script>
+<script src="js/mots.js" defer></script>
 <script src="js/render.js" defer></script>
 <script src="js/turn-config.js" defer></script>
 <script src="js/net.js" defer></script>
+<script src="js/profil.js" defer></script>
 <script src="js/hub.js" defer></script>
 <script src="js/extras.js" defer></script>
 <script src="js/main.js" defer></script>

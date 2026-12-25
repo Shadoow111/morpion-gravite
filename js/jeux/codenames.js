@@ -12,7 +12,7 @@
     next() {
       if (this.gagne.some((n) => n >= this.cfg.manches)) return this.finish();
       this.r++; this.ph = 'roles'; this.tm = 25; this.veut = {}; this.info = this.cfg.manches > 1 ? `Manche ${this.r} · ${this.cfg.manches} à gagner` : ''; this.deb = 1 - this.deb; this.tt = this.deb; this.res = null; this.log = []; this.pt = this.P.map(() => -1); this.turn = -1;
-      const M = GM.CNMOTS.mots, perso = U.liste(this.cfg.mots, /[\n,;]+/, 400, 20); let l = perso.length && this.cfg.melange === 'seuls' ? perso.slice() : perso.length ? U.shuffle(perso.slice()).slice(0, 12) : [];
+      const M = GM.CNMOTS.mots, perso = U.liste(this.cfg.mots, /[\n,;]+/, 1000, 20), neufs = perso.filter((m) => !this.vus.has(m)); let l = perso.length && this.cfg.melange === 'seuls' ? U.shuffle(perso.slice()) : U.brasse(neufs.length ? neufs : perso, new Array(100).fill(null), 0.28).slice(0, 25).filter(Boolean);
       const deja = new Set(l.map(plat)); for (const m of U.shuffle(M.slice())) { if (l.length >= 25) break; if (!deja.has(plat(m)) && !this.vus.has(m)) { l.push(m); deja.add(plat(m)); } }
       this.mots = U.shuffle(l).slice(0, 25); this.mots.forEach((m) => this.vus.add(m)); if (this.vus.size > M.length - 60) this.vus.clear();
       this.cle = U.shuffle([...new Array(9).fill(this.tt), ...new Array(8).fill(1 - this.tt), ...new Array(7).fill(NEUTRE), TUEUR]); this.vu = this.cle.map(() => 0);

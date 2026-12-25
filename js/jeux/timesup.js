@@ -20,8 +20,8 @@
 
   class G extends GM.Base {
     constructor(c, P) {
-      super(c, P); this.cote2 = c.mode === 'cote' && P.some((p) => p.type !== 'bot'); this.un = this.cote2 && (c.tel === 'un' || (c.tel !== 'chacun' && P.filter((p) => p.type !== 'bot').length < 2)); const perso = U.shuffle(U.liste(c.mots, /[\n;]+/, 200, 40).map((s) => { const a = s.split('/').map((n) => n.trim()).filter(Boolean); return { n: a[0], a, mot: '', phrase: '' }; }).filter((x) => x.n));
-      this.jeu = U.shuffle((perso.length && c.melange === 'seuls' ? perso : perso.concat(U.shuffle(GM.TUNOMS.slice()))).slice(0, c.cartes));
+      super(c, P); this.cote2 = c.mode === 'cote' && P.some((p) => p.type !== 'bot'); this.un = this.cote2 && (c.tel === 'un' || (c.tel !== 'chacun' && P.filter((p) => p.type !== 'bot').length < 2)); const perso = U.shuffle(U.liste(c.mots, /[\n;]+/, 1000, 40).map((s) => { const a = s.split('/').map((n) => n.trim()).filter(Boolean); return { n: a[0], a, mot: '', phrase: '' }; }).filter((x) => x.n));
+      this.jeu = U.shuffle((perso.length && c.melange === 'seuls' ? perso : U.brasse(perso, GM.TUNOMS, 0.35)).slice(0, c.cartes));
       this.m = 0; this.tt = U.int(0, this.teams.length - 1); this.der = this.teams.map(() => -1); this.pts = this.teams.map(() => [0, 0, 0]); this.pose = REPOS.slice(); this.manche();
     }
     manche() { this.m++; if (this.m > 3) return this.finish(); this.pile = U.shuffle(this.jeu.slice()); this.info = `Manche ${this.m}/3 · ${M[this.m]}`; this.prochain(true); }

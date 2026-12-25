@@ -11,7 +11,7 @@
   const PERSO = (jeu) => ({ k: 'perso', l: 'Map personnalisée', t: 'f', jeu, def: null, help: '' });
   const B = (k, l, def, help) => ({ k, l, t: 'b', def: !!def, help: help || '' });
   /** Texte libre de l'hôte (liste de mots). Les invités n'en reçoivent que le nombre d'entrées. */
-  const X = (k, l, sep, ex, help) => ({ k, l, t: 'x', sep, ex, max: 4000, def: '', help: help || '' });
+  const X = (k, l, sep, ex, help) => ({ k, l, t: 'x', sep, ex, max: 30000, def: '', help: help || '' });
   /** Réglage limité à certains modes. */
   const O = (p, only) => Object.assign(p, { only });
   /** Réglage dont l'intitulé (et l'aide) change en mode Lune Rousse. */
@@ -281,7 +281,7 @@
   GM.gameDefaults = (g, mode) => { const s = { mode: g.modes.some((m) => m.v === mode) ? mode : g.defMode }; for (const p of g.params) s[p.k] = p.def; return s; };
   /** Valeur sûre d'un réglage : bornée, ou celle par défaut. */
   GM.cleanParam = (p, v) => (p.t === 'r' ? (isFinite(v) && v !== null && v !== '' ? Math.max(p.min, Math.min(p.max, +v)) : p.def) : p.t === 'b' ? (v === undefined ? p.def : !!v) : p.t === 'x' ? (typeof v === 'string' ? v.slice(0, p.max) : typeof v === 'number' ? v : p.def) : p.t === 'c' ? GM.LG.de({ mode: p.only }).nettoyer(v) : p.t === 'f' ? (typeof v === 'string' ? v.slice(0, 40) : v ? GM.Perso.nettoyer(p.jeu, v) : null) : p.opts.some((o) => o.v === v) ? v : p.def);
-  GM.compte = (p, v) => (typeof v === 'number' ? v : GM.U.liste(v, p.sep, 300, 200).length);
+  GM.compte = (p, v) => (typeof v === 'number' ? v : GM.U.liste(v, p.sep, 1000, 200).length);
   /** Réglages tels que les invités les voient : les listes de l'hôte y sont remplacées par leur longueur. */
   /** jeu : pour la partie elle-même ; la carte personnalisée est alors envoyée en entier, sinon seulement son nom. */
   GM.masque = (g, st, jeu) => { const l = g && g.params ? g.params.filter((p) => p.t === 'x' || p.t === 'f') : []; if (!l.length) return st; const c = Object.assign({}, st); for (const p of l) if (p.t === 'x') c[p.k] = GM.compte(p, st[p.k]); else c[p.k] = !GM.Perso.actif(g, st) || !st[p.k] ? null : jeu ? st[p.k] : st[p.k].nom || null; return c; };

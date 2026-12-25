@@ -143,6 +143,8 @@
   };
   /** Liste écrite par l'hôte (une entrée par ligne, ou séparées par sep) : sans vides ni doublons. */
   U.liste = (s, sep, max, long) => { const vus = new Set(), l = []; for (const x of typeof s === 'string' ? s.split(sep) : []) { const m = U.ligne(x, long), k = m.toLowerCase(); if (m && !vus.has(k) && l.length < max) { vus.add(k); l.push(m); } } return l; };
+  /** Mêle les mots des joueurs à ceux du jeu : à chaque tirage, « part » de chances d'en avoir un des leurs, quelle que soit la taille des deux listes. */
+  U.brasse = (miens, jeu, part) => { const a = U.shuffle(miens.slice()), b = U.shuffle(jeu.slice()), r = []; while (a.length && b.length) r.push(Math.random() < part ? a.pop() : b.pop()); return r.concat(a, b); };
   /** Texte venu d'un joueur : une ligne, taille bornée. */
   U.ligne = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n || 60);
   /** Comparaison sans accents ni majuscules. */
@@ -254,9 +256,16 @@
     const ou = $('aOutil'); ou.hidden = !def.outil; if (def.outil) { ou.innerHTML = def.outil.html(); ou.title = def.outil.titre; ou.setAttribute('aria-label', def.outil.titre); ou.onclick = () => { if (document.pointerLockElement) document.exitPointerLock(); def.outil.clic(C); }; }
     S.inst = def.client(C);
     $('akeys').innerHTML = aide(def);
-    pads(def);
+    pads(def); manette(def);
     resize();
     cv.focus && cv.focus();
+  }
+  /** Mode salon : la partie est sur le grand écran, ce téléphone ne montre que ses touches. Les jeux à écran secret ou à viser gardent leur image. */
+  const MANETTE = ['souris', 'essaim', 'petards', 'peinture', 'foot', 'raquettes', 'toupies', 'chaude', 'cuisine', 'karts', 'briques'];
+  function manette(def) {
+    const b = $('aManette'), peut = TOUCH && S.salon && S.me >= 0 && MANETTE.includes(def.id), on = peut && localStorage.getItem('mg-ecran') !== '1'; b.hidden = !peut; $('arcade').classList.toggle('manette', on); S.manette = on;
+    b.textContent = on ? 'Voir le jeu' : 'Manette'; b.onclick = () => { localStorage.setItem('mg-ecran', on ? '1' : '0'); manette(def); };
+    if (on) $('arcade').style.setProperty('--moi', S.C.col(S.me));
   }
   function close() {
     if (S && S.rj) S.rj.ferme(true);
@@ -348,7 +357,7 @@
   function revoir() {
     if (!S || S.rj || !S.rec.bon) return; const o = S, rec = S.rec;
     open({ def: o.def, cfg: o.cfg, players: o.players, me: o.def.rejeuLibre ? -1 : o.me, send() {}, local: null, rec });
-    $('akeys').innerHTML = ''; $('apad').hidden = true; S.ov = true;
+    $('akeys').innerHTML = ''; $('apad').hidden = true; $('aManette').hidden = true; S.ov = true;
     S.rj = new GM.Rejeu(rec, o.def.coups, () => { if (!S) return; $('aover').hidden = false; $('aReplay').hidden = false; GM.App.finRejeu(); });
   }
   function relu(dt) {
@@ -367,7 +376,7 @@
     // à l'arrivée : pas de vieux sons, mais les annonces du début (tirage au sort, carte…) sont montrées
     if (S.q === null) { S.q = s.q; for (const m of s.ms || []) toast(m.t); }
     let q = S.q;
-    for (const e of s.fx || []) if (e.q > S.q) { q = Math.max(q, e.q); sfx(e.s); if (I.fx) I.fx(e); }
+    for (const e of s.fx || []) if (e.q > S.q) { q = Math.max(q, e.q); if (S.manette) continue; sfx(e.s); if (I.fx) I.fx(e); }
     for (const m of s.ms || []) if (m.q > S.q) { q = Math.max(q, m.q); toast(m.t); }
     S.q = q;
     // Entrées
@@ -376,7 +385,7 @@
       const now = performance.now();
       if (I.mouse && now - mAt > 33) { const m = I.mouse(); if (m) { const t = m.join(); if (t !== sentM) { sentM = t; mAt = now; S.send({ m }); } } }
     }
-    if (!S.def.dom) {
+    if (S.manette) { /* rien à dessiner */ } else if (!S.def.dom) {
       const ctx = C.cv.getContext('2d');
       ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
       if (S.def.clear) ctx.clearRect(0, 0, C.W, C.H);

@@ -15,5 +15,12 @@
       if (new Set(V).size === 1 && ov) { const w = P.map((p, i) => i).filter((i) => ov.t.includes(P[i].name)).sort((a, b) => P[b].name.length - P[a].name.length)[0]; if (w !== undefined && !/égalité|nulle/i.test(ov.t)) rang = P.map((_, i) => (i === w ? 0 : 1)); }
       return rang.map((k, i) => PTS[Math.min(k, PTS.length - 1)]);
     },
+    /** Le joueur i a-t-il gagné ? (compteur de victoires du profil) */
+    gagne(def, cfg, P, sc, ov, i) {
+      const N = (t) => ` ${GM.U.norm(t)} `, t = String(ov.t), fin = N(t.split(' : ').pop()), tout = N(t); if (/égalité|match nul/i.test(t)) return false;
+      if (cfg.mode === 'coop') return /réussie|repoussée/.test(t) || +(/(\d+) étoile/.exec(t) || [])[1] > 0;
+      if (cfg.teams) { const nom = (x) => cfg.teams.findIndex((T) => x.includes(` ${GM.U.norm(T.n)} `)), k = nom(fin) >= 0 ? nom(fin) : nom(tout); if (k >= 0) return P[i].team === k; }
+      const p = GM.Tournoi.points(def, cfg, P, sc, ov), m = Math.max(...p); return p[i] === m && p.some((x) => x < m);
+    },
   };
 })();

@@ -461,8 +461,8 @@ body.ingame #chat { right: 70px; bottom: 76px; }
 #relais p { margin: 0; flex: 1 1 220px; font-weight: 700; line-height: 1.3; }
 #relais .ghost { background: transparent; color: #fff; border: 2px solid rgba(255, 255, 255, .4); }
 .suite { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 14px 0; }
-#partir .suite button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 10px 12px; border: 2px solid var(--c); border-left-width: 8px; background: #fff; color: #14183a; font-size: 17px; }
-#partir .suite button:hover, #partir .suite button:focus-visible { background: #dfe3ff; }
+.modal-card .suite button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 10px 12px; border: 2px solid var(--c, #2D44D0); border-left-width: 8px; background: #fff; color: #14183a; font-size: 17px; }
+.modal-card .suite button:hover, .modal-card .suite button:focus-visible { background: #dfe3ff; }
 .suite i { font-style: normal; font-size: 20px; }
 .suite span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #partir > .big { width: 100%; }
