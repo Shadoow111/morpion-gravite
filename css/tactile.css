@@ -26,7 +26,7 @@ body.tac.inarcade:has(#arcade) #chatNotif { position: fixed; right: calc(8px + v
 
 @media (max-height: 500px) and (orientation: landscape) {
   /* Scores en petites étiquettes */
-  .tac .ac { font-size: 12px; padding: 2px 6px; border-left-width: 4px; gap: 4px; } .tac .ac b { padding-left: 4px; } .tac .at { gap: 3px; } .tac .at h4 { font-size: 13px; padding: 1px 6px; } .tac .ac span { max-width: 72px; }
+  .tac .ac { font-size: 12px; padding: 2px 6px; border-left-width: 4px; gap: 4px; } .tac .ac b { padding-left: 4px; } .tac .at { gap: 3px; } .tac .at h4 { font-size: 13px; padding: 1px 6px; } .tac .ac span { max-width: 72px; } .tac .g-souris .at h4, .tac.g-souris .at h4 { font-size: 10px; line-height: 1.6; white-space: nowrap; gap: 4px; }
   #arcade.tac:is(.hud-left, .hud-right) #ahud { left: calc(8px + var(--sl)); right: auto; top: calc(6px + var(--st)); width: 122px; flex-direction: column; flex-wrap: nowrap; gap: 3px; }
   #arcade.tac:not(.aide) #akeys { display: none; }
   #arcade.tac #ainfo { font-size: 13px; padding: 3px 9px; }
