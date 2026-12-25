@@ -56,7 +56,8 @@
 .em-g > div { display: flex; flex-direction: column; gap: 12px; } .em-n { font-weight: 700; display: grid; gap: 5px; } .em-n input { font-size: 18px; }
 #emT { width: 100%; height: min(58vh, 620px); resize: vertical; font-family: inherit; font-size: 18px; line-height: 1.6; padding: 14px 16px; border-radius: 16px; border: 2px solid #C7CDEE; background: #fff; color: var(--ink); }
 .em aside { background: var(--paper); color: var(--ink); border-radius: 18px; padding: 16px; } .em aside p { color: inherit; } .em-c { margin: 0 0 8px !important; } .em-c b { font-size: 44px; line-height: 1; font-stretch: 80%; }
-#emJ { list-style: none; margin: 0 0 14px; padding: 0; } #emJ li { padding: 6px 0; border-top: 1px solid rgba(20, 24, 58, .14); display: flex; flex-wrap: wrap; gap: 0 8px; justify-content: space-between; } #emJ small { flex: 1 0 100%; opacity: .7; }
+#emJ { list-style: none; margin: 0 0 14px; padding: 0; } #emJ li { padding: 6px 0; border-top: 1px solid rgba(20, 24, 58, .14); display: flex; flex-wrap: wrap; gap: 0 8px; justify-content: space-between; } #emJ button { border: 0; background: none; color: inherit; font: inherit; padding: 4px 8px; margin: -4px -8px; border-radius: 8px; cursor: pointer; } #emJ button:hover { background: rgba(20, 24, 58, .1); } #emJ .non b { opacity: .35; }
+#emJ small { flex: 1 0 100%; opacity: .7; }
 .em-b { display: grid; gap: 8px; } .em-b button { padding: 11px 14px; font-size: 16px; border-radius: 11px; } .em-b button:disabled { opacity: .45; }
 .lien-t { width: 100%; font: 13px/1.4 ui-monospace, monospace; word-break: break-all; resize: none; border-radius: 10px; padding: 8px 10px; border: 2px solid #C7CDEE; background: #fff; color: var(--ink); }
 #colU { width: 100%; } #colM { min-height: 1.4em; color: #b3261e; }

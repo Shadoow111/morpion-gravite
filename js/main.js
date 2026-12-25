@@ -908,7 +908,8 @@
   }
   /** Liste de l'éditeur de mots : mêlée à celle des réglages et aux mots du jeu. */
   function ajouterMots(g, r) {
-    if (!sess || sess.kind !== 'host' || sess.gameId !== g.id || sess.phase !== 'lobby') return; const st = sess.settings, vide = !GM.compte(g.params.find((p) => p.k === 'mots'), st.mots), [t, n, non] = GM.Mots.meler(st.mots, r.l, g.id); st.mots = t; if (vide) st.melange = 'mix'; if (g.id === 'pendu' && st.mode === 'maitre') st.mode = 'ffa';
+    if (!sess || sess.kind !== 'host' || sess.gameId !== g.id || sess.phase !== 'lobby') return; if (r.sans && r.sans.includes(g.id)) return toast(`${r.nom ? `« ${r.nom} »` : 'Cette liste'} est désactivée pour ${g.nom}. Tu peux la réactiver dans l’éditeur de mots.`);
+    const st = sess.settings, vide = !GM.compte(g.params.find((p) => p.k === 'mots'), st.mots), [t, n, non] = GM.Mots.meler(st.mots, r.l, g.id); st.mots = t; if (vide) st.melange = 'mix'; if (g.id === 'pendu' && st.mode === 'maitre') st.mode = 'ffa';
     saveSettings(); buildSettingsForm(); broadcastRoom(); toast(`${n} mot${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''}${r.nom ? ` de « ${r.nom} »` : ''}${non ? `, ${non} écarté${non > 1 ? 's' : ''} (${GM.Mots.JEUX[g.id].non})` : ''}`);
   }
   /** Lien de partage collé dans le salon (seul moyen dans l'appli Android, qui n'ouvre pas de fichier). */

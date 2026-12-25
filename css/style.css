@@ -466,3 +466,4 @@ body.ingame #chat { right: 70px; bottom: 76px; }
 .suite i { font-style: normal; font-size: 20px; }
 .suite span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #partir > .big { width: 100%; }
+.modal-card .suite button:disabled { opacity: .4; cursor: not-allowed; }

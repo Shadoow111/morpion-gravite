@@ -53,7 +53,7 @@ Bouton « Éditeur de carte » de l'accueil, hors partie. Huit jeux : mini-golf 
 
 Format, nettoyage et règles : `js/cartes-perso.js`. Écran : `js/editeur.js`.
 
-« Partager » donne un lien qui contient toute la carte. **L'éditeur de mots**, au même endroit, prépare des listes (un mot ou une phrase par ligne) pour Codenames, Time's Up, le Pendu et Pictionnary : fichier texte ou lien, puis « Ajouter une liste » dans les réglages du jeu. Ces mots sortent de temps en temps parmi ceux du jeu, quelle que soit la taille des listes.
+« Partager » donne un lien qui contient toute la carte. **L'éditeur de mots**, au même endroit, prépare des listes (un mot ou une phrase par ligne) pour Codenames, Time's Up, le Pendu et Pictionnary : fichier texte ou lien, puis « Ajouter une liste » dans les réglages du jeu. À droite de l'éditeur, un clic désactive la liste pour un jeu. Ces mots sortent de temps en temps parmi ceux du jeu, quelle que soit la taille des listes.
 
 ## Morpion sans gravité
 
