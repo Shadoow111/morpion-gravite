@@ -25,7 +25,7 @@ Les places libres sont jouées par des bots, dont l'hôte peut choisir le niveau
 
 ## Les jeux
 
-Morpion sans gravité, Tetris, Pac-Man, Riposte (tir 3D), Chars, Escadre Stellaire, Parmi nous (rôle caché), Bowling, Docteur barjo, et aussi : mini-golf, palet, bataille navale mobile, serpents, raquettes, taupes, Le Mot de Trop, couteaux, toupies, Qui se cache ?, fléchettes, Phrases à Trous (humour adulte), A boule clicker (avec un mode solo et une sauvegarde par code).
+Puissance 4 sans colonnes, Puissance 4, Tetris (un seul puits chacun son tour, ou en duel avec un puits chacun), Pac-Man (chasse ou Infection), Riposte (tir 3D), Chars, Escadre Stellaire (par vagues, ou sans fin avec améliorations et record), Parmi nous (rôle caché), Bowling, Docteur barjo, et aussi : mini-golf, palet, bataille navale mobile, serpents, raquettes, taupes, Le Mot de Trop, couteaux, toupies, Qui se cache ?, fléchettes, Phrases à Trous (humour adulte), A boule clicker (avec un mode solo et une sauvegarde par code).
 
 Et depuis la deuxième fournée : Grand Prix du Salon (karts), Cave à Pétards, Coup de Peinture, Le Sol est en Lave, Foot de Poche, Patates en Guerre (artillerie), Pictionnary (dessine et devine), Question Express (quiz), Dactylo Turbo, Paires Cachées, Échecs, Retourne-Jetons (reversi), Huit Américain, Cinq Dés.
 
@@ -55,7 +55,7 @@ Format, nettoyage et règles : `js/cartes-perso.js`. Écran : `js/editeur.js`.
 
 « Partager » donne un lien qui contient toute la carte. **L'éditeur de mots**, au même endroit, prépare des listes (un mot ou une phrase par ligne) pour Codenames, Time's Up, le Pendu et Pictionnary : fichier texte ou lien, puis « Ajouter une liste » dans les réglages du jeu. À droite de l'éditeur, un clic désactive la liste pour un jeu. Ces mots sortent de temps en temps parmi ceux du jeu, quelle que soit la taille des listes.
 
-## Morpion sans gravité
+## Puissance 4 sans colonnes
 
 Les pions tombent dans une cuve, roulent et s'empilent librement. Le premier qui fait se toucher **5 de ses pions** (réglable) gagne.
 
@@ -90,7 +90,7 @@ Les pions tombent dans une cuve, roulent et s'empilent librement. Le premier qui
 - Dans tous les jeux, le code **↑ ↑ ↓ ↓ ← → ← →** (clavier ou croix tactile) débloque le bouton 🛠 jusqu'à la fermeture de la page, pour tous les jeux.
 - Le panneau modifie les réglages en direct, taille du plateau comprise, même en partie rapide, et peut forcer la fin de la partie : le meilleur score gagne, sinon égalité.
 - Triches de Riposte, toutes décochées au départ : voir à travers les murs, kill aura, sans recharge, invincible, vol, fantôme.
-- Morpion : se donner un pouvoir, jouer à la place d'un autre, changer les réglages, faire apparaître une boîte, et deux farces. Le pseudo « admin » ne donne plus aucun accès.
+- Puissance 4 sans colonnes : se donner un pouvoir, jouer à la place d'un autre, changer les réglages, faire apparaître une boîte, et deux farces. Le pseudo « admin » ne donne plus aucun accès.
 
 ## Lancer et tester en local
 
