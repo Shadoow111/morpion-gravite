@@ -28,6 +28,13 @@
   }
   class G extends GM.Base {
     constructor(c, P) { super(c, P); [this.W, this.H] = TAILLES[c.taille] || TAILLES[7]; this.b = Array(this.W * this.H).fill(-1); this.lm = -1; this.gg = []; this.turn = U.int(0, 1); this.say(`${P[this.turn].name} commence`); this.neuf(); }
+    /** Nouvelle grille en pleine partie : les jetons restent posés, au centre et sur le fond. */
+    live(k, v) {
+      if (k !== 'taille') return false; const [W, H] = TAILLES[v] || TAILLES[7], w = this.W, h = this.H; if (W === w && H === h) return true;
+      const pl = []; this.b.forEach((q, n) => { if (q >= 0) pl.push([n % w, n / w | 0, q]); }); let d = Math.floor((W - w) / 2);
+      if (pl.length) { const X = pl.map((p) => p[0]); d = U.clamp(d, -Math.min(...X), W - 1 - Math.max(...X)); if (Math.min(...X) + d < 0 || Math.max(...X) + d >= W || pl.some((p) => p[1] + H - h < 0) || pl.length === W * H) return this.tropPetit(); }
+      const lieu = (n) => (n < 0 ? -1 : n % w + d + ((n / w | 0) + H - h) * W); this.W = W; this.H = H; this.b = Array(W * H).fill(-1); for (const [x, y, q] of pl) this.b[x + d + (y + H - h) * W] = q; this.lm = lieu(this.lm); this.say(`La grille passe à ${W} × ${H}`); return true;
+    }
     neuf() { this.tm = this.cfg.turnTime; this.bt = U.rnd(0.7, 1.4); }
     libres() { return Array.from({ length: this.W }, (_, x) => x).filter((x) => this.b[x] < 0); }
     joue(x) {
@@ -44,7 +51,7 @@
     view() { return { w: this.W, b: this.b.map((q) => q + 1).join(''), l: this.lm, g: this.gg }; }
   }
   GM.engine('puissance4', {
-    create: (c, P) => new G(c, P), nocount: true, fixedOrder: true, noscore: true, draw: true, hud: 'right', cursor: 'pointer', hz: 8, board: ['taille'],
+    create: (c, P) => new G(c, P), nocount: true, fixedOrder: true, noscore: true, draw: true, hud: 'right', cursor: 'pointer', hz: 8,
     keys: 'Choisis une colonne pour y lâcher ton jeton. Quatre jetons alignés (ligne, colonne ou diagonale) font gagner',
     theme: { bg: '#f1dfc0', fg: '#2a2140', ac: '#1f55c9', panel: 'rgba(255,250,240,.95)', font: "'Fredoka',sans-serif", gfont: 'Fredoka:wght@600', rad: '16px' },
     client(C) {
@@ -62,6 +69,7 @@
         draw(c, w, h, g, dt) {
           v = g; t += dt; const W = g.w, H = g.b.length / W; c.fillStyle = '#f1dfc0'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(214,170,110,.28)'; for (let x = 0; x < w; x += 80) c.fillRect(x, 0, 40, h); for (let y = 0; y < h; y += 80) c.fillRect(0, y, w, 40);
           C.fit(c, W * S + 60, H * S + 150); c.translate(30, 105); C.cam.x += 30 * C.cam.s; C.cam.y += 105 * C.cam.s;
+          if (avant !== null && avant.length !== g.b.length) ch.clear(); // grille agrandie : les jetons sont déjà en place
           if (avant !== null && avant.length === g.b.length) for (let k = 0; k < g.b.length; k++) if (g.b[k] !== '0' && avant[k] === '0') ch.set(k, { y: -0.9, v: 0 }); avant = g.b; // un jeton neuf tombe depuis le haut
           c.fillStyle = 'rgba(60,35,10,.22)'; U.rr(c, -14, 6, W * S + 40, H * S + 34, 34); c.fill(); c.fillStyle = '#12337d'; U.rr(c, -12, -8, W * S + 24, H * S + 24, 30); c.fill(); c.fillStyle = '#f1dfc0'; for (let k = 0; k < g.b.length; k++) { U.circ(c, (k % W + 0.5) * S, ((k / W | 0) + 0.5) * S, 41); c.fill(); }
           c.save(); c.beginPath(); c.rect(-12, -105, W * S + 24, H * S + 113); c.clip();

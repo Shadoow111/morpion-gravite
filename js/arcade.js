@@ -48,6 +48,8 @@
     lvl(i) { const n = LV[this.P[i].lv]; return n === undefined ? LV[this.cfg.botLevel] ?? 1 : n; }
     /** Réglage changé en pleine partie : vrai si le jeu l'a appliqué lui-même, sinon l'hôte refait le plateau (voir live). */
     live() { return false; }
+    /** Taille demandée trop petite pour ce qui est déjà posé : la partie continue telle quelle. */
+    tropPetit() { this.say('Impossible de réduire sans perdre la partie : cette taille servira à la prochaine'); return true; }
     /** Fin demandée par un admin : au score quand il y en a un, sinon égalité. */
     force(draw, low) { if (!this.over) this.finish(draw ? 'Égalité' : null, low); }
     ally(a, b) { return a === b || !!(this.teams && this.P[a].team === this.P[b].team); }

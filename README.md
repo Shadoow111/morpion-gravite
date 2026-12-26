@@ -88,7 +88,7 @@ Les pions tombent dans une cuve, roulent et s'empilent librement. Le premier qui
 ## Panneau admin et triche
 
 - Dans tous les jeux, le code **↑ ↑ ↓ ↓ ← → ← →** (clavier ou croix tactile) débloque le bouton 🛠 jusqu'à la fermeture de la page, pour tous les jeux.
-- Le panneau modifie les réglages en direct, taille du plateau comprise, même en partie rapide, et peut forcer la fin de la partie : le meilleur score gagne, sinon égalité.
+- Le panneau modifie les réglages en direct, taille du plateau comprise (la partie en cours est gardée : pions, murs, bateaux et cartes restent en place), même en partie rapide, et peut forcer la fin de la partie : le meilleur score gagne, sinon égalité.
 - Triches de Riposte, toutes décochées au départ : voir à travers les murs, kill aura, sans recharge, invincible, vol, fantôme.
 - Puissance 4 sans colonnes : se donner un pouvoir, jouer à la place d'un autre, changer les réglages, faire apparaître une boîte, et deux farces. Le pseudo « admin » ne donne plus aucun accès.
 

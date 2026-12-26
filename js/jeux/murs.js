@@ -72,8 +72,20 @@
 
   class G extends GM.Base {
     constructor(c, P) {
-      super(c, P); const n = (this.n = +c.taille), h = n >> 1, nb = P.length, r = nb > 2 ? c.murs4 : c.murs; this.s = { m: new Array((n - 1) * (n - 1)).fill(0), p: [n * (n - 1) + h, h, h * n, h * n + n - 1].slice(0, nb), r: P.map(() => r), sp: c.speciales ? semer(n, nb) : null };
+      super(c, P); const n = (this.n = +c.taille), h = n >> 1, nb = P.length, r = (this.r0 = nb > 2 ? c.murs4 : c.murs); this.s = { m: new Array((n - 1) * (n - 1)).fill(0), p: [n * (n - 1) + h, h, h * n, h * n + n - 1].slice(0, nb), r: P.map(() => r), sp: c.speciales ? semer(n, nb) : null };
       P.forEach((p, i) => { if (p.out) this.s.p[i] = -1; }); this.w = []; this.nb = 0; this.lm = null; this.turn = U.pick(this.active()); this.say(`Tirage au sort : ${P[this.turn].name} commence`); this.new();
+    }
+    /** Réglage du plateau en pleine partie : pions, murs et cases spéciales restent en place, au centre du nouveau plateau. */
+    live(k, v) {
+      const s = this.s, nb = this.P.length;
+      if (k === 'murs' || k === 'murs4') { if (k === (nb > 2 ? 'murs4' : 'murs')) { const d = v - this.r0; this.r0 = v; s.r = s.r.map((r) => Math.max(0, r + d)); this.new(); } return true; }
+      if (k === 'speciales') { s.sp = v ? semer(this.n, nb) : null; if (v) for (const c of s.p) delete s.sp[c]; return true; }
+      if (k !== 'taille') return false; const n = this.n, N = +v, d = (N - n) / 2; if (!d) return true;
+      const cas = (c) => { const x = c % n + d, y = Math.floor(c / n) + d; return c >= 0 && x >= 0 && y >= 0 && x < N && y < N ? y * N + x : -1; }, mur = (c) => { const x = c % (n - 1) + d, y = Math.floor(c / (n - 1)) + d; return x >= 0 && y >= 0 && x < N - 1 && y < N - 1 ? y * (N - 1) + x : -1; };
+      const p = s.p.map(cas), w = this.w.map(([c, t, i]) => [mur(c), t, i]), m = new Array((N - 1) * (N - 1)).fill(0); for (const [c, t] of w) if (c >= 0) m[c] = t;
+      if (w.some((e) => e[0] < 0) || p.some((c, i) => s.p[i] >= 0 && (c < 0 || arrive(N, i, c) || dist(N, m, i)[c] < 0))) return this.tropPetit();
+      let sp = null; if (s.sp) { sp = {}; for (const c in s.sp) { const [g, z] = s.sp[c], a = cas(+c), b = g === TP ? cas(z) : 0; if (a >= 0 && b >= 0) sp[a] = g === TP ? [g, b] : [g]; } }
+      if (this.lm) this.lm = [this.lm[0], this.lm[0] ? mur(this.lm[1]) : cas(this.lm[1])]; this.n = N; this.w = w; Object.assign(s, { m, p, sp }); this.new(); this.say(`Le plateau passe à ${N} × ${N}`); return true;
     }
     suivant(w) { let k = w; for (let q = 0; q < 4; q++) { k = this.P.length > 2 ? SUITE[k] : 1 - k; if (this.s.p[k] >= 0) return k; } return w; }
     new() { this.mv = pas(this.n, this.s.m, this.s.p, this.turn); this.tm = this.cfg.turnTime; this.bt = U.rnd(0.8, 1.7); }
@@ -105,7 +117,7 @@
   }
 
   GM.engine('murs', {
-    create: (c, P) => new G(c, P), nocount: true, noscore: true, fixedOrder: true, hud: 'right', pad: [12, 210, 66, 14], cursor: 'pointer', hz: 8, draw: true, board: ['taille', 'murs', 'murs4', 'speciales'], freshScore: true, pads: 'FE', tlabel: { F: 'Poser', E: 'Pivoter' },
+    create: (c, P) => new G(c, P), nocount: true, noscore: true, fixedOrder: true, hud: 'right', pad: [12, 210, 66, 14], cursor: 'pointer', hz: 8, draw: true, pads: 'FE', tlabel: { F: 'Poser', E: 'Pivoter' },
     keys: 'Clique sur une case éclairée pour avancer, entre deux cases pour poser un mur. {E} : pivoter, {F} : poser',
     keysT: 'Touche une case éclairée pour avancer. Pour un mur, touche entre deux cases, puis « Poser »',
     theme: { bg: '#2b1b33', fg: '#ffeeda', ac: '#ffb35c', panel: 'rgba(58,36,62,.94)', font: "'Bitter',serif", gfont: 'Bitter:wght@600;800', rad: '6px' },

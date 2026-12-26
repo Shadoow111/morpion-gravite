@@ -7,6 +7,13 @@
     constructor(c, P) { super(c, P); this.N = c.grid; this.f = P.map(() => this.random()); this.ok = P.map((_, i) => this.bot(i)); this.tir = [[], []]; this.know = [[], []]; this.ph = 'place'; this.pt = 0; this.tour = 0; this.info = 'Placement de la flotte'; }
     fits(F, s) { return cells(s).every(([x, y]) => x >= 0 && y >= 0 && x < this.N && y < this.N && !F.some((o) => o !== s && o.id !== s.id && cells(o).some(([a, b]) => a === x && b === y))); }
     random() { const F = []; LEN.forEach((n, id) => { let s; do s = { id, n, v: Math.random() < 0.5, x: U.int(0, this.N - 1), y: U.int(0, this.N - 1), h: Array(n).fill(0) }; while (!this.fits(F, s)); F.push(s); }); return F; }
+    /** Carte agrandie : bateaux et tirs gardent leur case, la mer s'étend à droite et en bas. Réduite : les bateaux intacts qui dépassent se rangent au plus près. */
+    live(k, v) {
+      if (k !== 'grid') return false; if (v === this.N) return true; const av = this.N; this.N = v;
+      const f = this.f.map((F) => { const R = F.filter((s) => cells(s).every(([x, y]) => x < v && y < v)); for (const s of F) { if (R.includes(s)) continue; if (s.h.some(Boolean)) return null; let b = null, bd = 99; for (let y = 0; y < v; y++) for (let x = 0; x < v; x++) { const n = Object.assign({}, s, { x, y }), d = Math.abs(x - s.x) + Math.abs(y - s.y); if (d < bd && this.fits(R, n)) { b = n; bd = d; } } if (!b) return null; R.push(b); } return R.sort((a, b) => a.id - b.id); });
+      if (f.some((F) => !F)) { this.N = av; return this.tropPetit(); }
+      this.f = f; this.tir = this.tir.map((T) => T.filter((t) => t.x < v && t.y < v)); this.know = this.know.map((T) => T.filter(([x, y]) => x < v && y < v)); this.say(`La carte passe à ${v} × ${v}`); return true;
+    }
     sunk(s) { return s.h.every(Boolean); }
     start() { this.ph = 'jeu'; this.turn = U.int(0, 1); this.begin(); }
     begin() { this.pt = 0; this.mv = this.cfg.movePerTurn; this.tour++; this.shot = false; this.info = `Tour ${this.tour}`; for (const T of this.tir) { for (const t of T) t.a--; } this.tir = this.tir.map((T) => T.filter((t) => t.a > 0)); }
@@ -27,7 +34,7 @@
     view(i) { const j = i === 1 ? 1 : 0, sp = i < 0, end = this.over; return { N: this.N, ph: this.ph, me: j, f: sp && !end ? [] : this.f[j], e: this.f[1 - j].filter((s) => end || this.sunk(s)), t: this.tir[j], r: this.tir[1 - j], ok: this.ok, mv: this.mv, left: this.ph === 'jeu' && !this.shot ? Math.ceil(this.cfg.turnTime - this.pt) : 0, s: this.shot ? 1 : 0 }; }
   }
   GM.engine('navale', {
-    create: (c, P) => new G(c, P), nocount: true, hud: 'top', perPlayer: true, fixedOrder: true, cursor: 'crosshair', pads: 'UDLR', pad4: true, tkeys: [['KeyR', 'Tourner']], board: ['grid'], freshScore: true,
+    create: (c, P) => new G(c, P), nocount: true, hud: 'top', perPlayer: true, fixedOrder: true, cursor: 'crosshair', pads: 'UDLR', pad4: true, tkeys: [['KeyR', 'Tourner']],
     keysT: 'Placement : glisse tes bateaux, « Tourner » pivote le dernier touché. Ton tour : touche un bateau et déplace-le avec la croix (un bateau touché ne bouge plus), puis touche la carte adverse pour tirer',
     keys: 'Placement : glisse tes bateaux, clic droit ou [R] pour tourner. Ton tour : choisis un bateau, {MOVE} pour le déplacer (un bateau touché ne bouge plus), puis clique sur la carte adverse pour tirer',
     theme: { bg: '#3d2b1f', fg: '#f3e6c8', ac: '#b23a2e', panel: 'rgba(48,32,22,.92)', font: "'Pirata One',serif", gfont: 'Pirata+One', rad: '4px' },
