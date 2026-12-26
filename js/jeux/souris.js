@@ -78,9 +78,10 @@
 ############################`.slice(1).split('\n');
   class G extends GM.Base {
     constructor(c, P) {
-      super(c, P); this.life = c.lives; this.pw = 0; const Z = c.mapSize === 'perso' && c.perso ? GM.Perso.souris(c.perso) : null;
+      super(c, P); this.inf = c.mode === 'infection'; this.life = c.lives; this.pw = 0; const Z = c.mapSize === 'perso' && c.perso ? GM.Perso.souris(c.perso) : null;
       this.dep = null; this.v = 6.6; if (c.mapSize === 'classique' || c.mapSize === 'origine') this.classique(c.mapSize === 'origine' ? CLASSIQUE : LARGE); else if (Z) { Object.assign(this, { W: Z.W, H: Z.H, g: Z.g, cx: Z.cx, cy: Z.cy, home: Z.home, dot: new Set(Z.miettes), pep: new Set(Z.piments) }); this.tot = this.dot.size; } else this.fabriquer(c);
-      this.a = P.map((p, i) => ({ i, m: p.team === 0, d: 3, w: -1, dead: 0 })); this.spawn();
+      const un = this.inf ? U.int(0, P.length - 1) : -1; this.de = 0; this.plein = this.inf ? [[...this.dot], [...this.pep]] : null; // Infection : un Pac-man au hasard, et de quoi remettre des miettes
+      this.a = P.map((p, i) => ({ i, m: this.inf ? i === un : p.team === 0, d: 3, w: -1, dead: 0 })); this.spawn();
     }
     classique(L) {
       const W = this.W = L[0].length, x = this.cx = (W - 1) / 2, y = this.cy = L.findIndex((l) => l.startsWith(' ')); this.H = L.length; this.g = L.map((l) => [...l].map((q) => ({ '#': 1, '=': 2, _: 3 }[q] || 0))); this.home = [x, L === LARGE ? 22 : 23]; this.v = 9.9; // cases plus petites à l'écran : on en parcourt plus
@@ -98,13 +99,15 @@
       this.tot = this.dot.size; let far = 0; this.home = [this.cx, this.cy]; for (const k of this.dot) { const x = k % W, y = k / W | 0; if (x === this.cx || Math.abs(x - this.cx) < 2) if (y - this.cy > far) { far = y - this.cy; this.home = [x, y]; } }
     }
     spawn() { let n = 0; for (const a of this.a) { this.pose(a, a.m ? this.home : this.dep ? this.dep[n++ % this.dep.length] : [this.cx - 2 + (n++ % 5), this.cy]); a.dead = 0; } this.hold = 1.4; this.pw = 0; }
+    /** Infection : i devient Pac-man, l'ancien rejoint les fantômes. de : début de son règne ; au bout de dix secondes, il ralentit peu à peu. */
+    relais(i) { for (const a of this.a) a.m = a.i === i; this.de = this.t; this.spawn(); }
     dist(tx, ty, chat) { const W = this.W, D = new Int16Array(W * this.H).fill(9999), q = [this.tour(tx) + ty * W]; D[q[0]] = 0; for (let n = 0; n < q.length; n++) { const k = q[n], x = k % W, y = k / W | 0; for (let d = 0; d < 4; d++) { const Y = y + DY[d]; if (Y < 0 || Y >= this.H || !this.passe(x + DX[d], Y, chat)) continue; const K = this.tour(x + DX[d]) + Y * W; if (D[K] === 9999) { D[K] = D[k] + 1; q.push(K); } } } return D; }
     step(dt) {
-      const left = this.cfg.duration - this.t; this.info = `${Math.max(0, Math.ceil(left))} s · ${this.dot.size} miettes · ${'♥'.repeat(this.life)}`; if (this.hold > 0) { this.hold -= dt; return; }
-      const M = this.a.find((a) => a.m); if (left <= 0) return this.finish('Temps écoulé : les fantômes gagnent !'); this.pw = Math.max(0, this.pw - dt);
+      const left = this.cfg.duration - this.t; this.info = `${Math.max(0, Math.ceil(left))} s · ` + (this.inf ? `Pac-man : ${this.P[this.a.find((a) => a.m).i].name}` : `${this.dot.size} miettes · ${'♥'.repeat(this.life)}`); if (this.hold > 0) { this.hold -= dt; return; }
+      const M = this.a.find((a) => a.m); if (left <= 0) return this.finish(this.inf ? null : 'Temps écoulé : les fantômes gagnent !'); this.pw = Math.max(0, this.pw - dt);
       for (const a of this.a) {
         const P = this.P[a.i]; if (P.out) continue; if (a.dead > 0) { a.dead -= dt; if (a.dead <= 0) this.pose(a, [this.cx, this.cy]); continue; }
-        let v = this.v * (a.m ? this.cfg.pacSpeed : this.cfg.ghostSpeed * (this.pw > 0 ? 0.62 : 1)) * dt;
+        let v = this.v * (a.m ? this.cfg.pacSpeed * (this.inf ? U.clamp(1.12 - (this.t - this.de) * 0.012, 0.74, 1) : 1) : this.cfg.ghostSpeed * (this.pw > 0 ? 0.62 : 1)) * dt;
         const k = P.k; if (!this.bot(a.i)) { if (k & 15) { const l = [1, 2, 4, 8]; const n = l.findIndex((b, d) => k & b && d !== a.lk); if (n >= 0 && !(a.lk >= 0 && k & l[a.lk] && this.pressed(a, n))) a.w = n; if (!(k & l[a.lk])) a.lk = n; } }
         while (v > 0) {
           const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.abs(dx) + Math.abs(dy); if (d > v) { a.x += Math.sign(dx) * v; a.y += Math.sign(dy) * v; if (a.w >= 0 && a.w === (a.d ^ 1)) { const ox = a.tx, oy = a.ty; a.tx = a.cx; a.ty = a.cy; a.cx = ox; a.cy = oy; a.d = a.w; } v = 0; } else {
@@ -112,18 +115,18 @@
             const ok = (q) => q >= 0 && this.passe(a.cx + DX[q], a.cy + DY[q], !a.m, q); if (ok(a.w)) a.d = a.w; else if (!ok(a.d)) break; a.tx = a.cx + DX[a.d]; a.ty = a.cy + DY[a.d];
           }
         }
-        const ex = Math.abs(a.x - M.x); if (!a.m && Math.hypot(Math.min(ex, this.W - ex), a.y - M.y) < (this.dep ? 0.85 : 0.65)) { if (this.pw > 0) { a.dead = 5; this.sc[M.i] += 50; this.ev('pick', a.x, a.y); this.say(`${this.P[M.i].name} croque ${this.P[a.i].name} !`); } else { this.life--; this.sc[a.i] += 100; this.ev('bad', M.x, M.y); this.say(`${this.P[a.i].name} attrape Pac-man !`); if (this.life <= 0) return this.finish('Les fantômes gagnent !'); this.spawn(); return; } }
+        const ex = Math.abs(a.x - M.x); if (!a.m && Math.hypot(Math.min(ex, this.W - ex), a.y - M.y) < (this.dep ? 0.85 : 0.65)) { if (this.pw > 0) { a.dead = 5; if (!this.inf) this.sc[M.i] += 50; this.ev('pick', a.x, a.y); this.say(`${this.P[M.i].name} croque ${this.P[a.i].name} !`); } else if (this.inf) { this.ev('bad', M.x, M.y); this.say(`${this.P[a.i].name} croque ${this.P[M.i].name} et devient Pac-man !`); return this.relais(a.i); } else { this.life--; this.sc[a.i] += 100; this.ev('bad', M.x, M.y); this.say(`${this.P[a.i].name} attrape Pac-man !`); if (this.life <= 0) return this.finish('Les fantômes gagnent !'); this.spawn(); return; } }
       }
     }
     pressed() { return false; }
-    eat(a) { const k = a.cx + a.cy * this.W; if (this.dot.delete(k)) { this.sc[a.i] += 1; if (this.dot.size % 2) this.ev('tick'); if (!this.dot.size) this.finish('Pac-man a tout mangé !'); } if (this.pep.delete(k)) { this.pw = this.cfg.powerDur; this.ev('win', a.x, a.y); this.say('Gomme ! Pac-man devient géant'); } }
+    eat(a) { const k = a.cx + a.cy * this.W; if (this.dot.delete(k)) { this.sc[a.i] += 1; if (this.dot.size % 2) this.ev('tick'); if (!this.dot.size) { if (this.inf) { this.dot = new Set(this.plein[0]); this.pep = new Set(this.plein[1]); this.say('Tout est mangé : voilà d’autres miettes !'); } else this.finish('Pac-man a tout mangé !'); } } if (this.pep.delete(k)) { this.pw = this.cfg.powerDur; this.ev('win', a.x, a.y); this.say('Gomme ! Pac-man devient géant'); } }
     think(a, M) {
       const lv = this.cfg.bot, o = [0, 1, 2, 3].filter((d) => this.passe(a.cx + DX[d], a.cy + DY[d], !a.m, d)); if (Math.random() < [0.4, 0.15, 0.03][lv]) { a.w = U.pick(o); return; } const W = this.W, at = (d) => this.tour(a.cx + DX[d]) + (a.cy + DY[d]) * W;
       if (!a.m) { const mates = this.a.filter((q) => !q.m), n = mates.indexOf(a); let tx = M.cx, ty = M.cy; if (n % 3 === 1) for (let s = 0; s < 4; s++) if (this.passe(tx + DX[M.d], ty + DY[M.d])) { tx += DX[M.d]; ty += DY[M.d]; } const D = this.dist(tx, ty, true), s = this.pw > 0 ? -1 : 1; o.sort((p, q) => s * (D[at(p)] - D[at(q)]) + (n > 1 ? (p === (a.d ^ 1) ? 2 : 0) - (q === (a.d ^ 1) ? 2 : 0) : 0)); a.w = o[0]; return; }
       const cats = this.a.filter((q) => !q.m && q.dead <= 0 && !this.P[q.i].out).map((q) => this.dist(q.cx, q.cy, true)), me = this.dist(a.cx, a.cy); let b = null, bs = 1e9; for (const S of [this.dot, this.pep]) for (const k of S) { const dg = Math.min(99, ...cats.map((D) => D[k])), s = me[k] + (this.pw > 0 ? 0 : dg < me[k] ? 25 : 0) - (S === this.pep ? 4 : 0); if (s < bs) { bs = s; b = k; } }
       const T = b === null ? me : this.dist(b % W, b / W | 0); o.sort((p, q) => { const f = (d) => { const c = Math.min(99, ...cats.map((D) => D[at(d)])); return T[at(d)] + (this.pw > 0.8 ? 0 : c < 5 ? (5 - c) * 14 : 0); }; return f(p) - f(q); }); a.w = o[0];
     }
-    drop(i) { if (this.a[i].m) this.finish('Pac-man est parti : les fantômes gagnent !'); }
+    drop(i) { if (!this.a[i].m) return; if (this.inf) { const l = this.active(); if (l.length) this.relais(U.pick(l)); } else this.finish('Pac-man est parti : les fantômes gagnent !'); }
     view() { return { W: this.W, H: this.H, cx: this.cx, cy: this.cy, g: this.g.map((r) => r.join('')).join(''), d: [...this.dot], pp: [...this.pep], p: this.a.map((a) => ({ i: a.i, x: U.r2(a.x), y: U.r2(a.y), d: a.d, m: a.m ? 1 : 0, z: a.dead > 0 ? 1 : 0 })), w: U.r1(this.pw), h: this.hold > 0 ? 1 : 0 }; }
   }
   /* Souris : toujours ce rond jaune (demandé tel quel), pour tous, sans couleur ni chapeau de joueur. j = jaune, k = noir, w = blanc. */

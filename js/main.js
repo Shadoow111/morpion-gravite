@@ -437,12 +437,12 @@
   /** Couleur d'un joueur dans la partie à venir : celle de son équipe, sinon la sienne. */
   const teinteDe = (room, s) => { const T = curTeams2(room), t = sess.pub ? -1 : s.team; return T && T[t] ? T[t].c : s.color; };
   /** Skin imposé à cette place par le jeu (la souris de Pac-Man), si l'équipe est déjà connue. */
-  const impose = (g, s) => { const m = g && GM.Impose && GM.Impose[g.id]; return m && s && !sess.pub && (s.team || 0) === m.team ? m : null; };
+  const impose = (g, s, room) => { const m = g && GM.Impose && GM.Impose[g.id]; return m && s && !sess.pub && curTeams2(room) && (s.team || 0) === m.team ? m : null; };
   /** Dans le salon : mon personnage, et ceux des places jouées sur l'écran de l'hôte. */
   function salonPersos(g, room, me, edit) {
     const box = byId('persoBox'), m = room.members.find((x) => x.id === me), S = serie(g); box.hidden = !S || !m || !S.valide(m.perso); if (box.hidden) return;
     const pris = () => { const r = currentRoom(), o = {}; for (const x of r.members) if (!partage(S, x.perso)) o[x.perso] = x.name; for (const s of r.seats) if (s.kind === 'local' && !partage(S, s.perso)) o[s.perso] = s.name; return o; };
-    const place = room.seats.find((s) => s.kind === 'member' && s.id === me), col = teinteDe(room, place || m), fixe = impose(g, place);
+    const place = room.seats.find((s) => s.kind === 'member' && s.id === me), col = teinteDe(room, place || m), fixe = impose(g, place, room);
     if (fixe) box.innerHTML = `<img src="${fixe.img()}" alt=""><div><b>${esc(fixe.nom)}</b><span>${esc(fixe.mot)}</span></div>`; else box.innerHTML = `<img src="${S.img(m.perso, col)}" alt=""><div><b>${esc(S.nomPerso(m.perso))}</b><button type="button" id="persoBtn">${S.mots.bouton}</button>${S.regles ? '<button type="button" class="link" id="persoRegles">Règles du jeu</button>' : ''}</div>`;
     if (S.regles && !fixe) byId('persoRegles').onclick = S.regles;
     if (!fixe) byId('persoBtn').onclick = () => GM.Belek.choisir(S, S.mots.titre, () => ({ pris: pris(), col: teinteDe(currentRoom(), currentRoom().seats.find((s) => s.kind === 'member' && s.id === myMemberId()) || currentRoom().members.find((x) => x.id === myMemberId()) || {}), moi: (currentRoom().members.find((x) => x.id === myMemberId()) || {}).perso }), (id) => { localStorage.setItem(CLE_PERSO[g.persos], id); if (sess.kind === 'host') prendrePersonnage(member('host'), id); else sess.net.send({ t: 'perso', v: id }); });
@@ -1046,7 +1046,7 @@
       byId('lobby').style.setProperty('--gbg', game.bg);
       byId('lobbyGame').innerHTML = `<div class="lg-art">${GM.Hub.art(game)}</div><div><b>${esc(game.nom)}</b><p>${esc(game.desc)}</p>${game.id === 'karts' ? `<button type="button" class="ghost podium" id="lobbyPodium" title="Meilleurs tours" aria-label="Meilleurs tours">${GM.Records.PODIUM}</button>` : ''}</div>`;
       if (byId('lobbyPodium')) byId('lobbyPodium').onclick = () => { const st = sess.kind === 'host' ? sess.settings : room.settings; GM.Records.ouvrir(st.map, st.items); };
-      byId('lobbyKeys').innerHTML = game.special ? esc(game.controls) : GM.aide(GM.ENG[game.id]);
+      byId('lobbyKeys').innerHTML = game.special ? esc(game.controls) : GM.aide(GM.fiche(GM.ENG[game.id], sess.kind === 'host' ? sess.settings : room.settings));
     }
     byId('lobbyChange').hidden = byId('lobbyChangeM').hidden = !isHost || !!sess.pub;
     byId('lobbySolo').hidden = !sess.pub || (room.solo || []).includes(me);
@@ -1106,7 +1106,7 @@
         const label = s.kind === 'open' ? 'Place libre (bot)' : s.kind === 'bot' ? `🤖 ${esc(s.name)}${s.lv && !edit ? ` <span class="badge">${{ easy: 'facile', normal: 'moyen', hard: 'difficile' }[s.lv] || ''}</span>` : ''}` : `${esc(s.name)} <span class="badge">écran de l’hôte</span>`;
         body = `<span class="nm">${label}</span>` + (edit ? seatKindSelect(i, s) : '');
       }
-      const SP = generic ? serie(game) : null, pers = SP ? (s.kind === 'member' ? (room.members.find((x) => x.id === s.id) || {}).perso : s.perso) : null, fixe = pers && impose(game, s);
+      const SP = generic ? serie(game) : null, pers = SP ? (s.kind === 'member' ? (room.members.find((x) => x.id === s.id) || {}).perso : s.perso) : null, fixe = pers && impose(game, s, room);
       li.innerHTML = `${fixe ? `<span class="sym pers"><img src="${fixe.img()}" alt="${esc(fixe.nom)}"></span>` : pers ? (edit && s.kind === 'local' ? `<button type="button" class="sym pers" data-pl="${i}" aria-label="Changer son personnage"><img src="${SP.img(pers, teinteDe(room, s))}" alt=""></button>` : `<span class="sym pers"><img src="${SP.img(pers, teinteDe(room, s))}" alt="${esc(SP.nomPerso(pers))}"></span>`) : `<span class="sym" aria-hidden="true">${generic ? (s.kind === 'member' ? esc(s.skin || '🙂') : '🤖') : SYM[i]}</span>`}${body}` + (T && edit ? `<select class="seat-team" data-seat="${i}" aria-label="Équipe">${T.map((t, k) => `<option value="${k}" ${k === s.team ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}</select>` : '');
       if (edit && (s.kind === 'member' || T)) { li.draggable = true; li.dataset.member = s.kind === 'member' ? s.id : '#' + i; }
       ol.append(li);
