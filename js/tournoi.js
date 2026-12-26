@@ -1,7 +1,7 @@
 /* Tournoi : quels jeux proposer selon le nombre de joueurs, et combien de points donne chaque place. */
 (function () {
   'use strict';
-  const GM = (window.GM = window.GM || {}), PTS = [10, 7, 5, 3, 2, 1], COOP = ['coop'];
+  const GM = (window.GM = window.GM || {}), PTS = [10, 7, 5, 3, 2, 1], COOP = ['coop', 'infini'];
   GM.Tournoi = {
     NB: 5,
     /** Modes jouables à n, sans les modes sans fin ni ceux où tout le monde gagne ensemble. */
@@ -18,6 +18,7 @@
     /** Le joueur i a-t-il gagné ? (compteur de victoires du profil) */
     gagne(def, cfg, P, sc, ov, i) {
       const N = (t) => ` ${GM.U.norm(t)} `, t = String(ov.t), fin = N(t.split(' : ').pop()), tout = N(t); if (/égalité|match nul/i.test(t)) return false;
+      if (cfg.mode === 'infini') return false; // sans fin : un record, pas de victoire
       if (cfg.mode === 'coop') return /réussie|repoussée/.test(t) || +(/(\d+) étoile/.exec(t) || [])[1] > 0;
       if (cfg.teams) { const nom = (x) => cfg.teams.findIndex((T) => x.includes(` ${GM.U.norm(T.n)} `)), k = nom(fin) >= 0 ? nom(fin) : nom(tout); if (k >= 0) return P[i].team === k; }
       const p = GM.Tournoi.points(def, cfg, P, sc, ov), m = Math.max(...p); return p[i] === m && p.some((x) => x < m);

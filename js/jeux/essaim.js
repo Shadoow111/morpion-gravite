@@ -1,4 +1,4 @@
-/* Escadre Stellaire : vagues de vaisseaux ennemis. Coop, chacun pour soi ou équipes. Cinq niveaux, sept vaisseaux et trois boss. Habillage : bande dessinée, nébuleuse turquoise. */
+/* Escadre Stellaire : vagues de vaisseaux ennemis. Coop, chacun pour soi, équipes, ou sans fin (améliorations entre les vagues, record gardé par le navigateur). Cinq niveaux, sept vaisseaux et trois boss. Habillage : bande dessinée, nébuleuse turquoise. */
 (function () {
   'use strict';
   const { GM } = window, U = GM.U, K = GM.K, W = 1000, H = 640;
@@ -18,22 +18,42 @@
     extreme: { n: 'Extrême', dur: 28, app: 1.25, v: 1.18, tir: 1.28, vie: 0, al: 1.05, hp: 1.2, types: [[0, 4], [1, 5], [2, 2], [3, 1.5], [4, 2], [6, 2], [5, 2]], boss: [7, 8, 9], tous: 2 },
     impossible: { n: 'Impossible', dur: 32, app: 1.55, v: 1.32, tir: 1.5, vie: 0, al: 0.9, hp: 1.4, types: [[0, 3], [1, 5], [2, 2.5], [3, 2], [4, 2.5], [6, 2.5], [5, 2.5]], boss: [7, 8, 9], tous: 1 },
   };
+  /* Mode Sans fin : améliorations proposées entre deux vagues. max : nombre de fois où l'on peut la prendre. */
+  const PLUS = {
+    tirs: ['Chargeur', '+1 tir à la fois', 5, '#ffde59'], cadence: ['Cadence', 'Tirs 15 % plus rapprochés', 5, '#ff914d'], canon: ['Canon en plus', 'Un tir de plus côte à côte', 2, '#ff5d73'], degats: ['Obus lourds', '+1 dégât par tir', 3, '#d64fa6'],
+    perce: ['Perforant', 'Traverse un ennemi de plus', 2, '#a88bff'], vitesse: ['Moteur', 'Vaisseau 12 % plus rapide', 4, '#4f9bff'], bouclier: ['Bouclier', 'Arrête un coup, rechargé à chaque vague', 3, '#7dfcff'], vie: ['Réparation', '+1 vie pour toute l’équipe', 99, '#4cc38a'],
+  };
   class G extends GM.Base {
-    constructor(c, P) { super(c, P); this.coop = c.mode === 'coop'; this.s = P.map((p, i) => ({ i, x: W * (i + 1) / (P.length + 1), y: H - 60, st: 0, inv: 2, cd: 0 })); this.sh = []; this.al = []; this.eb = []; this.lz = []; this.id = 0; this.life = 3 + P.length + this.N.vie; this.wave = 0; this.wt = 0; this.br = 1.5; this.nx = 0; this.nb = 0; }
-    get N() { return NIVEAUX[this.cfg.niveau] || NIVEAUX.normal; } // jamais copié : la partie peut être figée puis reprise (js/etat.js)
+    constructor(c, P) { super(c, P); this.inf = c.mode === 'infini'; this.coop = c.mode === 'coop' || this.inf; this.ch = null; this.s = P.map((p, i) => ({ i, x: W * (i + 1) / (P.length + 1), y: H - 60, st: 0, inv: 2, cd: 0, a: {}, e: 0 })); this.sh = []; this.al = []; this.eb = []; this.lz = []; this.id = 0; this.life = 3 + P.length + this.N.vie; this.wave = 0; this.wt = 0; this.br = 1.5; this.nx = 0; this.nb = 0; }
+    get N() { const n = NIVEAUX[this.cfg.niveau] || NIVEAUX.normal, w = this.wave; return this.inf ? Object.assign({}, n, { tir: n.tir * (1 + Math.min(w, 40) * 0.02), app: n.app * (1 + Math.max(0, w - 8) * 0.1) }) : n; } // jamais copié : la partie peut être figée puis reprise (js/etat.js)
+    /** Dernière vague ; sans fin, il n'y en a pas. */
+    get maxi() { return this.inf ? 5 + this.P.length + this.N.vie : 99; } // vies de l'équipe, au plus
+    get fin() { return this.inf ? 1e9 : this.cfg.waves; }
     /** Ajoute un ennemi ; o complète ou remplace ses valeurs. */
-    ne(k, o) { const T = TYPES[k], a = Object.assign({ i: ++this.id, k, x: U.rnd(50, W - 50), y: -30, hp: T.hp, p: U.rnd(0, 6), t: U.rnd(1, 3) / this.N.tir, r: T.r }, o); a.m = a.hp; this.al.push(a); return a; }
+    ne(k, o) { const T = TYPES[k], a = Object.assign({ i: ++this.id, k, x: U.rnd(50, W - 50), y: -30, hp: T.hp + (this.inf && k !== 3 ? Math.floor(this.wave / 8) + Math.max(0, Math.floor((this.wave - 12) / 1.5)) : 0), p: U.rnd(0, 6), t: U.rnd(1, 3) / this.N.tir, r: T.r }, o); a.m = a.hp; this.al.push(a); return a; }
     apparait() {
-      const L = this.N.types, fin = this.cfg.waves, ok = L.slice(0, this.N === NIVEAUX.impossible ? L.length : 3 + Math.round((this.wave - 1) / Math.max(1, fin - 1) * (L.length - 3)));
+      const L = this.N.types, fin = this.inf ? 10 : this.cfg.waves, ok = L.slice(0, this.cfg.niveau === 'impossible' ? L.length : 3 + Math.round(Math.min(1, (this.wave - 1) / Math.max(1, fin - 1)) * (L.length - 3)));
       let r = Math.random() * ok.reduce((a, q) => a + q[1], 0), k = ok[0][0]; for (const q of ok) { r -= q[1]; if (r <= 0) { k = q[0]; break; } }
       if (k === 3) { const x = U.rnd(170, W - 170), n = U.int(4, 6), f = U.rnd(0, 6); for (let q = 0; q < n; q++) this.ne(3, { x, bx: x, y: -20 - q * 36, p: f - q * 0.3 }); } else if (k === 4) { const d = Math.random() < 0.5 ? 1 : -1; this.ne(4, { x: d > 0 ? -40 : W + 40, y: U.rnd(60, 170), d, t: 0.6 }); } else this.ne(k);
     }
     vague() {
-      this.wave++; this.wt = this.N.dur; this.nx = 0; const N = this.N, der = this.wave >= this.cfg.waves, L = N.boss, b = [];
-      if (L.length && (der || (this.cfg.waves - this.wave) % N.tous === 0)) { b.push(der ? L[L.length - 1] : L[this.nb++ % L.length]); if (der && N === NIVEAUX.impossible) b.push(L[0]); }
-      b.forEach((k, q) => this.ne(k, { x: W * (q + 1) / (b.length + 1), y: -90, t: 2.5 + q, n: q, fin: 75, hp: Math.round(TYPES[k].hp * N.hp * (0.5 + 0.5 * this.active().length)) }));
+      this.wave++; this.wt = this.inf ? Math.min(this.N.dur, 12 + this.wave) : this.N.dur; this.nx = 0; const N = this.N, der = this.wave >= this.fin, L = this.inf && !N.boss.length ? [7] : N.boss, b = [];
+      if (this.inf) { if (this.wave % 5 === 0) for (let q = 0; q < Math.min(3, 1 + Math.floor(this.wave / 15)); q++) b.push(L[this.nb++ % L.length]); } else if (L.length && (der || (this.cfg.waves - this.wave) % N.tous === 0)) { b.push(der ? L[L.length - 1] : L[this.nb++ % L.length]); if (der && this.cfg.niveau === 'impossible') b.push(L[0]); }
+      b.forEach((k, q) => this.ne(k, { x: W * (q + 1) / (b.length + 1), y: -90, t: 2.5 + q, n: q, fin: 75, hp: Math.round(TYPES[k].hp * N.hp * (this.inf ? 0.8 + this.wave * 0.05 + Math.max(0, this.wave - 14) * 0.15 : 1) * (0.5 + 0.5 * this.active().length)) }));
       this.say(`Vague ${this.wave}` + (b.length ? ` : ${b.map((k) => TYPES[k].n).join(' et ')} !` : ''));
     }
+    /** Entre deux vagues, chacun choisit une amélioration parmi trois. g : court délai, pour ne pas choisir en tirant encore. */
+    ouvre() {
+      this.eb = []; this.sh = []; this.lz = []; const tire = (s) => { const l = U.shuffle(Object.keys(PLUS).filter((k) => (k === 'vie' ? this.life < this.maxi : (s.a[k] || 0) < PLUS[k][2]))).slice(0, 3); return l.length ? l : ['vie']; };
+      const o = this.s.map(tire); this.ch = { t: 15, g: 0.7, o, s: o.map((l) => Math.min(1, l.length - 1)), f: this.s.map(() => 0), k: this.s.map((s) => this.P[s.i].k), d: this.s.map(() => U.rnd(1, 2.2)) };
+    }
+    prend(i, n) { const C = this.ch, k = C && C.o[i][n]; if (!k || C.f[i] || C.g > 0) return; C.s[i] = n; C.f[i] = 1; const a = this.s[i].a; a[k] = (a[k] || 0) + 1; if (k === 'vie') this.life = Math.min(this.maxi, this.life + 1); this.ev('pick'); }
+    choix(dt) {
+      const C = this.ch; C.t -= dt; C.g -= dt; this.info = `${this.N.n} · Améliorations · ${Math.max(0, Math.ceil(C.t))} s`;
+      for (const { i } of this.s) { if (this.P[i].out || C.f[i]) continue; const n = C.o[i].length; if (this.bot(i)) { if ((C.d[i] -= dt) <= 0) this.prend(i, U.int(0, n - 1)); continue; } const k = this.P[i].k, neuf = k & ~C.k[i]; C.k[i] = k; if (neuf & K.L) C.s[i] = (C.s[i] + n - 1) % n; if (neuf & K.R) C.s[i] = (C.s[i] + 1) % n; if (neuf & K.F || C.t <= 0) this.prend(i, C.s[i]); }
+      if (this.s.every(({ i }) => this.P[i].out || C.f[i])) { this.ch = null; this.br = 1.5; for (const s of this.s) { s.e = s.a.bouclier || 0; s.inv = Math.max(s.inv, 2); } }
+    }
+    input(i, a) { if (a.t === 'a' && this.ch && Number.isInteger(a.n)) this.prend(i, a.n); }
     tirer(x, y, an, v, k) { if (this.eb.length < 160) this.eb.push({ i: ++this.id, x, y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, k: k || 0 }); }
     /** Laser : v = 1 colonne centrée sur p, 0 bande horizontale ; l = demi-largeur ; w = alerte, d = durée du tir. */
     laser(a, v, p, l, w, d) { this.lz.push({ i: ++this.id, o: a.i, v, p, l, w: w * this.N.al, d: d || 0.9, y: v ? a.y : 0 }); }
@@ -64,23 +84,24 @@
       const mate = amis.some((q) => Math.abs(q.x - s.x) < 26 && q.y < s.y - 20); if (a && !a.b && Math.abs(a.x - s.x) < a.r + 12 && !mate && Math.random() < [0.05, 0.12, 0.3][l]) b |= K.F; return b;
     }
     step(dt) {
+      if (this.ch) return this.choix(dt);
       if (this.br > 0) { this.br -= dt; if (this.br <= 0) this.vague(); } else {
         this.wt -= dt; this.nx -= dt; const gros = this.al.some((a) => TYPES[a.k].boss);
-        if (this.wt > 0 && this.nx <= 0) { this.nx = U.rnd(0.7, 1.5) / (this.N.app * (gros ? 0.5 : 1) * (1 + this.wave * 0.13) * (0.7 + this.active().length * 0.18)); this.apparait(); }
-        if (this.wt <= 0 && !this.al.length) { if (this.wave >= this.cfg.waves) return this.coop ? this.finish(`Flotte ennemie repoussée, ${this.sc.reduce((a, b) => a + b, 0)} points !`) : this.finish(); this.br = 2.5; }
+        if (this.wt > 0 && this.nx <= 0 && this.al.length < 70) { this.nx = U.rnd(0.7, 1.5) / (this.N.app * (gros ? 0.5 : 1) * (1 + this.wave * 0.13) * (0.7 + this.active().length * 0.18)); this.apparait(); }
+        if (this.wt <= 0 && !this.al.length) { if (this.inf) return this.ouvre(); if (this.wave >= this.fin) return this.coop ? this.finish(`Flotte ennemie repoussée, ${this.sc.reduce((a, b) => a + b, 0)} points !`) : this.finish(); this.br = 2.5; }
       }
-      this.info = `${this.N.n} · Vague ${Math.max(1, this.wave)}/${this.cfg.waves}` + (this.coop ? ` · ${'♥'.repeat(Math.max(0, this.life))}` : '');
+      this.info = `${this.N.n} · Vague ${Math.max(1, this.wave)}${this.inf ? '' : '/' + this.cfg.waves}` + (this.coop ? ` · ${this.life > 8 ? `♥ × ${this.life}` : '♥'.repeat(Math.max(0, this.life))}` : '');
       for (const s of this.s) {
         const P = this.P[s.i]; if (P.out) continue; s.st = Math.max(0, s.st - dt); s.inv = Math.max(0, s.inv - dt); s.cd -= dt; const b = this.bot(s.i) ? this.robot(s) : P.k;
-        const [dx, dy] = U.dir(b); s.x = U.clamp(s.x + dx * 330 * dt, 24, W - 24); s.y = U.clamp(s.y + dy * 260 * dt, H * 0.45, H - 28);
-        if (b & K.F && s.cd <= 0 && s.st <= 0 && this.sh.filter((q) => q.o === s.i).length < this.cfg.maxShots) { s.cd = 0.17; this.sh.push({ i: ++this.id, o: s.i, x: s.x, y: s.y - 24 }); this.ev('shot', s.x, s.y); }
+        const [dx, dy] = U.dir(b), A = s.a, vm = 1 + 0.12 * (A.vitesse || 0), nc = 1 + (A.canon || 0); s.x = U.clamp(s.x + dx * 330 * vm * dt, 24, W - 24); s.y = U.clamp(s.y + dy * 260 * vm * dt, H * 0.45, H - 28);
+        if (b & K.F && s.cd <= 0 && s.st <= 0 && this.sh.filter((q) => q.o === s.i).length <= (this.cfg.maxShots + (A.tirs || 0) - 1) * nc) { s.cd = 0.17 * Math.pow(0.85, A.cadence || 0); for (let q = 0; q < nc; q++) this.sh.push({ i: ++this.id, o: s.i, x: s.x + (q - (nc - 1) / 2) * 16, y: s.y - 24, d: 1 + (A.degats || 0), p: A.perce || 0 }); this.ev('shot', s.x, s.y); }
       }
       for (const q of this.sh) {
-        q.y -= 620 * dt; for (const a of this.al.slice()) if (!q.z && a.hp > 0 && Math.hypot(a.x - q.x, a.y - q.y) < a.r + 5) { q.z = 1; if (a.b) this.ev('tick', a.x, a.y); else this.touche(a, q.o); }
+        q.y -= 620 * dt; for (const a of this.al.slice()) if (!q.z && a.hp > 0 && Math.hypot(a.x - q.x, a.y - q.y) < a.r + 5 && !(q.u && q.u.includes(a.i))) { if (a.b || !q.p) q.z = 1; else { q.p--; (q.u = q.u || []).push(a.i); } if (a.b) this.ev('tick', a.x, a.y); else this.touche(a, q.o, q.d); }
         for (const s of this.s) if (!q.z && s.i !== q.o && !this.P[s.i].out && Math.hypot(s.x - q.x, s.y - q.y) < 22) { q.z = 1; s.st = 2; this.ev('bad', s.x, s.y); }
       }
       this.sh = this.sh.filter((q) => !q.z && q.y > -20);
-      const T = this.s.filter((s) => !this.P[s.i].out), N = this.N, v = N.v * (1 + this.wave * 0.05);
+      const T = this.s.filter((s) => !this.P[s.i].out), N = this.N, v = N.v * (1 + Math.min(this.wave, this.inf ? 20 : 99) * 0.05);
       for (const a of this.al.slice()) {
         if (a.hp <= 0) continue; a.p += dt; const t = T.slice().sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0]; if (!t) break; a.t -= dt; const X = TYPES[a.k]; if (X.boss) { this.boss(a, T, dt); continue; }
         const d = Math.hypot(t.x - a.x, t.y - a.y) || 1;
@@ -93,23 +114,34 @@
       this.al = this.al.filter((a) => a.hp > 0);
       for (const z of this.lz) { if (!this.al.some((a) => a.i === z.o)) { z.d = 0; continue; } if (z.w > 0) { z.w -= dt; if (z.w <= 0) this.ev('boom', z.v ? z.p : W / 2, z.v ? H + 60 : z.p, -1); continue; } z.d -= dt; for (const s of T) if (Math.abs((z.v ? s.x : s.y) - z.p) < z.l + 8) this.hurt(s); } this.lz = this.lz.filter((z) => z.d > 0);
       for (const e of this.eb) { e.x += e.vx * dt; e.y += e.vy * dt; for (const s of T) if (!e.z && Math.hypot(s.x - e.x, s.y - e.y) < 18) { e.z = 1; this.hurt(s); } } this.eb = this.eb.filter((e) => !e.z && e.y < H + 20 && e.x > -20 && e.x < W + 20 && e.y > -40);
-      if (this.coop && this.life <= 0) this.finish(`La flotte ennemie passe à la vague ${this.wave}…`);
+      if (this.coop && this.life <= 0) this.finish(this.inf ? `Vague ${this.wave} atteinte, ${this.sc.reduce((a, b) => a + b, 0)} points` : `La flotte ennemie passe à la vague ${this.wave}…`);
     }
     /** Un tir du joueur o atteint l'ennemi a. */
-    touche(a, o) {
-      const X = TYPES[a.k]; a.hp--; if (X.boss) this.sc[o] += 3; if (a.hp > 0) return this.ev('hit', a.x, a.y);
+    touche(a, o, d) {
+      const X = TYPES[a.k]; a.hp -= d || 1; if (X.boss) this.sc[o] += 3; if (a.hp > 0) return this.ev('hit', a.x, a.y);
       this.sc[o] += X.pts; this.ev('boom', a.x, a.y, X.b); if (a.k === 6) for (const q of [-1, 0, 1]) this.ne(3, { x: a.x, bx: U.clamp(a.x + q * 90, 130, W - 130), y: a.y + (q ? 0 : 22), p: q });
-      if (X.boss) { this.say(`${X.n} est détruit !` + (this.coop ? ' Une vie gagnée' : '')); if (this.coop) this.life++; }
+      if (X.boss) { this.say(`${X.n} est détruit !` + (this.coop && this.life < this.maxi ? ' Une vie gagnée' : '')); if (this.coop && this.life < this.maxi) this.life++; }
     }
-    hurt(s) { if (s.inv > 0) return; s.inv = 2.5; this.ev('bad', s.x, s.y); if (this.coop) this.life--; else this.sc[s.i] = Math.max(0, this.sc[s.i] - 20); }
-    view() { const f = (o) => ({ i: o.i, x: U.r1(o.x), y: U.r1(o.y) }); return { p: this.s.map((s) => Object.assign(f(s), { s: U.r1(s.st), v: s.inv > 0 ? 1 : 0 })), s: this.sh.map((q) => Object.assign(f(q), { o: q.o })), e: this.al.map((a) => Object.assign(f(a), { k: a.k, h: a.hp }, a.m > 1 && { m: a.m }, a.b && { b: 1 }, a.d && { d: a.d })), t: this.eb.map((e) => (e.k ? Object.assign(f(e), { k: e.k }) : f(e))), z: this.lz.map((z) => ({ i: z.i, v: z.v, p: U.r1(z.p), l: z.l, y: U.r1(z.y), w: U.r2(Math.max(0, z.w)) })) }; }
+    hurt(s) { if (s.inv > 0) return; if (s.e > 0) { s.e--; s.inv = 1.5; return this.ev('hit', s.x, s.y); } s.inv = 2.5; this.ev('bad', s.x, s.y); if (this.coop) this.life--; else this.sc[s.i] = Math.max(0, this.sc[s.i] - 20); }
+    view() { const f = (o) => ({ i: o.i, x: U.r1(o.x), y: U.r1(o.y) }), C = this.ch; return { w: this.wave, ch: C ? { t: Math.max(0, Math.ceil(C.t)), o: C.o, s: C.s, f: C.f, a: this.s.map((s) => s.a) } : 0, p: this.s.map((s) => Object.assign(f(s), { s: U.r1(s.st), v: s.inv > 0 ? 1 : 0 }, s.e > 0 && { e: s.e })), s: this.sh.map((q) => Object.assign(f(q), { o: q.o })), e: this.al.map((a) => Object.assign(f(a), { k: a.k, h: a.hp }, a.m > 1 && { m: a.m }, a.b && { b: 1 }, a.d && { d: a.d })), t: this.eb.map((e) => (e.k ? Object.assign(f(e), { k: e.k }) : f(e))), z: this.lz.map((z) => ({ i: z.i, v: z.v, p: U.r1(z.p), l: z.l, y: U.r1(z.y), w: U.r2(Math.max(0, z.w)) })) }; }
   }
   GM.engine('essaim', {
     create: (c, P) => new G(c, P), lerp: ['p', 's', 'e', 't'], hud: 'top', pads: 'UDLRF', tlabel: { F: 'Feu' }, wide: true, pad: [66, 10, 46, 10],
     keys: '{MOVE} : voler. {F} : tirer. Toucher un autre joueur bloque ses tirs 2 s',
     theme: { bg: '#062f3a', fg: '#fff', ac: '#ffde59', panel: '#0b4a59', font: "'Bangers',cursive", gfont: 'Bangers', rad: '6px' },
     client(C) {
-      let t = 0, ex = []; const st = Array.from({ length: 110 }, (_, i) => [Math.random() * W, Math.random() * H, 20 + i % 4 * 45, 1 + i % 4 * 0.8]); const O = (c, l = 3) => { c.strokeStyle = '#04141a'; c.lineWidth = l; c.stroke(); };
+      let t = 0, ex = [], zones = [], note = false; const infini = C.cfg.mode === 'infini', CLE = 'mg-essaim-record';
+      /** Record de ce navigateur, par difficulté : [vague, points]. */
+      const lire = () => { try { const r = JSON.parse(localStorage.getItem(CLE) || '{}'); return r && typeof r === 'object' ? r : {}; } catch (e) { return {}; } }, rec = () => { const r = lire()[C.cfg.niveau]; return Array.isArray(r) && r.every(Number.isFinite) ? r : [0, 0]; }; let R = infini ? rec() : null;
+      const garder = (g, s) => { note = true; const p = s.sc.reduce((a, b) => a + b, 0); if (C.me < 0 || g.w < R[0] || (g.w === R[0] && p <= R[1])) return; const r = lire(); r[C.cfg.niveau] = R = [g.w, p]; try { localStorage.setItem(CLE, JSON.stringify(r)); } catch (e) { /* stockage refusé */ } GM.Arcade.toast(`Nouveau record : vague ${g.w}, ${p} points !`); };
+      /** Cartes d'amélioration : les miennes en grand, ou celles de tous sur un écran de salon. */
+      const cartes = (c, ch) => {
+        zones = []; c.fillStyle = 'rgba(4,20,26,.78)'; c.fillRect(0, 0, W, H); c.textAlign = 'center'; c.fillStyle = '#ffde59'; c.font = '44px Bangers,cursive'; c.fillText(`VAGUE ${C.v.w} REPOUSSÉE ! CHOISIS UNE AMÉLIORATION · ${ch.t}`, W / 2, 62, W - 60);
+        const L = C.me >= 0 && !C.P[C.me].out ? [C.me] : C.P.map((_, i) => i).filter((i) => !C.P[i].out), ht = (H - 110) / L.length, z = Math.min(1, ht / 400);
+        L.forEach((i, r) => { c.save(); c.translate(W / 2, 90 + ht * (r + 0.5)); c.scale(z, z); if (L.length > 1) { c.fillStyle = C.P[i].color; c.font = '40px Bangers,cursive'; c.textAlign = 'right'; c.fillText(C.P[i].name, -470, 14, 300); }
+          ch.o[i].forEach((k, n) => { const [nom, txt, max, col] = PLUS[k], x = -460 + n * 310, on = ch.s[i] === n, pris = ch.f[i] && on, niv = (ch.a[i][k] || 0) - (pris ? 1 : 0); c.globalAlpha = ch.f[i] && !on ? 0.35 : 1; c.fillStyle = on ? '#0b4a59' : '#0a2f3a'; U.rr(c, x, -170, 300, 330, 18); c.fill(); c.strokeStyle = pris ? '#c9ff4d' : on ? '#ffde59' : '#04141a'; c.lineWidth = on ? 9 : 5; c.stroke(); c.textAlign = 'center'; c.fillStyle = col; U.circ(c, x + 150, -95, 44); c.fill(); O(c, 5); c.fillStyle = '#04141a'; c.font = '46px Bangers,cursive'; c.fillText(pris ? '✓' : '+', x + 150, -79); c.fillStyle = '#fff'; c.font = '38px Bangers,cursive'; c.fillText(nom, x + 150, 5, 280); c.font = '25px Bangers,cursive'; c.fillStyle = '#c9f3ff'; let l = '', y = 45; for (const m of txt.split(' ')) { if (c.measureText(l + m).width > 260) { c.fillText(l, x + 150, y); l = ''; y += 30; } l += m + ' '; } c.fillText(l, x + 150, y); if (max < 99) { c.fillStyle = '#ffde59'; c.font = '22px Bangers,cursive'; c.fillText(`Niveau ${niv} → ${niv + 1} sur ${max}`, x + 150, 138); } if (i === C.me) zones.push([W / 2 + x * z, 90 + ht * (r + 0.5) - 170 * z, 300 * z, 330 * z, n]); }); c.restore(); });
+        c.globalAlpha = 1; if (C.me >= 0 && ch.f[C.me]) { c.fillStyle = '#c9ff4d'; c.textAlign = 'center'; c.font = '26px Bangers,cursive'; c.fillText('On attend les autres…', W / 2, H - 16); }
+      }; const st = Array.from({ length: 110 }, (_, i) => [Math.random() * W, Math.random() * H, 20 + i % 4 * 45, 1 + i % 4 * 0.8]); const O = (c, l = 3) => { c.strokeStyle = '#04141a'; c.lineWidth = l; c.stroke(); };
       const rond = (c, x, y, r, col, l) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); O(c, l); };
       /** Zone d'alerte hachurée qui clignote, puis le rayon. */
       const laser = (c, z) => {
@@ -131,9 +163,10 @@
         9(c, a, fl, pl) { for (const x of [-46, -16, 16, 46]) fl(x, -50, 24); deux(pl, '#4a1530', [[30, -40], [70, -58], [100, -10], [88, 44], [72, 14], [40, 34]], 4); deux(pl, '#ffb648', [[76, 6], [92, 6], [88, 58], [80, 58]]); pl('#8c1f3f', [[-44, -52], [44, -52], [56, 0], [26, 60], [-26, 60], [-56, 0]], 4); pl('#c92f49', [[-24, -44], [24, -44], [30, 4], [14, 44], [-14, 44], [-30, 4]], 3.5); deux(pl, '#ffde59', [[8, -12], [26, -20], [22, -4], [10, -2]], 2.5); rond(c, 0, 26, 12, '#04141a'); rond(c, 0, 26, 7 + Math.sin(t * 8), '#ff8a3c', 2); },
       };
       return {
+        press(x, y) { const z = C.v && C.v.ch && zones.find((q) => x > q[0] && x < q[0] + q[2] && y > q[1] && y < q[1] + q[3]); if (z) C.send({ t: 'a', n: z[4] }); },
         fx(e) { if (e.s === 'boom' && e.d !== -1) ex.push([e.x, e.y, 0.45, 30 + (e.d || 0) * 14]); },
-        draw(c, w, h, g, dt) {
-          t += dt; c.fillStyle = '#04222b'; c.fillRect(0, 0, w, h); C.fit(c, W, H); c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip(); const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0a5a6b'); gr.addColorStop(0.6, '#0b3a5c'); gr.addColorStop(1, '#1a2350'); c.fillStyle = gr; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(120,240,220,.09)'; for (let i = 0; i < 6; i++) { U.circ(c, (i * 211) % W, (t * 12 + i * 170) % (H + 300) - 150, 110 + i * 14); c.fill(); } c.fillStyle = '#fff'; for (const s of st) { s[1] += s[2] * dt; if (s[1] > H) { s[1] = 0; s[0] = Math.random() * W; } c.globalAlpha = 0.3 + s[3] * 0.18; c.fillRect(s[0], s[1], s[3], s[3] * 2.5); } c.globalAlpha = 1;
+        draw(c, w, h, g, dt, s0) {
+          t += dt; if (infini && !note && s0 && s0.ov) garder(g, s0); c.fillStyle = '#04222b'; c.fillRect(0, 0, w, h); C.fit(c, W, H); c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip(); const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0a5a6b'); gr.addColorStop(0.6, '#0b3a5c'); gr.addColorStop(1, '#1a2350'); c.fillStyle = gr; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(120,240,220,.09)'; for (let i = 0; i < 6; i++) { U.circ(c, (i * 211) % W, (t * 12 + i * 170) % (H + 300) - 150, 110 + i * 14); c.fill(); } c.fillStyle = '#fff'; for (const s of st) { s[1] += s[2] * dt; if (s[1] > H) { s[1] = 0; s[0] = Math.random() * W; } c.globalAlpha = 0.3 + s[3] * 0.18; c.fillRect(s[0], s[1], s[3], s[3] * 2.5); } c.globalAlpha = 1;
           for (const q of g.s) { c.fillStyle = C.col(q.o); U.rr(c, q.x - 3.5, q.y - 12, 7, 22, 3); c.fill(); O(c, 2); }
           for (const z of g.z || []) laser(c, z);
           for (const e of g.t) { if (e.k) { c.fillStyle = '#2b3a44'; c.beginPath(); c.ellipse(e.x, e.y, 7, 11, 0, 0, 7); c.fill(); O(c, 2.5); c.fillStyle = '#ff5d73'; c.fillRect(e.x - 7, e.y - 3, 14, 5); c.fillStyle = '#2b3a44'; c.fillRect(e.x - 7, e.y - 16, 14, 4); continue; } c.fillStyle = '#c9ff4d'; c.beginPath(); c.arc(e.x, e.y, 7, 0, 7); c.fill(); O(c, 2.5); }
@@ -148,8 +181,10 @@
             }
             c.restore(); if (a.k > 6) { c.fillStyle = '#04141a'; c.fillRect(a.x - 92, 8, 184, 14); c.fillStyle = a.h < a.m / 2 ? '#ff5d73' : '#ffde59'; c.fillRect(a.x - 89, 11, 178 * a.h / a.m, 8); } else if (a.k === 2 || a.k === 5) { c.fillStyle = '#04141a'; c.fillRect(a.x - 26, a.y - 48, 52, 8); c.fillStyle = '#ffde59'; c.fillRect(a.x - 24, a.y - 46, 48 * a.h / a.m, 4); }
           }
-          for (const s of g.p) { const P = C.P[s.i]; if (P.out || (s.v && t * 10 % 2 < 0.8)) continue; c.save(); c.translate(s.x, s.y); c.fillStyle = '#ffde59'; c.beginPath(); c.moveTo(-7, 16); c.lineTo(0, 28 + Math.sin(t * 40) * 6); c.lineTo(7, 16); c.fill(); GM.Skins.vaisseau(c, GM.Skins.de('nefs', P), s.s ? '#7c8a91' : C.col(s.i)); if (s.i === C.me) { c.fillStyle = '#ffde59'; c.beginPath(); c.moveTo(-6, 34); c.lineTo(6, 34); c.lineTo(0, 27); c.fill(); } if (s.s) { c.font = '18px Bangers,cursive'; c.textAlign = 'center'; c.fillStyle = '#ffde59'; c.fillText(`BLOQUÉ ${Math.ceil(s.s)}`, 0, -32); } c.restore(); }
+          for (const s of g.p) { const P = C.P[s.i]; if (P.out || (s.v && t * 10 % 2 < 0.8)) continue; c.save(); c.translate(s.x, s.y); c.fillStyle = '#ffde59'; c.beginPath(); c.moveTo(-7, 16); c.lineTo(0, 28 + Math.sin(t * 40) * 6); c.lineTo(7, 16); c.fill(); GM.Skins.vaisseau(c, GM.Skins.de('nefs', P), s.s ? '#7c8a91' : C.col(s.i)); if (s.e) { c.strokeStyle = '#7dfcff'; c.lineWidth = 1.5 + s.e * 1.5; c.beginPath(); c.arc(0, 0, 31, 0, 7); c.stroke(); } if (s.i === C.me) { c.fillStyle = '#ffde59'; c.beginPath(); c.moveTo(-6, 34); c.lineTo(6, 34); c.lineTo(0, 27); c.fill(); } if (s.s) { c.font = '18px Bangers,cursive'; c.textAlign = 'center'; c.fillStyle = '#ffde59'; c.fillText(`BLOQUÉ ${Math.ceil(s.s)}`, 0, -32); } c.restore(); }
           ex = ex.filter((e) => (e[2] -= dt) > 0); for (const e of ex) { const k = 1 - e[2] / 0.45, r = e[3] * (0.4 + k); c.save(); c.translate(e[0], e[1]); c.globalAlpha = 1 - k * k; c.fillStyle = '#ffde59'; c.beginPath(); for (let i = 0; i < 20; i++) { const q = i % 2 ? r * 0.55 : r; c.lineTo(Math.cos(i * 0.314) * q, Math.sin(i * 0.314) * q); } c.closePath(); c.fill(); O(c); if (e[3] > 40) { c.fillStyle = '#ff5d73'; c.font = '28px Bangers,cursive'; c.textAlign = 'center'; c.fillText('BOUM !', 0, 9); } c.restore(); }
+          if (infini && R[0]) { c.font = '20px Bangers,cursive'; c.textAlign = 'left'; c.fillStyle = g.w > R[0] ? '#c9ff4d' : 'rgba(255,255,255,.7)'; c.fillText(g.w > R[0] ? 'Nouveau record !' : `Record : vague ${R[0]}`, 14, H - 14); }
+          if (g.ch) cartes(c, g.ch);
           c.restore(); c.strokeStyle = '#fff'; c.lineWidth = 5; c.strokeRect(0, 0, W, H);
         },
       };
