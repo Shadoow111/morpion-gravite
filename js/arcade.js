@@ -32,8 +32,11 @@
   U.bits = (x, y) => (x < -0.35 ? K.L : x > 0.35 ? K.R : 0) | (y < -0.35 ? K.U : y > 0.35 ? K.D : 0);
 
   GM.ENG = {};
-  const COUPS = ['echecs', 'reversi', 'murs', 'navale', 'huit', 'paires', 'quicache', 'des', 'poker', 'pendu']; // rediffusion coup par coup
+  const COUPS = ['echecs', 'reversi', 'murs', 'navale', 'huit', 'paires', 'quicache', 'des', 'poker', 'pendu', 'puissance4']; // rediffusion coup par coup
   GM.engine = (id, def) => { def.id = id; def.coups = COUPS.includes(id); GM.ENG[id] = def; };
+
+  /** Fiche d'un jeu selon le mode choisi : touches, boutons et cadrage peuvent changer (Tetris en duel). */
+  GM.fiche = (def, cfg) => { const o = def && def.selon && cfg ? def.selon(cfg) : null; return o ? Object.assign({}, def, o) : def; };
 
   /** Base de toutes les règles de jeu (tourne chez l'hôte, sans aucun accès à la page). */
   GM.Base = class {
@@ -221,7 +224,7 @@
    * o : { def, cfg, players, me, send(action), local() → instantané direct chez l'hôte ou null }
    */
   function open(o) {
-    close();
+    close(); o = Object.assign({}, o, { def: GM.fiche(o.def, o.cfg) });
     const def = o.def, root = $('arcade');
     root.className = `screen g-${def.id} hud-${def.hud || 'top'}${TOUCH ? ' tac' : ''}${def.dom ? '' : ' cvs'}`;
     const th = def.theme || {};

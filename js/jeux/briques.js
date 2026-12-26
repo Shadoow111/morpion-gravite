@@ -1,4 +1,4 @@
-/* Tetris : un seul puits pour tous, chacun pose sa pièce à son tour.
+/* Tetris : un seul puits pour tous, chacun pose sa pièce à son tour. Le mode Duel (un puits chacun) est dans js/jeux/briques-duel.js.
    Pièces de 3 à 5 cases propres à ce jeu. Habillage : chantier, plan d'architecte et vraies briques. */
 (function () {
   'use strict';
@@ -67,11 +67,12 @@
     view(i) { return { g: this.g.map((l) => l.map((v) => (v === 99 ? 'x' : v.toString(36))).join('')), p: this.p, ph: this.ph, bx: this.box, inv: this.inv, sh: this.sh, n: this.nau && this.nau - 1 !== i ? 1 : 0, b: this.bomb ? 1 : 0, l: this.LIM }; }
   }
   GM.engine('briques', {
-    create: (c, P) => new G(c, P), hud: 'right', perPlayer: true, pads: 'UDLRF', tlabel: { F: 'Tourner' }, pad4: true, fixedOrder: true, pad: [26, 230, 50, 60],
+    create: (c, P) => (c.mode === 'puits' ? GM.TetrisDuel.create(c, P) : new G(c, P)), selon: (c) => (c.mode === 'puits' ? GM.TetrisDuel.fiche : null), hud: 'right', perPlayer: true, pads: 'UDLRF', tlabel: { F: 'Tourner' }, pad4: true, fixedOrder: true, pad: [26, 230, 50, 60],
     keysT: '[◀ ▶] : diriger la pièce. [▼] : accélérer. [▲] ou [Tourner] : tourner. Touche un bonus pour l’utiliser. Si l’hôte laisse choisir le point de chute : touche la colonne voulue',
     keys: '{L}/{R} : diriger la pièce, {D} : accélérer, {U}, {F} ou clic : tourner. [1][2][3] : bonus. Si l’hôte laisse choisir le point de chute : souris puis clic',
     theme: { bg: '#1f4e79', fg: '#eef6ff', ac: '#ffb703', panel: 'rgba(16,46,78,.92)', font: "'Share Tech Mono',monospace", gfont: 'Share+Tech+Mono', rad: '0px' },
     client(C) {
+      if (C.cfg.mode === 'puits') return GM.TetrisDuel.client(C);
       let v = null, t = 0, sig = ''; const S = 30; const my = () => v && C.snap.tu === C.me && v.p; C.ui.innerHTML = '<div class="bon"></div>'; const bar = C.ui.firstChild;
       return {
         press(x, y, b) { if (!my()) return; if (v.ph === 'choix') { C.send({ t: 'x', x: x / S }); C.send({ t: 'go' }); } else C.send({ t: 'r' }); },
