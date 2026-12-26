@@ -33,6 +33,8 @@
     axolotl: ['Axolotl', '#f7b9d6', '', [['#d94f8c', '0 1 3 2,-1 1 1 1,0 6 2 2,1 3 2 2,2 -2 3 3', 1]], [['#ffdcec', '10 1 8 1,7 3 6 1'], ['#d94f8c', '2 7 1 4', 1], ['#2b1a2c', '5 10 4 4', 1], ['#ffffff', '6 10 1 2', 1], ['#f084b0', '3 15 4 2', 1], ['#8a3560', '9 15 10 1,8 14 1 1,19 14 1 1'], ['#ffe6f1', '8 19 12 7'], ['#f084b0', '3 20 2 2,5 24 2 1', 1]]],
     cosmonaute: ['Cosmonaute', '#e9edf5', '#7c879e', [['#ff9d2e', '21 -7 3 3'], ['#8995ad', '22 -4 1 9']], [['#bcc6d8', '5 5 18 13'], ['#232a5c', '6 6 16 11'], ['#4a57a8', '7 7 5 2,7 9 2 3'], ['#7df0d2', '9 11 3 3', 1], ['#ffffff', '17 7 1 1,14 9 1 1,20 9 1 1,8 15 1 1,19 15 1 1'], ['#ff9d2e', '0 19 28 1,0 12 2 5,26 12 2 5'], ['#bcc6d8', '8 21 12 5'], ['#3ecf6d', '10 22 2 2'], ['#e8483f', '13 22 2 2'], ['#ffd447', '16 22 2 2']]],
     sorciere: ['Sorcière', '#a78be0', '', [['#33254f', '12 -8 5 3,10 -5 8 3,8 -2 12 4,-1 2 30 3']], [['#e88b2d', '8 0 12 2'], ['#ffe08a', '12 0 4 2'], ['#e88b2d', '3 5 3 14,2 8 2 9', 1], ['#fffbe8', '7 9 5 5', 1], ['#2d6b3f', '9 10 2 4', 1], ['#7657b8', '13 13 2 4,14 15 2 2'], ['#5a2f7d', '9 18 10 1,18 17 2 1'], ['#33254f', '0 21 28 7'], ['#ffe08a', '5 23 2 2,13 24 2 2,21 23 2 2']]],
+    // Dessin d'un joueur (minimoys44), repris pixel par pixel : [nom, palette, 28 lignes de 28 cases]
+    villageois: ['Villageois', '000000 ba8970 bb8971 bb8970 bb8b71 bb8c72 bb8870 b97f6b b87a68 b97d6a ba836d b97c6a b87968 b87a69 b87b69 ba856e b9836e b87c69 b97e6a ba866f b9816c 332411 ffffff 009611 8e5f43 090604 b67a66 b67b65 b77a67 b87967 b47c63 b57c64 b57b64 b47c64 774235 b77967 b77a66 b57b65 b67a65 010101 83583e', '..........00000000.......... ..........01232450.......... ......0000567889a30000...... ......0152abcccccdef50...... ....00ghibccccccccc8j100.... ....0kccccccccccccccc8c0.... ..00cccccccccccccccccccc00.. ..0cccllllllllllllllllccc0.. ..0cccllllllllllllllllccc0.. ..0cccllllllllllllllllccc0.. ..0cccmmmnnnccccnnnmmmccc0.. ..0cccmmmnnnccccnnnmmmccc0.. 0oocccmmmnnnccccnnnmmmcccop0 0ooqrsccccccoooocccctcqrsoo0 0oouuurcccccoooocccqvwuuxoo0 0oouuuusccccoooocccwuuuuuoo0 0oouuuuscyyyooooyyyvuuuuuoo0 0oouuuuscyyyooooyyyvuuuuuoo0 0oouuuuzcyyyooooyyyvuuuuuoo0 0oouuuuuvrtcooooctswuuuuuoo0 0oouuuuuuuqcooooAwuuuuuuvoo0 0ooBuuuuuuCcooooruuuuuuusoo0 0oocqwuuuwccccccsrwuuurccoo0 0ooc0Dcccccc0000cccqrs00coo0 0oo0..0cccc0....0cccc0..0oo0 0o00..00ccc0....0ccc00..0Eo0 00......0cc0....0cc0......00 00......0000....0000......00'],
   };
   const CORPS = ['.....XXXX.....', '...XXXXXXXX...', '..XXXXXXXXXX..', '.XXXXXXXXXXXX.', '.XXXXXXXXXXXX.', '.XXXXXXXXXXXX.', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX', 'XX.XXX..XXX.XX', 'X...XX..XX...X'], faits = {};
   const toile = (l, h, f) => { const v = document.createElement('canvas'); v.width = l; v.height = h; f(v.getContext('2d')); return v; };
@@ -43,6 +45,12 @@
     for (const x of [ox, ox + 6]) { R('#f1f1f1', x + 1, oy, 2, 5); R('#f1f1f1', x, oy + 1, 4, 3); R('#0a1ee6', x + px, oy + py, 2, 2); }
   });
   const rvb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  /** Skin dessiné par un joueur : une lettre par case, « . » pour le vide. */
+  const LETTRES = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', dessinJoueur = (S) => S.length === 3;
+  const calque = (id, gris) => toile(168, (28 + HAUT) * 6, (q) => {
+    const [, palette, lignes] = SKINS[id], P = palette.split(' ');
+    lignes.split(' ').forEach((l, y) => [...l].forEach((a, x) => { if (a === '.') return; let c = rvb('#' + P[LETTRES.indexOf(a)]); if (gris) { const g = 75 + (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) * 0.55; c = [g, g + 2, g + 8]; } q.fillStyle = `rgb(${c.map(Math.round)})`; q.fillRect(x * 6, (y + HAUT) * 6, 6, 6); }));
+  });
   const deguise = (id, gris) => toile(168, (28 + HAUT) * 6, (q) => {
     const [, corps, bord, plus, traits] = SKINS[id], G = Array.from({ length: 28 + HAUT }, () => Array(28).fill(null)), la = (x, y) => (G[y] && G[y][x]) || null;
     const poser = ([col, l, miroir], libre) => { for (const r of l.split(',')) { const [x, y, w, h] = r.split(' ').map(Number); for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) for (const k of miroir ? [i, 27 - i] : [i]) if (G[j + HAUT] && k >= 0 && k < 28 && (libre || la(k, j + HAUT))) G[j + HAUT][k] = col; } };
@@ -55,7 +63,7 @@
   });
   /** Dessine un fantôme centré en (0, 0), corps de 28 × 28. gris : vulnérable. */
   const dessiner = (c, id, col, d, gris) => {
-    const S = SKINS[id], k = S ? id + !!gris : (gris ? '#8d919c' : col) + d, v = faits[k] || (faits[k] = S ? deguise(id, gris) : classique(gris ? '#8d919c' : col, d));
+    const S = SKINS[id], k = S ? id + !!gris : (gris ? '#8d919c' : col) + d, v = faits[k] || (faits[k] = S ? (dessinJoueur(S) ? calque : deguise)(id, gris) : classique(gris ? '#8d919c' : col, d));
     if (S) c.drawImage(v, -14, -14 - HAUT, 28, 28 + HAUT); else c.drawImage(v, -14, -14, 28, 28);
   };
   GM.Fantomes = { SKINS, dessiner };
