@@ -85,7 +85,7 @@
     }
     classique(L) {
       const W = this.W = L[0].length, x = this.cx = (W - 1) / 2, y = this.cy = L.findIndex((l) => l.startsWith(' ')); this.H = L.length; this.g = L.map((l) => [...l].map((q) => ({ '#': 1, '=': 2, _: 3 }[q] || 0))); this.home = [x, L === LARGE ? 22 : 23]; this.v = 9.9; // cases plus petites à l'écran : on en parcourt plus
-      this.dep = [[x, y - 3], [x, y], [x - 2, y], [x + 2, y], [x - 2, y - 3], [x + 2, y - 3], [x - 4, y - 3]]; this.dot = new Set(); this.pep = new Set(); L.forEach((l, j) => [...l].forEach((q, i) => { if (q === '.') this.dot.add(i + j * W); if (q === 'o') this.pep.add(i + j * W); })); this.tot = this.dot.size;
+      this.dep = [[x, y], [x - 2, y], [x + 2, y], [x - 1, y - 1], [x + 1, y - 1], [x - 1, y + 1], [x + 1, y + 1]]; /* tous dans la maison */ this.dot = new Set(); this.pep = new Set(); L.forEach((l, j) => [...l].forEach((q, i) => { if (q === '.') this.dot.add(i + j * W); if (q === 'o') this.pep.add(i + j * W); })); this.tot = this.dot.size;
     }
     /** Pose un personnage ; une position en ,5 est à cheval sur deux cases, comme s'il marchait déjà vers la droite. */
     pose(a, [x, y]) { a.x = x; a.y = a.cy = a.ty = y; a.cx = Math.floor(x); a.tx = Math.ceil(x); a.d = 3; a.w = -1; }
@@ -189,7 +189,7 @@
             const x = (a.x + dx) * S + S / 2, y = a.y * S + S / 2 + (Math.floor(t * 8 + a.i) % 2), big = T * (a.m && g.w > 0 ? (cl ? 1.2 : 1.35) : 1), peur = !a.m && g.w > 0;
             c.save(); c.translate(x, y); c.scale(big, big);
                         let hn = y - 14 * T - 7;
-            if (a.m) souris(c, a.d); else { if (peur) c.translate(Math.sin(t * 45) * 1.2, 0); const id = GM.Skins.de('fantomes', P); GM.Fantomes.dessiner(c, id, P.color, a.d, peur && (g.w > 1.5 || t * 6 % 2 < 1)); if (id !== 'classique') hn -= 5 * T; }
+            if (a.m) souris(c, a.d); else { if (peur) c.translate(Math.sin(t * 45) * 1.2, 0); const id = GM.Skins.de('fantomes', P); if (id !== 'classique') c.scale(1.08, 1.08); /* leur bord sombre se perd dans le fond noir */ GM.Fantomes.dessiner(c, id, P.color, a.d, peur && (g.w > 1.5 || t * 6 % 2 < 1)); if (id !== 'classique') hn -= 7 * T; }
             c.restore();
             c.font = `${cl ? 15 : 9}px ${F}`; c.textAlign = 'center'; c.strokeStyle = '#000'; c.lineWidth = cl ? 6 : 4; c.strokeText(P.name, x, hn); c.fillStyle = a.i === C.me ? '#ffff00' : '#fff'; c.fillText(P.name, x, hn);
             }
