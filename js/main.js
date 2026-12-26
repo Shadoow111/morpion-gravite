@@ -429,6 +429,7 @@
   function habiller(depart) {
     const g = GM.GAME_BY_ID[sess.gameId], S = serie(g); if (!S || (sess.phase !== 'lobby' && !depart)) return;
     const tous = [...sess.members, ...sansMembre().sort((a, b) => (a.kind === 'local' ? 0 : 1) - (b.kind === 'local' ? 0 : 1))], pris = new Set(), libre = (id) => S.valide(id) && (partage(S, id) || !pris.has(id));
+    if (S.bots) for (const s of sess.seats) if (s.kind === 'bot' || s.kind === 'open') s.perso = S.bots; // fantômes : les bots gardent le classique, à leur couleur
     for (const x of tous) { const v = (x.voeux || {})[g.persos]; x.perso = libre(x.perso) ? x.perso : libre(v) ? v : null; if (x.perso) pris.add(x.perso); }
     for (const x of tous) if (!x.perso) { const l = S.PERSOS.map((p) => p.id), n = l.filter((p) => !pris.has(p) && !partage(S, p)); x.perso = GM.U.pick(n.length ? n : l); pris.add(x.perso); }
   }
